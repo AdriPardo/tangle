@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/painting.dart';
 
 import 'package:tangle/game/playfield_layout.dart';
 import 'package:tangle/game/playfield_palette.dart';
+import 'package:tangle/game/presentation.dart';
 import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/object_color.dart';
@@ -19,19 +22,16 @@ import 'package:tangle/rules/tap_guard.dart';
 /// the lead live on [round]. A long frame is clamped so one hitch cannot shove
 /// every object off the belt. Feedback never locks the next press.
 class TanglePlayfield extends FlameGame {
-  TanglePlayfield({Round? round}) : this._(round ?? Round());
+  TanglePlayfield({Round? round, Presentation? presentation})
+    : this._(round ?? Round(), presentation ?? Presentation.classic);
 
-  TanglePlayfield._(this.round)
-    : hud = ValueNotifier<RoundSnapshot>(
-        RoundSnapshot(
-          score: round.score,
-          lives: round.lives,
-          startingLives: round.config.startingLives,
-          isGameOver: round.isGameOver,
-        ),
-      );
+  TanglePlayfield._(this.round, this.presentation)
+    : style = PlayfieldStyle(presentation),
+      hud = ValueNotifier<RoundSnapshot>(_capture(round));
 
   final Round round;
+  final Presentation presentation;
+  final PlayfieldStyle style;
 
   /// Score, lives, and game over. The shell listens. The screen disposes it.
   final ValueNotifier<RoundSnapshot> hud;
@@ -42,12 +42,14 @@ class TanglePlayfield extends FlameGame {
   final TapGuard _taps = TapGuard();
   final Map<ObjectColor, double> _positiveUntil = <ObjectColor, double>{};
   final Map<ObjectColor, double> _negativeUntil = <ObjectColor, double>{};
+  final Map<int, double> _spawnedAt = <int, double>{};
 
   PlayfieldLayout? _layout;
   double _layoutW = double.nan;
   double _layoutH = double.nan;
   double _clock = 0;
   double _missUntil = 0;
+  double _shake = 0;
 
   PlayfieldLayout get layout {
     final double width = hasLayout ? canvasSize.x : 0;
@@ -65,12 +67,20 @@ class TanglePlayfield extends FlameGame {
 
   bool get showMissFlash => _clock < _missUntil;
 
+  /// Horizontal belt shake. Containers are not moved, so taps stay put.
+  double get shakeOffset {
+    if (_shake <= 0) {
+      return 0;
+    }
+    return math.sin(_clock * 46) * 5 * _shake;
+  }
+
   bool binPositive(ObjectColor color) => _clock < (_positiveUntil[color] ?? 0);
 
   bool binNegative(ObjectColor color) => _clock < (_negativeUntil[color] ?? 0);
 
   @override
-  Color backgroundColor() => PlayfieldPalette.ink;
+  Color backgroundColor() => presentation.background;
 
   @override
   Future<void> onLoad() async {
@@ -83,6 +93,7 @@ class TanglePlayfield extends FlameGame {
       world.add(_ColorBin(color));
     }
     round.begin();
+    _noteSpawns();
     _placeBins();
     _publish();
   }
@@ -96,14 +107,28 @@ class TanglePlayfield extends FlameGame {
 
   @override
   void update(double dt) {
+    // A paused round does not advance belt time. Passing 0 keeps the tree
+    // mounted without moving stripes, spawns, or feedback clocks.
+    if (round.isPaused) {
+      super.update(0);
+      return;
+    }
     final double step = dt > _maxFrameStep ? _maxFrameStep : dt;
     if (step > 0) {
       _clock += step;
+      if (_shake > 0) {
+        _shake -= step * 3;
+        if (_shake < 0) {
+          _shake = 0;
+        }
+      }
       if (!round.isGameOver) {
         final int livesBefore = round.lives;
         round.tick(step);
+        _noteSpawns();
         if (round.lives != livesBefore) {
           _missUntil = _clock + _feedbackSeconds;
+          _shake = 1;
           _publish();
         }
       }
@@ -117,16 +142,45 @@ class TanglePlayfield extends FlameGame {
   /// pointer, or a different pointer, can classify again on the same frame
   /// the previous object left. Nothing here waits for the flash to finish.
   void pressContainer(int pointerId, ObjectColor color) {
-    if (!_taps.accept(pointerId) || round.isGameOver) {
+    if (!_taps.accept(pointerId) || round.status != RoundStatus.playing) {
       return;
     }
     final ClassificationResult result = round.classify(color);
     if (result.verdict == ClassificationVerdict.correct) {
       _flash(color, positive: true);
       _floatPoints(result.pointsAwarded, color);
+      if (result.milestone) {
+        _floatLabel('x${result.multiplier}', color);
+      }
     } else if (result.verdict == ClassificationVerdict.wrong) {
       _flash(color, positive: false);
+      _shake = 1;
     }
+    _noteSpawns();
+    _publish();
+  }
+
+  /// Freezes the round. False when it is not playing.
+  bool pauseRound() {
+    final bool paused = round.pause();
+    if (paused) {
+      _publish();
+    }
+    return paused;
+  }
+
+  /// Continues a paused round. False from any other status.
+  bool resumeRound() {
+    final bool resumed = round.resume();
+    if (resumed) {
+      _publish();
+    }
+    return resumed;
+  }
+
+  /// Pushes the current round numbers to the HUD after a booster or continue.
+  void syncHud() {
+    _noteSpawns();
     _publish();
   }
 
@@ -141,6 +195,9 @@ class TanglePlayfield extends FlameGame {
     _positiveUntil.clear();
     _negativeUntil.clear();
     _missUntil = 0;
+    _shake = 0;
+    _spawnedAt.clear();
+    _noteSpawns();
     final List<_FloatingPoints> labels = world.children
         .whereType<_FloatingPoints>()
         .toList();
@@ -162,17 +219,39 @@ class TanglePlayfield extends FlameGame {
   }
 
   void _floatPoints(int points, ObjectColor color) {
-    if (!hasLayout || points <= 0) {
+    if (points <= 0) {
+      return;
+    }
+    _floatLabel('+$points', color);
+  }
+
+  void _floatLabel(String text, ObjectColor color) {
+    if (!hasLayout) {
       return;
     }
     final BinFrame frame = layout.binFrame(color.index);
     world.add(
       _FloatingPoints(
-        text: '+$points',
+        text: text,
         x: frame.left + frame.width / 2,
         y: frame.top - 4,
       ),
     );
+  }
+
+  void _noteSpawns() {
+    final Set<int> live = <int>{};
+    for (final BeltObject object in round.objects) {
+      live.add(object.id);
+      _spawnedAt.putIfAbsent(object.id, () => _clock);
+    }
+    _spawnedAt.removeWhere((int id, double _) => !live.contains(id));
+  }
+
+  double _objectScale(int id) {
+    final double age = _clock - (_spawnedAt[id] ?? _clock);
+    final double t = (age / 0.16).clamp(0.0, 1.0);
+    return 0.72 + 0.28 * t;
   }
 
   void _placeBins() {
@@ -188,17 +267,30 @@ class TanglePlayfield extends FlameGame {
   }
 
   void _publish() {
-    final RoundSnapshot next = RoundSnapshot(
-      score: round.score,
-      lives: round.lives,
-      startingLives: round.config.startingLives,
-      isGameOver: round.isGameOver,
-    );
+    final RoundSnapshot next = _capture(round);
     if (next == hud.value) {
       return;
     }
     hud.value = next;
   }
+}
+
+RoundSnapshot _capture(Round round) {
+  return RoundSnapshot(
+    score: round.score,
+    lives: round.lives,
+    startingLives: round.config.startingLives,
+    isGameOver: round.isGameOver,
+    combo: round.combo,
+    multiplier: round.multiplier,
+    isPaused: round.isPaused,
+    milestonesReached: round.milestonesReached,
+    eventSerial: round.eventSerial,
+    lastEvent: round.lastEvent,
+    lastEventMilestone: round.lastEventMilestone,
+    slowMotion: round.slowMotionActive,
+    difficultyStep: round.difficultyStep,
+  );
 }
 
 class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
@@ -209,11 +301,11 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
 
   @override
   void update(double dt) {
-    if (game.round.isGameOver) {
+    if (game.round.isGameOver || game.round.isPaused || dt <= 0) {
       return;
     }
     final double pixelsPerSecond =
-        game.layout.objectTravel * game.round.config.beltSpeed;
+        game.layout.objectTravel * game.round.beltSpeed;
     _offset = (_offset + pixelsPerSecond * dt) % _period;
   }
 
@@ -232,7 +324,9 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
       ),
       Radius.circular(layout.beltWidth * 0.16),
     );
-    canvas.drawRRect(belt, PlayfieldPaints.belt);
+    canvas.save();
+    canvas.translate(game.shakeOffset, 0);
+    canvas.drawRRect(belt, game.style.belt);
     canvas.save();
     canvas.clipRRect(belt);
     const double stripeHeight = 12;
@@ -251,9 +345,10 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
           ),
           const Radius.circular(6),
         ),
-        PlayfieldPaints.stripe,
+        game.style.stripe,
       );
     }
+    _drawMotif(canvas, layout);
     canvas.restore();
 
     final double markTop = layout.beltBottom - 16;
@@ -265,6 +360,40 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
       mark,
       game.showMissFlash ? PlayfieldPaints.miss : PlayfieldPaints.endMark,
     );
+    canvas.restore();
+  }
+
+  void _drawMotif(Canvas canvas, PlayfieldLayout layout) {
+    final BackgroundMotif motif = game.presentation.backgroundMotif;
+    if (motif == BackgroundMotif.plain) {
+      return;
+    }
+    if (motif == BackgroundMotif.dots) {
+      const double step = 22;
+      for (
+        double y = layout.beltTop + 16;
+        y < layout.beltBottom - 10;
+        y += step
+      ) {
+        canvas.drawCircle(
+          Offset(layout.beltLeft + layout.beltWidth * 0.28, y),
+          2.2,
+          game.style.motif,
+        );
+        canvas.drawCircle(
+          Offset(layout.beltLeft + layout.beltWidth * 0.72, y + 8),
+          2.2,
+          game.style.motif,
+        );
+      }
+      return;
+    }
+    for (double y = layout.beltTop + 8; y < layout.beltBottom; y += 18) {
+      canvas.drawRect(
+        Rect.fromLTWH(layout.beltLeft + 8, y, 4, 8),
+        game.style.motif,
+      );
+    }
   }
 }
 
@@ -288,6 +417,7 @@ class _BeltObjects extends Component with HasGameReference<TanglePlayfield> {
       Radius.circular(layout.beltWidth * 0.16),
     );
     canvas.save();
+    canvas.translate(game.shakeOffset, 0);
     canvas.clipRRect(belt);
     final BeltObject? lead = round.lead;
     for (final BeltObject object in round.objects) {
@@ -314,25 +444,68 @@ class _BeltObjects extends Component with HasGameReference<TanglePlayfield> {
       layout.objectCenterX,
       layout.objectCenterY(object.position, round.config.beltLength),
     );
-    final RRect body = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center, width: width, height: height),
-      Radius.circular(height * 0.28),
+    final double scale = game._objectScale(object.id);
+    final double drawWidth = width * scale;
+    final double drawHeight = height * scale;
+    final Rect rect = Rect.fromCenter(
+      center: center,
+      width: drawWidth,
+      height: drawHeight,
     );
+    final ObjectShape shape = game.presentation.objectShape;
     if (isLead) {
-      canvas.drawRRect(body.inflate(4), PlayfieldPaints.leadRing);
+      _drawShape(
+        canvas,
+        rect.inflate(4),
+        shape,
+        PlayfieldPaints.leadRing,
+        radius: drawHeight * 0.28,
+      );
     }
-    canvas.drawRRect(body, PlayfieldPaints.fill(object.color));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: center,
-          width: width * 0.18,
-          height: height * 0.92,
-        ),
-        const Radius.circular(6),
-      ),
-      PlayfieldPaints.shade(object.color),
+    _drawShape(
+      canvas,
+      rect,
+      shape,
+      PlayfieldPaints.fill(object.color),
+      radius: drawHeight * 0.28,
     );
+    _drawShape(
+      canvas,
+      Rect.fromCenter(
+        center: center,
+        width: drawWidth * 0.18,
+        height: drawHeight * 0.92,
+      ),
+      shape == ObjectShape.circle ? ObjectShape.circle : ObjectShape.rounded,
+      PlayfieldPaints.shade(object.color),
+      radius: 6,
+    );
+  }
+
+  void _drawShape(
+    Canvas canvas,
+    Rect rect,
+    ObjectShape shape,
+    Paint paint, {
+    required double radius,
+  }) {
+    switch (shape) {
+      case ObjectShape.circle:
+        canvas.drawCircle(rect.center, rect.shortestSide / 2, paint);
+      case ObjectShape.diamond:
+        final Path path = Path()
+          ..moveTo(rect.center.dx, rect.top)
+          ..lineTo(rect.right, rect.center.dy)
+          ..lineTo(rect.center.dx, rect.bottom)
+          ..lineTo(rect.left, rect.center.dy)
+          ..close();
+        canvas.drawPath(path, paint);
+      case ObjectShape.rounded:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+          paint,
+        );
+    }
   }
 }
 
@@ -370,13 +543,18 @@ class _ColorBin extends PositionComponent
       radius,
     );
     canvas.drawRRect(body, PlayfieldPaints.fill(color));
+    final bool slim = game.presentation.containerLook == ContainerLook.slim;
+    final double mouthHeight = slim ? size.y * 0.16 : size.y * 0.28;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(10, 10, size.x - 20, size.y * 0.28),
+        Rect.fromLTWH(10, 10, size.x - 20, mouthHeight),
         const Radius.circular(12),
       ),
       PlayfieldPaints.mouth,
     );
+    if (slim) {
+      canvas.drawRRect(body, PlayfieldPaints.slimRim);
+    }
     _paintLabel(canvas);
     if (game.binPositive(color)) {
       canvas.drawRRect(body, PlayfieldPaints.positiveFlash);

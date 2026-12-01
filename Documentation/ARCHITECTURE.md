@@ -1,6 +1,6 @@
 # TANGLE — Architecture
 
-Phase 1 fills the playfield. Domain rules stay in pure Dart. Flame draws the belt and forwards taps. The shell shows the HUD and game over.
+The playable round, the local save, and the meta screens live in this tree. Domain rules stay in pure Dart. Flame draws the belt and forwards taps. The shell shows the HUD, pause, results, and the menu screens. Analytics, ads, and the store are interfaces. No vendor SDK is linked.
 
 The Unity 6.3 project that landed on `master` in pull request 1 has been replaced. The current engine is Flutter for the app shell and Flame for the playfield. There is no second engine tree in this repository.
 
@@ -20,18 +20,20 @@ The Unity 6.3 project that landed on `master` in pull request 1 has been replace
 ```text
 main
   -> locks portrait and the ink system bars
-  -> runs TangleApp
+  -> runs TangleApp, which owns TangleServices
 Bootstrap (/)
   -> applies the same chrome again
   -> replaces itself with Main Menu
 Main Menu (/menu)
-  -> Play pushes Gameplay
+  -> Play, Challenges, Shop, Collection, Settings
+  -> an optional daily claim that never hides Play
 Gameplay (/play)
-  -> Flutter HUD reads a RoundSnapshot (score, lives)
-  -> TanglePlayfield draws the belt, objects, and three containers
+  -> Flutter HUD reads a RoundSnapshot (score, best, lives, combo, multiplier)
+  -> TanglePlayfield draws the belt from the selected cosmetic
   -> a container press classifies only the lead object on Round
-  -> zero lives shows Game over on the same route
-  -> Play again calls Round.restart (0 points, 3 lives)
+  -> Pause freezes Round and leaves Resume and Menu tappable
+  -> zero lives shows score, best, and coins on the same route
+  -> Play again calls Round.restart
   -> Menu pops back to Main Menu
 ```
 
@@ -39,81 +41,78 @@ Gameplay (/play)
 
 The reference frame is 1080 by 1920. That pair is a design constant for later art and for tests. Widgets lay out from `MediaQuery` and constraints. The Flame playfield measures its belt and containers from the canvas it is given. Nothing assumes a fixed pixel canvas.
 
-Belt positions in the rules are fractions of `RoundConfig.beltLength` (default 1). The playfield maps that fraction onto the visible belt. Default speed is 0.25 belt lengths per second, so an object takes 4 seconds to cross. A new object spawns every 1.6 seconds after the one that opens the round. Both numbers live on `RoundConfig`. The playfield clamps a single frame to 0.1 seconds so a hitch cannot dump the belt. That clamp is presentation safety. The rules still accept any `dt` a test passes in.
+Belt positions in the rules are fractions of `RoundConfig.beltLength` (default 1). The playfield maps that fraction onto the visible belt. Opening speed is 0.25 belt lengths per second. The first later object spawns 1.6 seconds after the one that opens the round. `DifficultyCursor` replaces those numbers when elapsed time crosses a step. Slow motion multiplies belt speed only, and pause stops the clock that ends it. The playfield clamps a single frame to 0.1 seconds so a hitch cannot dump the belt. That clamp is presentation safety. The rules still accept any `dt` a test passes in.
 
 ## Layers
 
 | Path | Now | May depend on |
 |---|---|---|
 | `lib/core` | Product constants and route names. Pure Dart. No Flame, no Flutter. | Nothing in this repo |
-| `lib/rules` | Round, config, spawn schedule, classification, lives, tap guard. Pure Dart. | Nothing in this repo |
-| `lib/shell` | Bootstrap, menu, theme, navigation, HUD, game over | `lib/core`, `lib/rules` (the snapshot), `lib/game`, Flutter, `material_ui` |
-| `lib/game` | `TanglePlayfield` and its layout. Draws and forwards taps. | `lib/rules`, Flame, Flutter painting |
-| `test` | Identity, routes, menu, round rules, layout, one playfield press | the libraries above |
+| `lib/rules` | Round, combos, difficulty steps, classification, lives, tap guard. Pure Dart. | Nothing in this repo |
+| `lib/progression` | Save, coins, challenges, daily rewards, cosmetics, boosters | `lib/core`, `lib/rules` (the round result) |
+| `lib/services` | Analytics, ad policy, store catalog, rewards, audio | `lib/core`, `lib/progression`, `lib/rules` |
+| `lib/shell` | Bootstrap, menu, HUD, pause, results, meta screens | `lib/core`, `lib/rules`, `lib/progression`, `lib/services`, `lib/game`, Flutter, `material_ui` |
+| `lib/game` | `TanglePlayfield`, layout, and cosmetic drawing | `lib/rules`, `lib/game/presentation.dart`, Flame |
+| `test` | Rules, save, services, menu, layout, one playfield press | the libraries above |
 
-`lib/rules` does not import Flutter or Flame. Tests of score and lives do not need a game widget.
+`lib/rules` does not import Flutter, Flame, `lib/services`, or `lib/progression`. Tests of score and lives do not need a game widget.
 
-`lib/game` does not import `lib/shell`. The playfield copies the ink, cream, and coral values so the menu layer can change without the game importing it. Objects are data on `Round` and are drawn by one belt layer, so Phase 1 does not allocate a component per spawn and does not need a pool yet.
+`lib/game` does not import `lib/shell`. Cosmetic colors live in `lib/game/presentation.dart`. The shell resolves a `Presentation` from the selected ids and passes it in. Objects stay data on `Round` and are drawn by one belt layer.
 
-`TanglePlayfield` owns one `Round`. `pressContainer` asks `TapGuard` whether this pointer is already down, then calls `Round.classify`. The shell never decides if a color matched. It listens to `ValueNotifier<RoundSnapshot>` for the HUD and the game-over panel. The screen disposes that notifier. Play again calls `restart` on the same game instance.
+`TanglePlayfield` owns one `Round`. `pressContainer` asks `TapGuard` whether this pointer is already down, then calls `Round.classify` only while the round is playing. The shell never decides if a color matched. It listens to `ValueNotifier<RoundSnapshot>` for the HUD, pause, and the results panel. The screen disposes that notifier. Play again calls `restart` on the same game instance. The screen writes the best score, grants challenges, and plays a cue. It does not change the points the round already awarded.
 
-The camera viewfinder is anchored at the top left, so belt coordinates match the canvas. Containers are `PositionComponent`s with `TapCallbacks`. Classification runs on pointer down. Pointer up and cancel only release the guard. A flash and a floating `+10` do not sit on the hit path and do not delay the next down.
+The camera viewfinder is anchored at the top left, so belt coordinates match the canvas. Containers are `PositionComponent`s with `TapCallbacks`. Classification runs on pointer down. Pointer up and cancel only release the guard. A flash, a shake, and a floating score do not sit on the hit path and do not delay the next down.
+
+`PlayerProgress` is the save in memory. `SaveRepository` writes `player_save.json` and copies a valid file to `player_save.json.bak` before replacing it. A corrupt primary falls back to that backup. If both are unreadable, the session uses defaults and leaves the bad bytes on disk. Widget tests and `FLUTTER_TEST` use an in-memory store.
+
+`TangleServices` is created by the app, not by a static singleton. It holds the progress, the analytics logger, the ad session, the store gateway, and the audio director. `RewardService` grants continue, double coins, or an extra daily only after `AdGateway.completeRewarded` returns true. `LocalAdGateway` returns false unless a test sets the flag. `StoreGateway.completesPurchases` is false in normal play, so the catalog cannot be bought by tapping it.
 
 Flutter 3.50 deprecates `package:flutter/material.dart`. The shell uses `package:material_ui/material_ui.dart`, which is what the current app template generates.
 
-## Future modules
+## Module map
 
-These are not packages and not empty classes. Create the code when the phase that needs it starts.
+There is no `GameManager`, `ScoreManager`, or `SpawnController`. The responsibilities are the types below.
 
-Phase 1 scoring is the flat award inside `Round`. Combo multipliers, when they arrive, extend that rule object. They do not add a `ScoreManager`. Difficulty stays the two constants on `RoundConfig` until a later phase replaces them with steps.
+| Module | Where it lives |
+|---|---|
+| Gameplay | `TanglePlayfield` draws and forwards taps |
+| Scoring | `Round` and `ComboTable` |
+| Difficulty | `DifficultyStep` on `RoundConfig`, applied by `DifficultyCursor` |
+| Economy | `EconomyConfig`, `buyCosmetic`, `Booster` |
+| Challenges | `challengeCatalog` and `challengeMet` over `RoundResult` |
+| Progression | `PlayerProgress` grants coins, cosmetics, and daily rewards |
+| Persistence | `PlayerSave` and `SaveRepository` |
+| Monetization | `AdPolicy`, `AdGateway`, `storeCatalog`, `StoreGateway` |
+| Analytics | `Analytics`, `DebugAnalytics`, `NoOpAnalytics` |
 
-| Module | Responsibility | Depends on |
-|---|---|---|
-| Gameplay | Already the playfield in `lib/game`. It coordinates. It does not reimplement score math. | Rules |
-| Scoring | Points and, later, combo multipliers. Phase 1 points live on `Round`. | Core, or the existing rules |
-| Difficulty | Speed, spawn interval, reaction time, active colors. Phase 1 speed and interval are constant. | Core, or the existing rules |
-| Economy | Coins and boosters | Core |
-| Challenges | Data-driven goals, about 30 entries, not one class per challenge | Core, and a small result value from scoring |
-| Progression | Unlocks and grants | Core, and the economy types it must grant |
-| Persistence | Versioned local save | Core and the data contracts it saves |
-| Monetization | Ads and purchases behind an interface | Core |
-| Analytics | Events behind an interface | Core |
-
-Rules that stay in force when those modules appear:
+Rules that stay in force:
 
 - Scoring, difficulty, economy, and challenges do not import the shell.
 - The shell reads state and forwards input. It does not decide if a sort was correct.
-- Analytics and monetization are leaves. Gameplay talks to interfaces, never to Firebase or an ad SDK type.
+- Analytics and monetization are leaves. Nothing in `lib/rules` names Firebase, an ad SDK, or a purchase SDK.
 - Domain types do not import Flame. The playfield may.
-
-The class list in the original specification (GameManager, SpawnController, ScoreManager, and the rest) is a responsibility map. This phase does not add empty shells for the systems it does not ship.
 
 ## State machine
 
-Allowed transitions, still the target for Phase 2:
+`RoundTransitions` allows only these jumps on the round itself:
 
 ```text
-Loading -> MainMenu
-MainMenu -> Preparing
-Preparing -> Playing
-Playing -> Paused
-Paused -> Playing
-Playing -> GameOver
-GameOver -> Results
-Results -> MainMenu
-Results -> Preparing
+playing -> paused
+paused -> playing
+playing -> gameOver
+gameOver -> playing   (continue once, after a completed rewarded placement)
 ```
 
-Anything else is invalid. Pause must freeze gameplay time without freezing the pause UI.
+Restart replaces the round. It is not a jump from game over. Pause adds no elapsed time, so the belt, the spawn clock, the slow-motion timer, and life or score changes stay frozen. The pause panel is ordinary Flutter and stays interactive.
 
-Phase 1 does not implement that machine. `RoundStatus` is only `playing` or `gameOver`. The shell still navigates three routes. Game over is a panel on `/play`, not a new route. There is no pause.
+The shell routes are separate. Loading replaces itself with the menu. The menu pushes gameplay and the meta screens. Game over and results are one panel on `/play`, not a new route. Menu from that panel or from pause pops to the menu.
 
-## Persistence (specified, not built)
+## Persistence
 
-Local versioned JSON. No server. No `shared_preferences`, Hive, or sqflite in Phase 0.
+Local versioned JSON. No server. No `shared_preferences`, Hive, or sqflite.
 
 ```text
-PlayerData
+PlayerSave
   saveVersion
   coins
   bestScore
@@ -123,13 +122,19 @@ PlayerData
   completedChallenges
   selectedTheme
   selectedObjectSkin
+  selectedContainer
+  selectedBackground
   adsRemoved
   lastDailyRewardDate
+  dailyRewardIndex
+  musicVolume
+  effectsVolume
+  hintSeen
+  secondChanceCharges
+  slowMotionCharges
 ```
 
-Requirements when Persistence is built: defaults on first launch, migration from older `saveVersion` values, rejection of corrupt files without deleting a backup, and no progress loss on a compatible update. `adsRemoved` is a local presentation flag. The store restore flow overwrites it.
-
-`ProductInfo.saveVersion` is `1` so later code has a single constant to start from.
+`ProductInfo.saveVersion` is `2`. A version 1 file migrates and keeps the fields it had. Missing keys use defaults. A selected id the player does not own falls back to the classic item. `adsRemoved` is a local presentation flag. `restoreAdsRemoved` is the function a later store restore should call. It is not wired to a store.
 
 ## Platform
 
@@ -137,7 +142,7 @@ Requirements when Persistence is built: defaults on first launch, migration from
 - Company name `Tangle`, product name `TANGLE`, version `0.1.0`.
 - Android `applicationId` and iOS bundle id are `com.tangle.game`. That id is a placeholder. Change it before any store upload. The Android namespace matches the same id. The Kotlin package is `com.tangle.game`.
 - Offline. The manifest does not add a network permission for the release app. The debug and profile manifests still allow the Flutter tool's observatory.
-- No ads, IAP, Firebase, or analytics SDK.
+- No ads, IAP, or Firebase SDK. Analytics is a local interface.
 
 ## Dependencies
 
@@ -146,10 +151,12 @@ Direct:
 - Flutter SDK — application framework
 - `material_ui` — Material widgets required by the Flutter 3.50 template
 - `flame` — `GameWidget` hosts `TanglePlayfield`
+- `path_provider` — documents directory for the save file
+- `audioplayers` — playback of `assets/audio`. Tests substitute a silent output
 - `flutter_test` (SDK) — unit and widget tests
 - `flutter_lints` (dev) — the rule set `flutter analyze` includes
 
-Not added: ads, IAP, Firebase, Hive, sqflite, shared preferences, wakelock, google fonts.
+Not added: `google_mobile_ads`, `in_app_purchase`, Firebase, Hive, sqflite, shared preferences, wakelock, google fonts.
 
 ## Tests
 
@@ -166,15 +173,20 @@ Not added: ads, IAP, Firebase, Hive, sqflite, shared preferences, wakelock, goog
 - A second classification is ignored when there is no lead object.
 - One pointer cannot classify twice before it is released.
 - Containers stay inside common portrait playfield sizes.
+- Combo multipliers, including a milestone added only in config.
+- A difficulty step changes the family it names, and a step that names one family does not change the other. The color count stays 3.
+- Pause freezes the belt. Invalid status jumps are refused.
+- First launch, version migration, a corrupt file with a backup, and a corrupt file with no backup.
+- Personal best, round coins, a challenge granted once, the daily date, and a cosmetic that does not change points or lives.
+- Second chance and slow motion.
+- Ad placement rules, rewards only after completion, catalog prices, and a disconnected store that grants nothing.
+- The menu reaches challenges, shop, collection, settings, the hint, and pause.
 
-Combo multipliers, the difficulty curve, pause, personal best, save, and rewards are still untested because those rules are not in the build.
+## What this build still refuses
 
-## What Phase 1 refused to build
-
-- Combos and multipliers
-- A difficulty curve, personal best, and pause
-- The full state machine above
-- Coins, challenges, daily rewards, cosmetics
-- Ad or IAP SDKs and analytics providers
-- A save file implementation
-- Empty manager classes for those future systems
+- `google_mobile_ads`, `in_app_purchase`, and Firebase
+- A rewarded completion during normal play, and a fake ad overlay
+- Subscriptions
+- Special shapes, color-changing objects, and two-condition objects, beyond the unused hook names
+- A `GameManager`
+- TestFlight or Google Play upload

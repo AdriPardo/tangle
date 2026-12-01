@@ -3,18 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
 
-/// Final score plus play again and the return to the menu.
+/// Score, best, coins, and the next action. This is the results surface.
 class GameOverPanel extends StatelessWidget {
   const GameOverPanel({
     required this.score,
+    required this.bestScore,
+    required this.coinsEarned,
     required this.onPlayAgain,
     required this.onMenu,
+    this.onContinue,
+    this.onDoubleCoins,
     super.key,
   });
 
   final int score;
+  final int bestScore;
+  final int coinsEarned;
   final VoidCallback onPlayAgain;
   final VoidCallback onMenu;
+  final VoidCallback? onContinue;
+  final VoidCallback? onDoubleCoins;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +30,12 @@ class GameOverPanel extends StatelessWidget {
     final double titleSize = (width * 0.09).clamp(32.0, 44.0);
     final double scoreSize = (width * 0.16).clamp(48.0, 72.0);
     final double horizontal = width < 360 ? 20.0 : 32.0;
+    final TextStyle mist = TextStyle(
+      color: TangleColors.mist,
+      fontSize: width < 360 ? 14 : 16,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.4,
+    );
 
     return Material(
       color: const Color(0xF21B2430),
@@ -41,16 +55,7 @@ class GameOverPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              'Score',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: TangleColors.mist,
-                fontSize: width < 360 ? 14 : 16,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.4,
-              ),
-            ),
+            Text('Score', textAlign: TextAlign.center, style: mist),
             const SizedBox(height: 6),
             Text(
               '$score',
@@ -62,6 +67,14 @@ class GameOverPanel extends StatelessWidget {
                 height: 1,
               ),
             ),
+            const SizedBox(height: 16),
+            Text('Best $bestScore', textAlign: TextAlign.center, style: mist),
+            const SizedBox(height: 6),
+            Text(
+              'Coins +$coinsEarned',
+              textAlign: TextAlign.center,
+              style: mist,
+            ),
             const Spacer(flex: 4),
             Center(
               child: ConstrainedBox(
@@ -69,31 +82,26 @@ class GameOverPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (onContinue != null) ...<Widget>[
+                      TangleSecondaryButton(
+                        label: 'Continue',
+                        onPressed: onContinue!,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (onDoubleCoins != null) ...<Widget>[
+                      TangleSecondaryButton(
+                        label: 'Double coins',
+                        onPressed: onDoubleCoins!,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TanglePrimaryButton(
                       label: 'Play again',
                       onPressed: onPlayAgain,
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: onMenu,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: TangleColors.cream,
-                        side: const BorderSide(
-                          color: TangleColors.mist,
-                          width: 1.5,
-                        ),
-                        minimumSize: const Size.fromHeight(56),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      child: const Text('Menu'),
-                    ),
+                    TangleSecondaryButton(label: 'Menu', onPressed: onMenu),
                   ],
                 ),
               ),

@@ -32,66 +32,61 @@ Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter te
 
 Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter test`.
 
-## Phase 2 — Advanced gameplay (next, not started)
+## Phase 2 — Advanced gameplay (done)
 
-- Combos and multipliers
-- Progressive difficulty from data
-- Personal best
-- Balance pass
-- Pause that freezes play and not the pause UI
-- Visual and audio feedback
-- State machine enforcing the transitions in `ARCHITECTURE.md`
+- Combos and multipliers, with extra milestones added on `RoundConfig` only
+- A difficulty schedule that changes belt speed or spawn interval, not both in one step, and not the color count
+- Personal best on the HUD and on game over
+- Pause that freezes belt time, spawns, and life or score changes, while Resume and Menu stay tappable
+- `RoundStatus` is `playing`, `paused`, or `gameOver`. Invalid jumps are refused
 
-**Result:** the main loop feels complete.
+**Result:** the main loop scores streaks and gets faster.
 
-Do not start Phase 2 in the Phase 1 change. Phase 1 has no combo, difficulty curve, personal best, or pause.
+Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter test`.
 
-## Phase 3 — Progression
+## Phase 3 — Progression (done)
 
-- Coins
-- Data-driven challenges
-- Daily rewards on the local calendar
-- Cosmetics with no gameplay advantage
-- Collection
-- Versioned local JSON save
+- Coins from a finished round and from a completed challenge, with no effect on speed, score, or lives
+- About 30 challenges as one data list, evaluated from a round result, each reward granted once
+- A daily reward sequence on the local calendar. Claiming is optional and never blocks Play
+- Themes, object skins, container looks, and backgrounds. Shop spends coins. Collection shows what is owned
+- Versioned JSON save (`saveVersion` 2), migration from version 1, and a backup that a corrupt write does not replace
+- Second Chance and Slow Motion behind one `Booster` interface, with a starting stock so the round is testable without ads
 
-**Result:** an MVP that remembers the player.
+**Result:** an offline MVP that remembers the player.
 
-## Phase 4 — Presentation
+## Phase 4 — Presentation (done)
 
-- Remaining menus
-- Animation that does not delay input
-- Audio buses for music and effects
-- Visual polish
-- Safe area and aspect-ratio pass
-- A short first-run hint, not a long tutorial
-- Decide whether the Flame playfield and Flutter screens still cover the visual target, or whether extra shaders are justified
+- Reachable screens: bootstrap, main menu, gameplay, pause, game over / results, challenges, shop, collection, settings
+- Music and effect volumes, stored independently
+- Original short tones for correct, wrong, combo, button, reward, and game over. Tests use a silent output
+- Spawn, travel, correct, wrong, life lost, combo, and game over motion. None of it delays the next tap
+- Safe area and a one-line first-run hint with a dismiss control
+- The Flame playfield and Flutter screens cover the visual target. No extra shader package
 
-**Result:** a coherent commercial shell.
+**Result:** a coherent offline shell.
 
-## Phase 5 — Monetization and analytics
+## Phase 5 — Monetization and analytics (policy and seams, SDK not installed)
 
-Only after the round is validated.
+- `Analytics` with a debug logger and a no-op. Events match the GDD, with score, duration, difficulty step, mistakes, mode, and reward type when the event has them
+- `AdPolicy`: rewarded ads are opt-in, interstitials only between rounds, never during a round, never at cold start, frequency capped, never back to back
+- A local gateway that records a would-be impression. It completes a reward only when a debug or test double allows it. Normal play does not pop a fake ad
+- `storeCatalog`: remove ads 3.99 EUR (non-consumable), coin packs 0.99 / 2.99 / 4.99, themes 1.99 to 3.99. No subscriptions
+- `adsRemoved` is a local presentation flag. Documented as something the store must restore later
 
-- Analytics behind an interface
-- Rewarded ads
-- Interstitials between rounds, with the frequency rules in the GDD
-- IAP for coin packs, cosmetics, and remove-ads
-- Restore purchases
-- Consent and privacy
+Not installed: `google_mobile_ads`, `in_app_purchase`, Firebase, consent UI, and a live restore.
 
-**Result:** a build that can earn money without blocking play.
+**Result:** the rules a later SDK has to obey, without a store account.
 
-## Phase 6 — QA and release
+## Phase 6 — QA and release (still manual)
 
 - Device pass
-- Performance pass (60 FPS, pooling, no hot-path garbage)
-- Bug fixes
-- Icon, screenshots, store listing
+- Performance pass on a phone (60 FPS, pooling if a profile asks for it)
+- Icon, screenshots, and the store listing
 - TestFlight and Google Play testing
 - Release candidate
 
-**Result:** a candidate build.
+**Result:** a candidate build. This repository does not upload it.
 
 ## Acceptance reminder
 

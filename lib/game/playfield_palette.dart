@@ -70,6 +70,10 @@ abstract final class PlayfieldPaints {
   static final Paint positiveFlash = Paint()..color = const Color(0x66FFFFFF);
   static final Paint negativeFlash = Paint()..color = const Color(0x99000000);
   static final Paint mouth = Paint()..color = const Color(0x33000000);
+  static final Paint slimRim = Paint()
+    ..color = PlayfieldPalette.cream
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3;
 
   static final Paint red = Paint()..color = PlayfieldPalette.red;
   static final Paint blue = Paint()..color = PlayfieldPalette.blue;

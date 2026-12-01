@@ -11,8 +11,12 @@ dependencies:
     sdk: flutter
   # Material widgets. Flutter 3.50 deprecates package:flutter/material.dart.
   material_ui: ^1.1.0
-  # Playfield. Phase 1 draws the belt, objects, and containers.
+  # Playfield. Draws the belt, objects, and containers.
   flame: ^1.38.2
+  # Local save directory. The save format itself is plain JSON in lib/progression.
+  path_provider: ^2.1.5
+  # Short original tones. Playback is skipped when the test isolate has no audio backend.
+  audioplayers: ^6.5.0
 
 dev_dependencies:
   flutter_test:
@@ -22,3 +26,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/audio/
