@@ -14,7 +14,9 @@ namespace Tangle.Tests.PlayMode
             Assert.AreEqual(0, SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Bootstrap.unity"));
             Assert.AreEqual(1, SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/MainMenu.unity"));
             Assert.AreEqual(2, SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Gameplay.unity"));
-            Assert.AreEqual(SceneNames.Bootstrap, "Bootstrap");
+            Assert.AreEqual("Bootstrap", SceneNames.Bootstrap);
+            Assert.AreEqual("MainMenu", SceneNames.MainMenu);
+            Assert.AreEqual("Gameplay", SceneNames.Gameplay);
             yield return null;
         }
     }

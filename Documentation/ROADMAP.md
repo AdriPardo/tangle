@@ -4,16 +4,16 @@ The week estimates in the original brief are orientation, not a schedule. A phas
 
 ## Phase 0 — Foundation (done in source)
 
-- Unity 6.3 LTS project (6000.3.28f1)
+- Unity 6.3 LTS project (6000.3.10f1, changeset e35f0c77bd8e)
 - Folder layout, git ignore, force-text settings
 - Bootstrap, Main Menu, and Gameplay placeholder scenes
 - Portrait 1080x1920, Input System, uGUI / TextMeshPro package
-- `Tangle.Core` and `Tangle.UI` assemblies, EditMode and PlayMode foundation tests
+- `Tangle.Core`, `Tangle.UI`, and `Tangle.Gameplay` assemblies, EditMode and PlayMode foundation tests
 - GDD, architecture, this roadmap
 
 **Result:** a project that opens and walks the shell. Gameplay is not in this phase.
 
-**Still manual:** first open on Unity 6000.3.28f1, package resolution, commit `Packages/packages-lock.json`, run Test Runner. The authoring environment had no Unity Editor binary.
+**Still manual:** first open on Unity 6000.3.10f1, package resolution, commit `Packages/packages-lock.json`, import TMP Essential Resources if the font is missing, run Test Runner. The authoring environment had no Unity Editor binary and no .NET SDK, so compile and tests were not executed here.
 
 ## Phase 1 — Core gameplay (waiting for confirmation)
 

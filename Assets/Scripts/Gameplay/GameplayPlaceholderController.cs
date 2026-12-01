@@ -2,19 +2,20 @@ using Tangle.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace Tangle.UI
+namespace Tangle.Gameplay
 {
     /// <summary>
-    /// Placeholder gameplay scene used to prove navigation before the conveyor exists.
+    /// Placeholder gameplay scene. No conveyor, scoring, or lives.
+    /// Returns to the main menu so the shell can be tested by hand.
     /// </summary>
-    public sealed class GameplayShellController : MonoBehaviour
+    public sealed class GameplayPlaceholderController : MonoBehaviour
     {
         private void Awake()
         {
             RuntimeDefaults.Apply();
         }
 
-        public void ReturnToMenu()
+        public void LoadMainMenu()
         {
             SceneManager.LoadScene(SceneNames.MainMenu);
         }

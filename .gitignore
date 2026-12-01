@@ -105,3 +105,8 @@ Thumbs.db
 *.swp
 *~
 .idea/
+
+# TMP Essential Resources copy Unity's LiberationSans font into the project.
+# Import it locally if labels are missing. Do not vendor it.
+/[Aa]ssets/TextMesh Pro/
+/[Aa]ssets/TextMesh Pro.meta

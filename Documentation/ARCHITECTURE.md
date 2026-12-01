@@ -40,8 +40,8 @@ Folders under `Assets/Scripts` match the product map. An assembly definition is 
 | Assembly | Now | May reference |
 |---|---|---|
 | `Tangle.Core` | Product constants, scene names, runtime defaults, bootstrap loader | Unity engine only |
-| `Tangle.UI` | Menu and placeholder navigation, UI input binder | `Tangle.Core`, `Unity.InputSystem` |
-| `Tangle.Gameplay` | Not created | `Tangle.Core` and the rule assemblies it coordinates |
+| `Tangle.UI` | Main menu navigation and the UI input binder | `Tangle.Core`, `Unity.InputSystem` |
+| `Tangle.Gameplay` | Placeholder scene controller only | `Tangle.Core` |
 | `Tangle.Scoring` | Not created | `Tangle.Core` |
 | `Tangle.Difficulty` | Not created | `Tangle.Core` |
 | `Tangle.Economy` | Not created | `Tangle.Core` |
@@ -66,18 +66,18 @@ The class list in the specification (GameManager, SpawnController, ScoreManager,
 ## Input
 
 - Player setting `activeInputHandler` is **Input System Package** only. The legacy `UnityEngine.Input` API is off.
-- `Assets/Resources/Tangle.inputactions` is the single action asset.
-  - `UI`: Point, Click, Navigate, Submit, Cancel, ScrollWheel, MiddleClick, RightClick. Touch and mouse are both bound so the editor and a phone work.
-  - `Gameplay`: `SelectContainer` exists and has no bindings yet. Phase 1 binds it to the three containers.
-- `UiInputBinder` loads the asset with `Resources.Load` and assigns `InputSystemUIInputModule` in code. The scene does not serialize package script file IDs, which change if the package importer GUID moves.
-- The asset sits in `Resources` so the binder does not depend on a sub-asset file ID that only exists after import.
+- `Assets/Input/Tangle.inputactions` is the single action asset. Its importer script GUID is `8404be70184654265930450def6a9037`.
+  - `UI`: Point, Click, Navigate, Submit, plus Cancel, ScrollWheel, MiddleClick, and RightClick so the UI module can bind the actions it already knows. Touch and mouse are both bound so the editor and a phone work.
+  - `Gameplay`: `SelectContainer` has a touch tap and a mouse click. No gameplay script reads it. Phase 1 is what wires it to containers.
+- `ProjectSettings/EditorBuildSettings.asset` stores the project-wide assignment under `com.unity.input.settings.actions`, file ID `-944628639613478452`.
+- `UiInputBinder` holds a serialized reference to that asset and assigns `InputSystemUIInputModule` in code. Individual action references are created at runtime so the scene does not store importer sub-asset file IDs.
 
 ## UI and TextMeshPro
 
 - Canvases use a scaler reference of **1080x1920**, match **0.5**, so phone aspect ratios share one layout.
-- Phase 0 labels are Unity UI `Text` with the built-in font. They render on the first open without an extra import.
-- TextMeshPro is available because `com.unity.ugui` 2.0 contains it. Do not add the legacy `com.unity.textmeshpro` package.
-- Before the gameplay HUD is built, import **TMP Essential Resources** once in the editor. Phase 1 and Phase 4 HUD text should use TextMeshPro.
+- Phase 0 labels are TextMeshPro (`guid: f4688fdb7df04437aeb418b961361dc5`) using LiberationSans SDF (`guid: 8f586378b4e144a9851e7b34d9b748ee`). The font file is not vendored.
+- TextMeshPro ships inside `com.unity.ugui` 2.0. Do not add the legacy `com.unity.textmeshpro` package.
+- If the first open shows missing text, import **TMP Essential Resources** locally. Do not commit `Assets/TextMesh Pro`.
 
 ## Rendering and player
 
