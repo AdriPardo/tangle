@@ -1,19 +1,22 @@
 # TANGLE — Roadmap
 
-The week estimates in the original brief are orientation, not a schedule. A phase is done when its result is in the project, the editor compiles, and the critical tests for that phase pass.
+The week estimates in the original brief are orientation, not a schedule. A phase is done when its result is in the project, `flutter analyze` is clean, and the critical tests for that phase pass.
 
-## Phase 0 — Foundation (done in source)
+The engine changed after the Unity 6.3 foundation was merged. Later phases keep the same product scope. They are built on Flutter and Flame.
 
-- Unity 6.3 LTS project (6000.3.28f1)
-- Folder layout, git ignore, force-text settings
-- Bootstrap, Main Menu, and Gameplay placeholder scenes
-- Portrait 1080x1920, Input System, uGUI / TextMeshPro package
-- `Tangle.Core` and `Tangle.UI` assemblies, EditMode and PlayMode foundation tests
+## Phase 0 — Foundation (done)
+
+- Flutter and Flame project at the repository root, replacing the Unity tree
+- Portrait lock on Android, iOS, and at runtime
+- Reference frame 1080 by 1920, with responsive Flutter layout
+- Bootstrap, Main Menu, and a Flame gameplay placeholder
+- `lib/core`, `lib/shell`, and `lib/game`
+- Foundation tests, including the main-menu widget test
 - GDD, architecture, this roadmap
 
-**Result:** a project that opens and walks the shell. Gameplay is not in this phase.
+**Result:** a project that runs the shell. Gameplay is not in this phase.
 
-**Still manual:** first open on Unity 6000.3.28f1, package resolution, commit `Packages/packages-lock.json`, run Test Runner. The authoring environment had no Unity Editor binary.
+Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter test`.
 
 ## Phase 1 — Core gameplay (waiting for confirmation)
 
@@ -61,7 +64,7 @@ Do not start Phase 1 until that confirmation. Do not add ads, economy, or challe
 - Visual polish
 - Safe area and aspect-ratio pass
 - A short first-run hint, not a long tutorial
-- Decide whether the built-in pipeline is still enough, or whether URP 2D is justified
+- Decide whether the Flame playfield and Flutter screens still cover the visual target, or whether extra shaders are justified
 
 **Result:** a coherent commercial shell.
 

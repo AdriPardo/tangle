@@ -1,0 +1,8 @@
+/// Named routes for the Phase 0 shell.
+///
+/// This library does not import Flame or Flutter.
+abstract final class RouteNames {
+  static const String bootstrap = '/';
+  static const String mainMenu = '/menu';
+  static const String gameplay = '/play';
+}

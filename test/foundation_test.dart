@@ -1,0 +1,42 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tangle/core/product_info.dart';
+import 'package:tangle/core/route_names.dart';
+import 'package:tangle/game/gameplay_placeholder_game.dart';
+
+void main() {
+  test('product identity matches the specification', () {
+    expect(ProductInfo.name, 'TANGLE');
+    expect(ProductInfo.tagline, 'A simple game. One more round.');
+    expect(ProductInfo.saveVersion, 1);
+    expect(ProductInfo.companyName, 'Tangle');
+    expect(ProductInfo.applicationId, 'com.tangle.game');
+  });
+
+  test('reference layout is a portrait 1080 by 1920 frame', () {
+    expect(ProductInfo.referenceWidth, 1080);
+    expect(ProductInfo.referenceHeight, 1920);
+    expect(
+      ProductInfo.referenceHeight,
+      greaterThan(ProductInfo.referenceWidth),
+    );
+    expect(ProductInfo.targetFrameRate, 60);
+  });
+
+  test('route names cover bootstrap, main menu, and gameplay', () {
+    expect(RouteNames.bootstrap, '/');
+    expect(RouteNames.mainMenu, '/menu');
+    expect(RouteNames.gameplay, '/play');
+    expect(<String>{
+      RouteNames.bootstrap,
+      RouteNames.mainMenu,
+      RouteNames.gameplay,
+    }, hasLength(3));
+  });
+
+  test('placeholder label states that gameplay arrives in Phase 1', () {
+    expect(
+      GameplayPlaceholderGame.phaseLabel,
+      'Gameplay arrives in Phase 1.',
+    );
+  });
+}
