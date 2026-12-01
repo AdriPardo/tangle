@@ -16,10 +16,7 @@ void main() {
   testWidgets('main menu shows TANGLE, the tagline, and Play', (tester) async {
     await usePortraitSurface(tester);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: tangleTheme(),
-        home: const MainMenuScreen(),
-      ),
+      MaterialApp(theme: tangleTheme(), home: const MainMenuScreen()),
     );
 
     expect(find.text(ProductInfo.name), findsOneWidget);
@@ -27,7 +24,7 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Play'), findsOneWidget);
   });
 
-  testWidgets('bootstrap opens the menu and Play reaches the placeholder', (
+  testWidgets('bootstrap opens the menu and Play reaches the round', (
     tester,
   ) async {
     await usePortraitSurface(tester);
@@ -43,6 +40,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.widgetWithText(FilledButton, 'Menu'), findsOneWidget);
+    expect(find.text('Score'), findsOneWidget);
+    expect(find.text('Lives'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Menu'));
     await tester.pump();

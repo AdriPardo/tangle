@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangle/core/product_info.dart';
 import 'package:tangle/core/route_names.dart';
-import 'package:tangle/game/gameplay_placeholder_game.dart';
+import 'package:tangle/rules/round_config.dart';
 
 void main() {
   test('product identity matches the specification', () {
@@ -33,10 +33,11 @@ void main() {
     }, hasLength(3));
   });
 
-  test('placeholder label states that gameplay arrives in Phase 1', () {
-    expect(
-      GameplayPlaceholderGame.phaseLabel,
-      'Gameplay arrives in Phase 1.',
-    );
+  test('phase 1 round scores 10 and starts with 3 lives', () {
+    const RoundConfig config = RoundConfig();
+    expect(config.pointsPerCorrect, 10);
+    expect(config.startingLives, 3);
+    expect(config.beltSpeed, greaterThan(0));
+    expect(config.spawnInterval, greaterThan(0));
   });
 }

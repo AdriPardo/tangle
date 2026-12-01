@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   # Material widgets. Flutter 3.50 deprecates package:flutter/material.dart.
   material_ui: ^1.1.0
-  # Playfield widget. Phase 0 embeds a placeholder game only.
+  # Playfield. Phase 1 draws the belt, objects, and containers.
   flame: ^1.38.2
 
 dev_dependencies:
