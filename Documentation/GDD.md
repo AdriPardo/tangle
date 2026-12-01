@@ -3,6 +3,7 @@
 **Status:** Phase 0 foundation. Gameplay is specified here and is not implemented yet.
 **Tagline:** A simple game. One more round.
 **Platforms:** iOS and Android, portrait, one-handed touch.
+**Engine:** Flutter for screens, navigation, and the platform shell. Flame for the playfield. Offline. No backend.
 **Session shape:** Short rounds. Easy to learn, harder to keep a streak.
 
 ## 1. Fantasy
@@ -32,7 +33,7 @@ The game must stay playable with no network connection. A round never calls a ba
 - One tap selects one container.
 - No gestures.
 - Input is acknowledged on the frame it arrives.
-- Accidental repeated taps must not fire the action more than once. Phase 1 will debounce container selection. The Phase 0 menu buttons use a single Unity UI click.
+- Accidental repeated taps must not fire the action more than once. Phase 1 will debounce container selection. The Phase 0 menu buttons are Flutter buttons. Each press runs once.
 
 ## 5. Scoring
 
@@ -65,7 +66,7 @@ Difficulty rises during an endless round, but not by pushing every knob at once.
 - How many colors are active
 - Rule complexity (reserved for later objects)
 
-Difficulty steps are data, preferably ScriptableObjects, so tuning does not require a code change.
+Difficulty steps are data, so tuning does not require a code change.
 
 ## 8. Future object rules
 

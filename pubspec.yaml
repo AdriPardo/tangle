@@ -1,0 +1,24 @@
+name: tangle
+description: "A simple game. One more round."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Material widgets. Flutter 3.50 deprecates package:flutter/material.dart.
+  material_ui: ^1.1.0
+  # Playfield widget. Phase 0 embeds a placeholder game only.
+  flame: ^1.38.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Analyzer rule set used by `flutter analyze`. Not a runtime dependency.
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

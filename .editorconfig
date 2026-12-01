@@ -6,10 +6,14 @@ end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.cs]
-indent_style = space
-indent_size = 4
-
-[*.{json,asmdef,inputactions,yml,yaml,md}]
+[*.dart]
 indent_style = space
 indent_size = 2
+
+[*.{json,yml,yaml,md}]
+indent_style = space
+indent_size = 2
+
+[*.{kt,kts,swift,xml,plist,gradle}]
+indent_style = space
+indent_size = 4

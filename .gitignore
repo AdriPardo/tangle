@@ -1,107 +1,56 @@
-# Unity generated folders and files
-.utmp/
-/[Ll]ibrary/
-/[Tt]emp/
-/[Oo]bj/
-/[Bb]uild/
-/[Bb]uilds/
-/[Ll]ogs/
-/[Uu]ser[Ss]ettings/
+# Miscellaneous
+*.class
 *.log
-
-/[Mm]emory[Cc]aptures/
-/[Rr]ecordings/
-
-/[Aa]ssets/Plugins/Editor/JetBrains*
-*.DotSettings.user
-
-.vs/
-.gradle/
-
-ExportedObj/
-.consulo/
-*.csproj
-*.unityproj
-*.sln
-*.slnx
-*.suo
-*.tmp
-*.user
-*.userprefs
-*.pidb
-*.booproj
-*.svd
-*.pdb
-*.mdb
-*.opendb
-*.VC.db
-.vsconfig
-
-*.pidb.meta
-*.pdb.meta
-*.mdb.meta
-
-sysinfo.txt
-
-.dirstamp
-mono_crash.*
-tmpinst-dir.stamp
-
-/*_BackUpThisFolder_ButDontShipItWithYourGame/
-/*_BurstDebugInformation_DoNotShip/
-*.apk
-*.aab
-*.obb
-*.unitypackage
-*.unitypackage.meta
-*.app
-
-crashlytics-build.properties
-
-/[Aa]ssets/**/*.blend1
-/[Aa]ssets/**/*.blend1.meta
-
-/[Aa]ssets/**/TDImportCache/
-/[Aa]ssets/**/TDImportCache.meta
-
-/[Aa]ssets/_Recovery/
-/[Aa]ssets/_Recovery.meta
-
-/[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin
-/[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin.meta
-/[Aa]ssets/AddressableAssetsData/link.xml
-/[Aa]ssets/AddressableAssetsData/link.xml.meta
-/[Aa]ssets/Addressables_Temp/
-/[Aa]ssets/Addressables_Temp.meta
-/[Aa]ssets/StreamingAssets/aa/
-/[Aa]ssets/StreamingAssets/aa.meta
-/ServerData/
-
-/[Aa]ssets/GeneratedLocalRepo/
-/[Aa]ssets/GeneratedLocalRepo.meta
-
-/[Aa]ssets/Plugins/Android/**/*.gradle.backup*
-/[Aa]ssets/Plugins/Android/**/local.properties
-
-/[Aa]ssets/Resources/PerformanceTestRunInfo.json
-/[Aa]ssets/Resources/PerformanceTestRunInfo.json.meta
-/[Aa]ssets/Resources/PerformanceTestRunSettings.json
-/[Aa]ssets/Resources/PerformanceTestRunSettings.json.meta
-/[Aa]ssets/InitTestScene*.unity
-/[Aa]ssets/InitTestScene*.unity.meta
-
-/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers/
-/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
-/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db
-/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db.meta
-
-/UIElementsSchema/
-
-/[Aa]ssets/[Ss]ceneDependencyCache*
-
-# OS and editor noise
-.DS_Store
-Thumbs.db
+*.pyc
 *.swp
-*~
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
 .idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+
+# Plugin registrant written by Flutter tool
+.flutter-plugins
+
+# OS junk
+Thumbs.db
+Desktop.ini
+*~
