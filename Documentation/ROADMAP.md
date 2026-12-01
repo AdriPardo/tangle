@@ -18,22 +18,21 @@ The engine changed after the Unity 6.3 foundation was merged. Later phases keep 
 
 Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter test`.
 
-## Phase 1 — Core gameplay (waiting for confirmation)
+## Phase 1 — Core gameplay (done)
 
-- Conveyor
-- Object spawn and movement
-- Three containers
-- Touch input that selects a container once per press
-- Correct and incorrect classification
-- Score
-- Lives
-- Game over
+- Conveyor with objects that spawn at one end and move toward the classification end
+- Three containers, red, blue, and yellow
+- Touch input that classifies the lead object once per press
+- Correct sort +10, wrong sort or an unsorted exit spends one life
+- HUD score and lives, game over at zero lives, play again, and return to the menu
+- Rules in `lib/rules`, Flame playfield in `lib/game`
+- Constant belt speed and spawn interval in `RoundConfig`
 
-**Result:** the first playable round.
+**Result:** the first playable round, at constant difficulty.
 
-Do not start Phase 1 until that confirmation. Do not add ads, economy, or challenges in the same change.
+Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter test`.
 
-## Phase 2 — Advanced gameplay
+## Phase 2 — Advanced gameplay (next, not started)
 
 - Combos and multipliers
 - Progressive difficulty from data
@@ -44,6 +43,8 @@ Do not start Phase 1 until that confirmation. Do not add ads, economy, or challe
 - State machine enforcing the transitions in `ARCHITECTURE.md`
 
 **Result:** the main loop feels complete.
+
+Do not start Phase 2 in the Phase 1 change. Phase 1 has no combo, difficulty curve, personal best, or pause.
 
 ## Phase 3 — Progression
 

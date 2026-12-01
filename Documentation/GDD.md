@@ -1,6 +1,6 @@
 # TANGLE — Game Design Document
 
-**Status:** Phase 0 foundation. Gameplay is specified here and is not implemented yet.
+**Status:** Phase 1 is playable. A round sorts colors at constant speed: +10 for a correct container, one life for a wrong color or a missed object, game over at zero lives. Combos, the difficulty ramp, personal best, and pause are specified below and are not in this build.
 **Tagline:** A simple game. One more round.
 **Platforms:** iOS and Android, portrait, one-handed touch.
 **Engine:** Flutter for screens, navigation, and the platform shell. Flame for the playfield. Offline. No backend.
@@ -33,7 +33,7 @@ The game must stay playable with no network connection. A round never calls a ba
 - One tap selects one container.
 - No gestures.
 - Input is acknowledged on the frame it arrives.
-- Accidental repeated taps must not fire the action more than once. Phase 1 will debounce container selection. The Phase 0 menu buttons are Flutter buttons. Each press runs once.
+- Accidental repeated taps must not fire the action more than once. Phase 1 classifies on pointer down and ignores a second down from that same pointer until it is released. The next press is not delayed by feedback. Menu and game-over actions are Flutter buttons. Each press runs once.
 
 ## 5. Scoring
 
@@ -48,17 +48,19 @@ Initial values, all data-driven later (not hard-coded in controllers):
 
 Score math lives outside the view. Extra combo milestones must be addable without rewriting the rule object.
 
+Phase 1 applies only the flat +10. The multipliers in the table are Phase 2 and are not applied yet.
+
 ## 6. Lives and combos
 
 - The player starts with 3 lives.
-- Each mistake spends one life and resets the combo.
+- Each mistake spends one life. Phase 1 treats a wrong color and an object that reaches the end unsorted as mistakes, and it does not track a combo. When combos exist, a mistake will also reset the combo.
 - Consecutive correct sorts raise the combo.
 - Combo steps produce visible, audible feedback and apply the multiplier.
 - Feedback never delays the next input.
 
 ## 7. Difficulty
 
-Difficulty rises during an endless round, but not by pushing every knob at once. Available knobs:
+Difficulty rises during an endless round, but not by pushing every knob at once. Phase 1 keeps every knob constant: one belt speed and one spawn interval, all three colors active, color matching only. Later phases move the knobs from data. Available knobs:
 
 - Conveyor speed
 - Spawn interval
@@ -149,7 +151,7 @@ Screens:
 9. Collection
 10. Settings
 
-Phase 0 ships Bootstrap, Main Menu, and a Gameplay placeholder. Pause, results, and the meta screens come with the phases that need them. They are not all separate scenes; Pause, Game Over, and Results are states inside the gameplay flow.
+Phase 0 shipped Bootstrap, Main Menu, and a Gameplay route. Phase 1 keeps that route and shows the round, the HUD, and game over on it. Pause, results, and the meta screens come with the phases that need them. They are not all separate scenes; Pause, Game Over, and Results are states inside the gameplay flow. Phase 1 implements playing and game over only.
 
 ### Gameplay HUD
 

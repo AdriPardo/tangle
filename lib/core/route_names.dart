@@ -1,4 +1,4 @@
-/// Named routes for the Phase 0 shell.
+/// Named routes for bootstrap, the main menu, and the playfield.
 ///
 /// This library does not import Flame or Flutter.
 abstract final class RouteNames {
