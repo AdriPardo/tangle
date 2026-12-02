@@ -70,13 +70,15 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 
 | Item | Value |
 |---|---|
-| Name | TANGLE |
+| Name | TANGLE: Otra ronda / TANGLE: One More Round |
 | Subtitle | `Un juego simple. Otra ronda.` / `A simple game. One more round.` |
 | Category | Games, subcategories Puzzle and Casual |
 | Age rating | `fastlane/metadata/rating.json` answers none to every content question, which is 4+ |
 | Copyright | 2026 Adrián Pardo Moreno |
 | Price | tier 0 (Free), set by the metadata lane |
 | Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone, 1320×2868 |
+
+The store name is not the bare word TANGLE. Apple rejected that name because another app already uses it. The name on the home screen stays TANGLE.
 
 The five shots are the menu, a round in progress, pause, the results screen, and challenges. None of them show the shop, an ad, or a purchase. The app UI is English. The caption above the phone is Spanish or English. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
 
@@ -104,6 +106,8 @@ STORE_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart
 Workflow: `.github/workflows/ios-metadata.yml`. It runs only when you start it (Actions → **iOS metadata** → **Run workflow**). It calls `fastlane metadata`, which runs deliver with `skip_binary_upload`, `submit_for_review: false`, and `automatic_release: false`.
 
 Inputs:
+
+Inputs are prefilled, so Run workflow is enough:
 
 - `privacy_policy_url` — `https://tangle-app-5wa.pages.dev/privacy/`
 - `support_url` — `https://tangle-app-5wa.pages.dev/support/`

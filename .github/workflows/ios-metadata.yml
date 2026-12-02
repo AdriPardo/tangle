@@ -4,12 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       privacy_policy_url:
-        description: Public https URL of docs/privacy/index.html
-        required: true
+        description: Public https URL of the privacy page
+        required: false
+        default: https://tangle-app-5wa.pages.dev/privacy/
         type: string
       support_url:
-        description: Public https URL of docs/support/index.html
-        required: true
+        description: Public https URL of the support page
+        required: false
+        default: https://tangle-app-5wa.pages.dev/support/
         type: string
 
 permissions:
