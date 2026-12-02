@@ -1,1 +1,1 @@
-Games.Casual
+GAMES_CASUAL
