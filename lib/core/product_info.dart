@@ -18,7 +18,7 @@ abstract final class ProductInfo {
   static const int targetFrameRate = 60;
 
   /// Android application id and iOS bundle id.
-  static const String applicationId = 'com.tangle.game';
+  static const String applicationId = 'com.tangleapp.game';
 
   static const String companyName = 'Tangle';
 }

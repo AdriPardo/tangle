@@ -1,4 +1,4 @@
-package com.tangle.game
+package com.tangleapp.game
 
 import io.flutter.embedding.android.FlutterActivity
 
