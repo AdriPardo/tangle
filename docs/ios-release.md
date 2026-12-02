@@ -78,7 +78,7 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 | Price | tier 0 (Free), set by the metadata lane |
 | Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone, 1320×2868 |
 
-The app UI in the screenshots is English. The caption above the phone is Spanish or English. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
+The five shots are the menu, a round in progress, pause, the results screen, and challenges. None of them show the shop, an ad, or a purchase. The app UI is English. The caption above the phone is Spanish or English. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
 
 `support_url.txt` and `privacy_url.txt` are placeholders (`https://TODO-SUPPORT-URL.invalid` and `https://TODO-PRIVACY-URL.invalid`). The upload lane refuses those hosts. Host these pages, then pass the real URLs when you start the workflow:
 

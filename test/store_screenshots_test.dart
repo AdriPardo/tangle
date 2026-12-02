@@ -2,9 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flame/game.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tangle/game/tangle_playfield.dart';
+import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_theme.dart';
@@ -69,16 +72,27 @@ void main() {
         },
       ),
       _Shot(
-        '04_shop',
-        'Coins only',
-        'Looks never change the rules.',
-        'Solo con monedas',
-        'Los looks no cambian las reglas.',
+        '04_results',
+        'Round over',
+        'The score stays on this device.',
+        'Fin de la ronda',
+        'La marca se queda en el dispositivo.',
         (WidgetTester tester) async {
           await _boot(tester);
-          await tester.tap(find.text('Shop'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Play'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 600));
+          final GameWidget<TanglePlayfield> hosted = tester
+              .widget<GameWidget<TanglePlayfield>>(
+                find.byType(GameWidget<TanglePlayfield>),
+              );
+          final TanglePlayfield game = hosted.game!;
+          for (var i = 0; i < 3; i++) {
+            game.round.spawn(color: ObjectColor.red, position: 0.2);
+            game.pressContainer(i + 1, ObjectColor.blue);
+          }
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
         },
       ),
       _Shot(
