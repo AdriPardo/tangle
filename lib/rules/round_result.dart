@@ -24,6 +24,8 @@ class RoundResult {
     this.feversReached = 0,
     this.sortedByColor = const <int>[],
     this.mode = 'endless',
+    this.difficultyClock,
+    this.averagePace = 1,
   });
 
   final int score;
@@ -43,6 +45,15 @@ class RoundResult {
   /// Correct sorts per color, indexed by `ObjectColor.index`.
   final List<int> sortedByColor;
   final String mode;
+
+  /// Seconds of difficulty schedule reached. Null in results built by hand,
+  /// where [durationSeconds] stands in.
+  final double? difficultyClock;
+
+  /// Average speed of the schedule over the round (1 is real time).
+  final double averagePace;
+
+  double get reachedClock => difficultyClock ?? durationSeconds;
 
   /// True when [target] was reached while the playing clock was still within
   /// [seconds]. Later time on the same round does not erase the mark.

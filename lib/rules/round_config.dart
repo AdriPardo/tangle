@@ -1,3 +1,4 @@
+import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/combo.dart';
 import 'package:tangle/rules/difficulty.dart';
 import 'package:tangle/rules/object_color.dart';
@@ -33,6 +34,7 @@ class RoundConfig {
     this.feverMultiplier = 2,
     this.chameleonSwitchAt = 0.45,
     this.specialChances = defaultSpecialChances,
+    this.pace = PaceConfig.fixed,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -58,6 +60,10 @@ class RoundConfig {
 
   final ComboTable combos;
   final List<DifficultyStep> difficultySteps;
+
+  /// How fast [difficultySteps] play out, and whether that adapts to the
+  /// player. The default is the plain schedule in real seconds.
+  final PaceConfig pace;
 
   /// Fraction of the scheduled speed used while slow motion is running.
   final double slowMotionFactor;

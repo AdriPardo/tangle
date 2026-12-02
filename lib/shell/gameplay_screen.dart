@@ -124,7 +124,9 @@ class _GameplayScreenState extends State<GameplayScreen>
           ObjectColor.yellow,
         ],
       ),
-      GameMode.endless => Round(),
+      GameMode.endless => Round(
+        config: RoundConfig(pace: services.progress.paceForNextRound()),
+      ),
     };
     final TanglePlayfield game = TanglePlayfield(
       round: round,
@@ -373,7 +375,11 @@ class _GameplayScreenState extends State<GameplayScreen>
       _settlement = null;
       _notice = null;
     });
-    game.restart();
+    game.restart(
+      pace: _mode == GameMode.endless
+          ? services.progress.paceForNextRound()
+          : null,
+    );
     services.noteRoundStarted(mode: _modeName);
   }
 
