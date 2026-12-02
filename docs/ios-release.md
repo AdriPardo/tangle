@@ -80,7 +80,7 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 
 The store name is not the bare word TANGLE. Apple rejected that name because another app already uses it. The name on the home screen stays TANGLE.
 
-The five shots are the menu, a round in progress, pause, the results screen, and daily missions. None of them show the coin shop, an ad, or a purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
+The six shots are the menu, a late round on four belts, a new-color splash, achievements, the coin shop with the daily deal, and daily plus weekly missions. None of them show an ad or a real-money purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
 
 Privacy and support are live. Do not use `tangle-app.pages.dev` without the `-5wa` suffix; that host belongs to someone else.
 

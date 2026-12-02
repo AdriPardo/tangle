@@ -7,7 +7,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tangle/game/tangle_playfield.dart';
+import 'package:tangle/progression/clock.dart';
+import 'package:tangle/progression/cosmetics.dart';
+import 'package:tangle/progression/missions.dart';
+import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/services/analytics.dart';
+import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_colors.dart';
@@ -40,62 +48,75 @@ void main() {
         _Shot(
           '01_menu',
           s.es ? 'Otra ronda' : 'One more round',
-          s.es ? 'Misiones, racha y Jugar.' : 'Missions, a streak, and Play.',
+          s.es ? 'Título, racha y logros.' : 'A title, a streak, and goals.',
           (WidgetTester tester) async {
             await _boot(tester);
           },
         ),
         _Shot(
           '02_play',
-          s.es ? 'El objeto de delante' : 'Match the front object',
+          s.es ? 'Cuatro cintas' : 'Four belts',
           s.es
-              ? 'Toca el cubo del mismo color.'
-              : 'Tap the bin of the same color.',
+              ? 'Clasifica el más cercano al final.'
+              : 'Sort the one closest to the end.',
           (WidgetTester tester) async {
             await _openPlay(tester, s);
-          },
-        ),
-        _Shot(
-          '03_pause',
-          s.es ? 'Pausa cuando quieras' : 'Pause whenever you want',
-          s.es ? 'Las cintas se quedan quietas.' : 'The belts stay still.',
-          (WidgetTester tester) async {
-            await _openPlay(tester, s);
-            await tester.tap(find.bySemanticsLabel(s.pause));
+            final TanglePlayfield game = _playfield(tester);
+            await _reach(tester, game, 192);
+            game.pauseRound();
+            await tester.pump(const Duration(milliseconds: 2600));
+            game.resumeRound();
+            _fillBelts(game);
             await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
           },
         ),
         _Shot(
-          '04_results',
-          s.es ? 'Fin de la ronda' : 'Round over',
-          s.es ? 'Nivel, monedas y tu récord.' : 'Level, coins, and your best.',
-          (WidgetTester tester) async {
-            await _openPlay(tester, s);
-            final GameWidget<TanglePlayfield> hosted = tester
-                .widget<GameWidget<TanglePlayfield>>(
-                  find.byType(GameWidget<TanglePlayfield>),
-                );
-            final TanglePlayfield game = hosted.game!;
-            for (var i = 0; i < 3; i++) {
-              game.round.spawn(color: ObjectColor.red, position: 0.2);
-              game.pressContainer(i + 1, ObjectColor.blue);
-            }
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-          },
-        ),
-        _Shot(
-          '05_missions',
-          s.es ? 'Misiones del día' : 'Daily missions',
+          '03_splash',
+          s.es ? 'Nuevo color' : 'A new color',
           s.es
-              ? 'Cada día hay nuevas. Monedas al cumplirlas.'
-              : 'New ones every day. Coins when you finish.',
+              ? 'Y un cubo nuevo a la derecha.'
+              : 'And a new bin on the right.',
+          (WidgetTester tester) async {
+            await _openPlay(tester, s);
+            final TanglePlayfield game = _playfield(tester);
+            await _reach(tester, game, 35.15);
+            await tester.pump(const Duration(milliseconds: 200));
+          },
+        ),
+        _Shot(
+          '04_achievements',
+          s.es ? 'Logros' : 'Achievements',
+          s.es
+              ? 'Cinco niveles. Los altos dan títulos.'
+              : 'Five tiers. The high ones grant titles.',
+          (WidgetTester tester) async {
+            await _boot(tester);
+            await tester.tap(find.text(s.achievements));
+            await tester.pumpAndSettle();
+          },
+        ),
+        _Shot(
+          '05_shop',
+          s.es ? 'Oferta del día' : 'Deal of the day',
+          s.es
+              ? 'Estilos por monedas. Nada cambia las reglas.'
+              : 'Looks for coins. The rules stay the same.',
+          (WidgetTester tester) async {
+            await _boot(tester);
+            await tester.tap(find.text(s.shop));
+            await tester.pumpAndSettle();
+          },
+        ),
+        _Shot(
+          '06_missions',
+          s.es ? 'Esta semana' : 'This week',
+          s.es
+              ? 'Misiones de hoy y de la semana.'
+              : 'Goals for today and for the week.',
           (WidgetTester tester) async {
             await _boot(tester);
             await tester.tap(find.text(s.missions));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 600));
+            await tester.pumpAndSettle();
           },
         ),
       ];
@@ -122,22 +143,127 @@ void main() {
         app.dispose();
       }
     }
-  }, timeout: const Timeout(Duration(minutes: 4)));
+  }, timeout: const Timeout(Duration(minutes: 6)));
+}
+
+PlayerSave _showcaseSave() {
+  final String today = localDate(DateTime.now());
+  return PlayerSave(
+    saveVersion: 4,
+    coins: 860,
+    bestScore: 2480,
+    totalGames: 24,
+    totalPoints: 22000,
+    unlockedCosmetics: const <String>[
+      CosmeticIds.themeInk,
+      CosmeticIds.skinClassic,
+      CosmeticIds.containerClassic,
+      CosmeticIds.backgroundInk,
+      CosmeticIds.themeTide,
+      CosmeticIds.themeNoir,
+      CosmeticIds.themeCandy,
+      CosmeticIds.titleOperator,
+    ],
+    completedChallenges: const <String>['score.50', 'combo.5', 'games.1'],
+    selectedTheme: CosmeticIds.themeInk,
+    selectedObjectSkin: CosmeticIds.skinClassic,
+    selectedContainer: CosmeticIds.containerClassic,
+    selectedBackground: CosmeticIds.backgroundInk,
+    adsRemoved: false,
+    lastDailyRewardDate: null,
+    dailyRewardIndex: 2,
+    musicVolume: 0.7,
+    effectsVolume: 1,
+    hintSeen: true,
+    secondChanceCharges: 2,
+    slowMotionCharges: 1,
+    xp: 860,
+    dailyStreak: 5,
+    missionsDate: today,
+    missionProgress: const <int>[2, 18, 6],
+    missionClaimed: const <bool>[false, false, false],
+    weeklyDate: weekStart(today),
+    weeklyProgress: const <int>[12, 40, 8],
+    weeklyClaimed: const <bool>[false, false, false],
+    hapticsOn: true,
+    bestCombo: 34,
+    levelRewardsClaimed: 5,
+    analyticsConsent: AnalyticsConsent.denied,
+    stats: const <String, int>{
+      'sorted': 640,
+      'perfects': 170,
+      'fevers': 14,
+      'bombsDodged': 22,
+      'missions': 6,
+      'dailyRuns': 2,
+      'coinsEarned': 1300,
+    },
+    achievementTiers: const <String, int>{'sorted': 1, 'rounds': 1},
+    selectedTitle: CosmeticIds.titleOperator,
+  );
 }
 
 Future<void> _openPlay(WidgetTester tester, Strings s) async {
   await _boot(tester);
   await tester.tap(find.text(s.play));
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 600));
-  final Finder gotIt = find.text(s.gotIt);
-  if (gotIt.evaluate().isNotEmpty) {
-    await tester.tap(gotIt);
-    await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+TanglePlayfield _playfield(WidgetTester tester) {
+  return tester
+      .widget<GameWidget<TanglePlayfield>>(
+        find.byType(GameWidget<TanglePlayfield>),
+      )
+      .game!;
+}
+
+/// Plays forward without painting, topping up lives so the shot reaches
+/// late game. [clock] is the difficulty clock in seconds.
+Future<void> _reach(
+  WidgetTester tester,
+  TanglePlayfield game,
+  double clock,
+) async {
+  var pointer = 1000;
+  while (game.round.difficultyClock < clock && !game.round.isGameOver) {
+    for (var step = 0; step < 25; step++) {
+      game.update(0.02);
+      final BeltObject? lead = game.round.lead;
+      if (lead != null &&
+          lead.kind != ObjectKind.bomb &&
+          lead.position > 0.74) {
+        game.pressContainer(pointer, lead.color);
+        game.releasePointer(pointer);
+        pointer += 1;
+      }
+    }
+    game.round.lives = 3;
+    await tester.pump(const Duration(milliseconds: 1));
   }
-  for (var i = 0; i < 16; i++) {
-    await tester.pump(const Duration(milliseconds: 50));
+}
+
+/// Places a full set of objects on the four belts.
+void _fillBelts(TanglePlayfield game) {
+  const List<ObjectColor> colors = <ObjectColor>[
+    ObjectColor.red,
+    ObjectColor.blue,
+    ObjectColor.yellow,
+    ObjectColor.green,
+    ObjectColor.purple,
+    ObjectColor.red,
+    ObjectColor.blue,
+    ObjectColor.yellow,
+  ];
+  for (var i = 0; i < colors.length; i++) {
+    game.round.spawn(
+      color: colors[i],
+      lane: i % 4,
+      position: 0.18 + (i ~/ 4) * 0.38 + (i % 4) * 0.04,
+      kind: i == 3 ? ObjectKind.wild : ObjectKind.normal,
+    );
   }
+  game.syncHud();
 }
 
 Future<void> _loadRoboto(WidgetTester tester) async {
@@ -212,7 +338,15 @@ Future<ui.Image> _captureApp(
 
   await tester.pumpWidget(
     RepaintBoundary(
-      child: TangleApp(theme: _storeTheme(), locale: locale),
+      child: TangleApp(
+        services: TangleServices(
+          progress: PlayerProgress(initial: _showcaseSave()),
+          analytics: const NoOpAnalytics(),
+          trackSession: false,
+        ),
+        theme: _storeTheme(),
+        locale: locale,
+      ),
     ),
   );
   await prepare(tester);
@@ -257,13 +391,97 @@ Future<void> _saveFrame(
   final ui.Image image = (await tester.runAsync(
     () => boundary.toImage(pixelRatio: 1),
   ))!;
-  final ByteData? data = await tester.runAsync<ByteData?>(
-    () => image.toByteData(format: ui.ImageByteFormat.png),
+  final ByteData? raw = await tester.runAsync<ByteData?>(
+    () => image.toByteData(format: ui.ImageByteFormat.rawStraightRgba),
   );
+  final int width = image.width;
+  final int height = image.height;
   image.dispose();
   final File file = File(path);
   file.parent.createSync(recursive: true);
-  file.writeAsBytesSync(data!.buffer.asUint8List());
+  file.writeAsBytesSync(_rgbPng(width, height, raw!.buffer.asUint8List()));
+}
+
+/// Apple treats an alpha channel as a grey plate, so the file is RGB only.
+Uint8List _rgbPng(int width, int height, Uint8List rgba) {
+  final BytesBuilder scanlines = BytesBuilder(copy: false);
+  for (var y = 0; y < height; y++) {
+    scanlines.addByte(0);
+    final int row = y * width * 4;
+    for (var x = 0; x < width; x++) {
+      final int i = row + x * 4;
+      final int alpha = rgba[i + 3];
+      int red = rgba[i];
+      int green = rgba[i + 1];
+      int blue = rgba[i + 2];
+      if (alpha < 255) {
+        red = (red * alpha + 0x14 * (255 - alpha)) ~/ 255;
+        green = (green * alpha + 0x1B * (255 - alpha)) ~/ 255;
+        blue = (blue * alpha + 0x3A * (255 - alpha)) ~/ 255;
+      }
+      scanlines
+        ..addByte(red)
+        ..addByte(green)
+        ..addByte(blue);
+    }
+  }
+  final List<int> compressed = ZLibEncoder().convert(scanlines.toBytes());
+  final BytesBuilder png = BytesBuilder(copy: false)
+    ..add(const <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+  _pngChunk(png, 'IHDR', <int>[
+    (width >> 24) & 0xff,
+    (width >> 16) & 0xff,
+    (width >> 8) & 0xff,
+    width & 0xff,
+    (height >> 24) & 0xff,
+    (height >> 16) & 0xff,
+    (height >> 8) & 0xff,
+    height & 0xff,
+    8,
+    2,
+    0,
+    0,
+    0,
+  ]);
+  _pngChunk(png, 'IDAT', compressed);
+  _pngChunk(png, 'IEND', const <int>[]);
+  return png.toBytes();
+}
+
+void _pngChunk(BytesBuilder out, String type, List<int> data) {
+  final int length = data.length;
+  out.add(<int>[
+    (length >> 24) & 0xff,
+    (length >> 16) & 0xff,
+    (length >> 8) & 0xff,
+    length & 0xff,
+  ]);
+  final List<int> typed = <int>[
+    type.codeUnitAt(0),
+    type.codeUnitAt(1),
+    type.codeUnitAt(2),
+    type.codeUnitAt(3),
+    ...data,
+  ];
+  out.add(typed);
+  final int crc = _crc32(typed);
+  out.add(<int>[
+    (crc >> 24) & 0xff,
+    (crc >> 16) & 0xff,
+    (crc >> 8) & 0xff,
+    crc & 0xff,
+  ]);
+}
+
+int _crc32(List<int> data) {
+  var crc = 0xffffffff;
+  for (final int byte in data) {
+    crc ^= byte;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = (crc & 1) != 0 ? (0xedb88320 ^ (crc >> 1)) : (crc >> 1);
+    }
+  }
+  return crc ^ 0xffffffff;
 }
 
 class _LocaleShots {
