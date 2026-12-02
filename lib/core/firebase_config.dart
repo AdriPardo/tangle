@@ -15,18 +15,18 @@ import 'package:firebase_core/firebase_core.dart';
 /// native config files are not needed because the options are passed here.
 abstract final class FirebaseConfig {
   static const FirebaseKeys ios = FirebaseKeys(
-    apiKey: '',
-    appId: '',
-    messagingSenderId: '',
-    projectId: '',
+    apiKey: 'AIzaSyCh4nuERdjVAq6mImjJm9IjenQp1ggA0RY',
+    appId: '1:523781502886:ios:204c481472a34fb3ba4167',
+    messagingSenderId: '523781502886',
+    projectId: 'tangle-75a6f',
     iosBundleId: 'com.tangleapp.game',
   );
 
   static const FirebaseKeys android = FirebaseKeys(
-    apiKey: '',
-    appId: '',
-    messagingSenderId: '',
-    projectId: '',
+    apiKey: 'AIzaSyAI9bUS90yGf_hbdXjbyNh3ev_xEPMvtNk',
+    appId: '1:523781502886:android:ba0e2e8fe15e0c66ba4167',
+    messagingSenderId: '523781502886',
+    projectId: 'tangle-75a6f',
   );
 }
 
