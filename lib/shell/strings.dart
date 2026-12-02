@@ -124,16 +124,15 @@ class Strings {
     };
   }
 
-  String newColorTitle(ObjectColor color) =>
-      _t('New color: ${colorName(color)}', 'Nuevo color: ${colorName(color)}');
-  String get newColorBody => _t(
-    'A new container joins on the right.',
-    'Se añade un contenedor a la derecha.',
-  );
-  String get newLaneTitle => _t('Second belt!', '¡Segunda cinta!');
-  String get newLaneBody => _t(
-    'The right belt runs faster. Always sort the object closest to the end.',
-    'La cinta derecha va más rápida. Clasifica siempre el objeto más cerca del final.',
+  String get splashNewColor => _t('NEW COLOR!', '¡NUEVO COLOR!');
+  String get splashNewBelt => _t('NEW BELT!', '¡NUEVA CINTA!');
+  String get splashWave => _t('TOGETHER!', '¡A LA VEZ!');
+  String beltCount(int count) => _t('$count belts', '$count cintas');
+  String waveCount(int count) =>
+      _t('Up to $count at once', 'Hasta $count a la vez');
+  String get newBeltHint => _t(
+    'Each belt has its own speed. Sort the object closest to the end first.',
+    'Cada cinta va a su velocidad. Clasifica primero el más cercano al final.',
   );
 
   String kindTitle(ObjectKind kind) {

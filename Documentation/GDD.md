@@ -58,23 +58,32 @@ Score math lives on `Round` and `ComboTable`. Extra milestones are added on `Rou
 
 ## 7. Difficulty
 
-Difficulty rises during an endless round, and something new shows up every 15 to 30 seconds so the round keeps changing. `RoundConfig.difficultySteps` lists a time and the one thing that changes then. A step can set belt speed, the spawn gap, the number of active colors, the number of belts, or unlock a special object. The default schedule never changes two of them at once. Opening values are 0.28 belt lengths per second and a 1.4 second spawn gap.
+Difficulty rises during an endless round in two ways.
+
+**Speed never stops rising**, like an endless runner or a tiles game. The belt speed is the opening 0.28 belt lengths per second times 1 + 0.005 × seconds of difficulty clock: ×1.5 after 100 s, ×2 after 200 s, ×3 after 400 s, with no ceiling (`RoundConfig.speedGrowth`). The spawn gap shrinks the same way from 1.4 s (`gapGrowth` 0.004, never below 0.4 s).
+
+**Something new arrives every 10 to 25 seconds.** `RoundConfig.difficultySteps` lists a time and the one thing that changes then: active colors, belts, how many objects may arrive together, or a special object.
 
 | Time | What changes |
 |---:|---|
-| 8 s / 16 s | Faster belt, then a tighter gap |
-| 25 s | Wild objects |
-| 38 s | Fourth color (green) and its container |
-| 60 s | A second belt, 30% faster than the first |
+| 22 s | Wild objects |
+| 35 s | Fourth color (green) and its container |
+| 45 s | A second belt |
+| 60 s | Objects can arrive two at a time, on different belts |
 | 78 s | Bombs |
-| 105 s | Coin objects |
-| 125 s | Chameleons |
-| 150 s | Fifth color (purple) |
-| 170 s to 300 s | Speed and gap tighten in turns |
+| 100 s | Fifth color (purple) |
+| 110 s | A third belt |
+| 130 s | Coin objects |
+| 150 s | Chameleons |
+| 165 s | Up to three at a time |
+| 180 s | A fourth belt |
+| 250 s | Up to four at a time |
 
-A new color always adds a container on the right, and the next object uses it. Each novelty shows a short banner with one line of rules. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
+Belts run at ×1, ×1.25, ×1.1 and ×1.35 of the belt speed, left to right. Once waves are on, 40% of spawns put two or more objects on different belts at the same moment.
 
-With two belts, the lead object is the one closest to the end as a fraction of its belt, across both belts. An object on the faster right belt can overtake one on the left, so the player has to watch both.
+A new color, a new belt, and a new wave size each show a large centered splash for about two seconds (for example "¡NUEVO COLOR! VERDE" with the color). The first extra belt also shows a one-line tip. Special objects show a short banner with one line of rules. A new color always adds a container on the right, and the next object uses it. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
+
+With several belts, the lead object is the one closest to the end as a fraction of its belt, across all belts. An object on a faster belt can overtake one on a slower belt, so the player has to watch them all.
 
 Difficulty steps are data, so tuning does not require a code change.
 

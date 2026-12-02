@@ -35,7 +35,7 @@ class BinFrame {
 /// Where the belts and the containers sit inside a viewport.
 ///
 /// The belts run from the top of the playfield down toward the containers.
-/// [bins] containers share the bottom row. With two [lanes] the belts sit
+/// [bins] containers share the bottom row. With two to four [lanes] the belts sit
 /// side by side. Containers stay inside the viewport on common portrait sizes.
 class PlayfieldLayout {
   PlayfieldLayout._({
@@ -57,7 +57,7 @@ class PlayfieldLayout {
     final double width = rawWidth.isFinite && rawWidth > 0 ? rawWidth : 1;
     final double height = rawHeight.isFinite && rawHeight > 0 ? rawHeight : 1;
     final int binCount = bins < 1 ? 1 : bins;
-    final int laneCount = lanes < 1 ? 1 : (lanes > 2 ? 2 : lanes);
+    final int laneCount = lanes < 1 ? 1 : (lanes > 4 ? 4 : lanes);
 
     final double clusterWidth = width > 560 ? 520 : width;
     final double clusterLeft = (width - clusterWidth) / 2;
@@ -124,7 +124,8 @@ class PlayfieldLayout {
         laneWidth = usable;
       }
     } else {
-      laneWidth = ((usable - 18) / 2).clamp(1.0, 180.0);
+      final double gaps = (laneCount == 2 ? 18.0 : 10.0) * (laneCount - 1);
+      laneWidth = ((usable - gaps) / laneCount).clamp(1.0, 180.0);
     }
     if (laneWidth > width - 16) {
       laneWidth = width - 16;
@@ -132,7 +133,7 @@ class PlayfieldLayout {
     if (laneWidth < 1) {
       laneWidth = 1;
     }
-    final double laneGap = laneCount == 1 ? 0 : 18;
+    final double laneGap = laneCount == 1 ? 0 : (laneCount == 2 ? 18 : 10);
     final double beltsWidth = laneWidth * laneCount + laneGap * (laneCount - 1);
     final double firstLeft = (width - beltsWidth) / 2;
     final List<Rect> laneRects = <Rect>[

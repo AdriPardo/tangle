@@ -24,7 +24,7 @@ class RoundConfig {
     this.slowMotionSeconds = 6,
     this.openingColors = 3,
     this.openingLanes = 1,
-    this.laneSpeedFactors = const <double>[1, 1.3],
+    this.laneSpeedFactors = const <double>[1, 1.25, 1.1, 1.35],
     this.perfectFrom = 0.68,
     this.perfectBonus = 5,
     this.wildMultiplier = 2,
@@ -35,6 +35,10 @@ class RoundConfig {
     this.chameleonSwitchAt = 0.45,
     this.specialChances = defaultSpecialChances,
     this.pace = PaceConfig.fixed,
+    this.speedGrowth = 0.005,
+    this.gapGrowth = 0.004,
+    this.minSpawnInterval = 0.4,
+    this.waveChance = 0.4,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -64,6 +68,20 @@ class RoundConfig {
   /// How fast [difficultySteps] play out, and whether that adapts to the
   /// player. The default is the plain schedule in real seconds.
   final PaceConfig pace;
+
+  /// Belt speed keeps rising with no ceiling: the scheduled speed is
+  /// multiplied by 1 + [speedGrowth] × seconds of difficulty clock. At the
+  /// default that is ×1.5 after 100 s and ×2 after 200 s.
+  final double speedGrowth;
+
+  /// The spawn gap shrinks the same way: divided by 1 + [gapGrowth] × clock,
+  /// never below [minSpawnInterval].
+  final double gapGrowth;
+  final double minSpawnInterval;
+
+  /// Once the schedule allows waves, the chance that a spawn puts several
+  /// objects on different belts at once.
+  final double waveChance;
 
   /// Fraction of the scheduled speed used while slow motion is running.
   final double slowMotionFactor;

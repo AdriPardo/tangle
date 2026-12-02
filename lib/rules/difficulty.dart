@@ -14,6 +14,7 @@ class DifficultyStep {
     this.spawnInterval,
     this.colors,
     this.lanes,
+    this.wave,
     this.unlock,
   }) : assert(atSeconds >= 0, 'atSeconds must be >= 0'),
        assert(
@@ -21,6 +22,7 @@ class DifficultyStep {
              spawnInterval != null ||
              colors != null ||
              lanes != null ||
+             wave != null ||
              unlock != null,
          'a step must change a value',
        ),
@@ -30,7 +32,8 @@ class DifficultyStep {
          'spawnInterval must be positive',
        ),
        assert(colors == null || colors >= 2, 'colors must be >= 2'),
-       assert(lanes == null || lanes >= 1, 'lanes must be >= 1');
+       assert(lanes == null || lanes >= 1, 'lanes must be >= 1'),
+       assert(wave == null || wave >= 1, 'wave must be >= 1');
 
   final double atSeconds;
   final double? beltSpeed;
@@ -41,6 +44,9 @@ class DifficultyStep {
 
   /// How many belts run side by side.
   final int? lanes;
+
+  /// Most objects that may appear together, one per belt.
+  final int? wave;
 
   /// A special object that may appear from this step on.
   final ObjectKind? unlock;
@@ -70,6 +76,7 @@ class DifficultyCursor {
   double spawnInterval;
   int colors;
   int lanes;
+  int wave = 1;
   final Set<ObjectKind> unlocked = <ObjectKind>{};
   int applied = 0;
 
@@ -96,7 +103,11 @@ class DifficultyCursor {
       }
       final int? nextLanes = step.lanes;
       if (nextLanes != null) {
-        lanes = nextLanes.clamp(1, 2);
+        lanes = nextLanes.clamp(1, maxLanes);
+      }
+      final int? nextWave = step.wave;
+      if (nextWave != null) {
+        wave = nextWave.clamp(1, maxLanes);
       }
       final ObjectKind? kind = step.unlock;
       if (kind != null) {
@@ -112,46 +123,37 @@ class DifficultyCursor {
     this.spawnInterval = spawnInterval;
     colors = _openingColors;
     lanes = _openingLanes;
+    wave = 1;
     unlocked.clear();
     fresh.clear();
     applied = 0;
   }
 }
 
-/// The endless ramp. Every step changes one thing, and something new shows up
-/// roughly every 15 to 30 seconds so the round keeps changing:
+/// Most belts a round can run.
+const int maxLanes = 4;
+
+/// The endless ramp. Speed and spawn gap are not here: they rise on their
+/// own, without a ceiling, as the difficulty clock runs (see
+/// `RoundConfig.speedGrowth`). These steps add something new every 10 to 25
+/// seconds so the round keeps changing:
 ///
-/// - 0–25 s: three colors, one belt, speeding up.
-/// - 25 s: wild objects. 38 s: a fourth color (green).
-/// - 60 s: a second belt that runs faster than the first.
-/// - 78 s: bombs. 105 s: coins. 125 s: chameleons. 150 s: a fifth color.
-/// - Then speed and spawn gap tighten until 560 s of schedule. A strong
-///   player's clock runs faster (see `adaptive_pace.dart`), so they get there.
+/// - 22 s wild objects. 35 s a fourth color (green). 45 s a second belt.
+/// - 60 s objects start arriving two at a time on different belts.
+/// - 78 s bombs. 100 s a fifth color (purple). 110 s a third belt.
+/// - 130 s coins. 150 s chameleons. 165 s waves of three. 180 s a fourth belt.
+/// - 250 s waves of four.
 const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
-  DifficultyStep(atSeconds: 8, beltSpeed: 0.31),
-  DifficultyStep(atSeconds: 16, spawnInterval: 1.25),
-  DifficultyStep(atSeconds: 25, unlock: ObjectKind.wild),
-  DifficultyStep(atSeconds: 30, beltSpeed: 0.34),
-  DifficultyStep(atSeconds: 38, colors: 4),
-  DifficultyStep(atSeconds: 50, spawnInterval: 1.15),
-  DifficultyStep(atSeconds: 60, lanes: 2),
-  DifficultyStep(atSeconds: 70, beltSpeed: 0.36),
+  DifficultyStep(atSeconds: 22, unlock: ObjectKind.wild),
+  DifficultyStep(atSeconds: 35, colors: 4),
+  DifficultyStep(atSeconds: 45, lanes: 2),
+  DifficultyStep(atSeconds: 60, wave: 2),
   DifficultyStep(atSeconds: 78, unlock: ObjectKind.bomb),
-  DifficultyStep(atSeconds: 92, spawnInterval: 1.05),
-  DifficultyStep(atSeconds: 105, unlock: ObjectKind.coin),
-  DifficultyStep(atSeconds: 112, beltSpeed: 0.39),
-  DifficultyStep(atSeconds: 125, unlock: ObjectKind.chameleon),
-  DifficultyStep(atSeconds: 138, spawnInterval: 0.98),
-  DifficultyStep(atSeconds: 150, colors: 5),
-  DifficultyStep(atSeconds: 170, beltSpeed: 0.42),
-  DifficultyStep(atSeconds: 195, spawnInterval: 0.9),
-  DifficultyStep(atSeconds: 225, beltSpeed: 0.45),
-  DifficultyStep(atSeconds: 260, spawnInterval: 0.84),
-  DifficultyStep(atSeconds: 300, beltSpeed: 0.48),
-  DifficultyStep(atSeconds: 330, spawnInterval: 0.8),
-  DifficultyStep(atSeconds: 360, beltSpeed: 0.51),
-  DifficultyStep(atSeconds: 400, spawnInterval: 0.76),
-  DifficultyStep(atSeconds: 440, beltSpeed: 0.54),
-  DifficultyStep(atSeconds: 500, spawnInterval: 0.72),
-  DifficultyStep(atSeconds: 560, beltSpeed: 0.57),
+  DifficultyStep(atSeconds: 100, colors: 5),
+  DifficultyStep(atSeconds: 110, lanes: 3),
+  DifficultyStep(atSeconds: 130, unlock: ObjectKind.coin),
+  DifficultyStep(atSeconds: 150, unlock: ObjectKind.chameleon),
+  DifficultyStep(atSeconds: 165, wave: 3),
+  DifficultyStep(atSeconds: 180, lanes: 4),
+  DifficultyStep(atSeconds: 250, wave: 4),
 ];

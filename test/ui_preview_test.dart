@@ -185,7 +185,7 @@ void main() {
     await shot(tester, '02_tutorial');
   });
 
-  testWidgets('late round with two belts and five colors', (tester) async {
+  testWidgets('late round with more belts and colors', (tester) async {
     if (!on) return;
     await fonts(tester);
     await boot(tester, save: veteran);
@@ -193,16 +193,24 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final TanglePlayfield game = playfield(tester);
-    autoplay(game, 62);
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 30));
+
+    /// Plays until the difficulty clock passes [clock], topping lives up so
+    /// the preview bot reaches the late game.
+    Future<void> reach(double clock, String name) async {
+      while (game.round.difficultyClock < clock) {
+        autoplay(game, 0.5);
+        game.round.lives = 3;
+      }
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await shot(tester, name);
     }
-    await shot(tester, '03_second_belt');
-    autoplay(game, 100);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 30));
-    }
-    await shot(tester, '04_five_colors');
+
+    await reach(35.1, '03_new_color');
+    await reach(48, '04_two_belts');
+    await reach(110.1, '10_three_belts');
+    await reach(200, '11_four_belts');
   });
 
   testWidgets('results', (tester) async {

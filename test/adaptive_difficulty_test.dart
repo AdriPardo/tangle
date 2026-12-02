@@ -136,7 +136,8 @@ void main() {
       round.begin();
       round.tick(0.01);
       expect(round.difficultyClock, greaterThan(18));
-      expect(round.difficultyStep, 2);
+      // The head start already counts toward the endless speed growth.
+      expect(round.speedMultiplier, greaterThan(1.09));
     });
   });
 

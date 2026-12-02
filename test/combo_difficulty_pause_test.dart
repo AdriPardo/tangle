@@ -21,6 +21,8 @@ void main() {
         spawnInterval: spawnInterval,
         difficultySteps: steps,
         slowMotionFactor: slowMotionFactor,
+        speedGrowth: 0,
+        gapGrowth: 0,
         combos: milestones == null ? defaultComboTable : ComboTable(milestones),
       ),
     );
@@ -123,6 +125,11 @@ void main() {
       }
     }
 
+    // Speed and gap grow on their own, so the default steps only add things.
+    for (final DifficultyStep step in defaultDifficultySteps) {
+      expect(step.changesSpeed || step.changesInterval, isFalse);
+    }
+
     final Round round = Round(
       config: const RoundConfig(
         beltLength: 1000,
@@ -132,31 +139,35 @@ void main() {
       ),
     );
     round.begin();
-    var speed = round.beltSpeed;
-    var interval = round.spawnInterval;
-    expect(speed, 0.28);
-    expect(interval, 30);
-
     for (final DifficultyStep step in defaultDifficultySteps) {
       round.tick(step.atSeconds - round.elapsed);
-      final bool speedChanged = round.beltSpeed != speed;
-      final bool intervalChanged = round.spawnInterval != interval;
-      expect(speedChanged, step.changesSpeed);
-      expect(intervalChanged, step.changesInterval);
-      expect(speedChanged && intervalChanged, isFalse);
-      if (step.beltSpeed != null) {
-        expect(round.beltSpeed, step.beltSpeed);
-      }
-      if (step.spawnInterval != null) {
-        expect(round.spawnInterval, step.spawnInterval);
-      }
       expect(round.isGameOver, isFalse);
-      speed = round.scheduledBeltSpeed;
-      interval = round.spawnInterval;
     }
     expect(round.activeColors, 5);
-    expect(round.lanes, 2);
+    expect(round.lanes, 4);
+    expect(round.wave, 4);
     expect(round.difficultyStep, defaultDifficultySteps.length);
+  });
+
+  test('belt speed keeps rising with no ceiling', () {
+    final Round round = Round(
+      config: const RoundConfig(
+        beltLength: 100000,
+        startingLives: 30,
+        spawnInterval: 1000,
+        difficultySteps: <DifficultyStep>[],
+      ),
+    );
+    round.begin();
+    final double opening = round.beltSpeed;
+    var previous = opening;
+    for (var i = 0; i < 60; i++) {
+      round.tick(10);
+      expect(round.beltSpeed, greaterThan(previous));
+      previous = round.beltSpeed;
+    }
+    // 600 s of schedule at 0.005 per second: four times the opening speed.
+    expect(round.beltSpeed / opening, closeTo(4, 1e-6));
   });
 
   test('a step changes both families only when the config sets both', () {
