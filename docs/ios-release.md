@@ -1,6 +1,6 @@
 # iOS TestFlight
 
-GitHub Actions archives TANGLE and uploads it to TestFlight. No Xcode session and no exported distribution certificate. Signing is automatic: `xcodebuild` creates or downloads the cloud-managed certificate and profile with the App Store Connect API key (`-allowProvisioningUpdates` plus `-authenticationKeyPath`).
+GitHub Actions archives TANGLE and uploads it to TestFlight. Release signing is manual. CI imports one Apple Distribution certificate from secrets and downloads or creates the App Store profile with the App Store Connect API key. It does not create Apple Development certificates.
 
 The workflow is `.github/workflows/ios-testflight.yml`. It runs on `macos-latest` with Flutter **3.50.1**, on every push to `master` and when someone starts it by hand.
 
@@ -9,7 +9,7 @@ The workflow is `.github/workflows/ios-testflight.yml`. It runs on `macos-latest
 | Bundle id | `com.tangleapp.game` |
 | Team ID | `2Q5F3SY9XM` |
 | App Store Connect app Apple ID | `6841817894` |
-| Signing | Automatic, `DEVELOPMENT_TEAM` `2Q5F3SY9XM` on the Runner target |
+| Signing | Manual on CI. One Apple Distribution certificate plus the App Store profile `TANGLE App Store`. The Xcode project stays Automatic for a local Mac |
 
 The marketing version stays the version in `pubspec.yaml` (`1.0.0` until that file changes). The build number is the greater of the latest TestFlight build plus one and the GitHub Actions run number, so a re-run cannot reuse a build that is already on TestFlight.
 
@@ -33,7 +33,14 @@ MIGT...
 
 Base64 form is the standard encoding of that same file, one line, with no `data:` prefix and no surrounding quotes. The workflow rejects anything that is not a PEM after those two readings.
 
-The key role must be **Admin**. App Manager can upload a build that is already signed, but this workflow asks Xcode to create the distribution certificate and the provisioning profile. That needs Admin. Only an Account Holder or an Admin can create the key. Download the `.p8` once; Apple does not offer it again.
+The key role must be **Admin**. Creating the one distribution certificate and the App Store profile needs Admin. Only an Account Holder or an Admin can create the key. Download the `.p8` once; Apple does not offer it again.
+
+Two more secrets, created once. Do not commit either value.
+
+| Secret | Format |
+|---|---|
+| `IOS_DISTRIBUTION_P12_PASSWORD` | A long password you invent. It unlocks the `.p12` and the encrypted artifact. |
+| `IOS_DISTRIBUTION_P12` | Base64 of that `.p12`, one line, no `data:` prefix. The bootstrap section below produces the file. |
 
 ## Before the first green run
 
@@ -41,7 +48,34 @@ The key role must be **Admin**. App Manager can upload a build that is already s
 2. In Certificates, Identifiers & Profiles, the explicit App ID `com.tangleapp.game` must exist for team `2Q5F3SY9XM`. The first archive creates the distribution profile if the identifier is already there.
 3. App Store Connect → Business → Agreements, Tax, and Banking: the Paid Applications agreement is active. TestFlight refuses uploads without it, including for a free app.
 4. Accept any pending Apple Developer Program license on the account. A pending license makes `xcodebuild` stop.
-5. Add the three secrets. Until they exist, the workflow stops at the first step and does not archive.
+5. Add the three API secrets, then follow **Distribution certificate** once. Until the `.p12` secrets exist, TestFlight stops before the archive.
+
+## Distribution certificate
+
+Run this once. A second run is refused when `IOS_DISTRIBUTION_P12` is already set, so the account does not collect extra distribution certificates.
+
+1. Create the secret `IOS_DISTRIBUTION_P12_PASSWORD` with a long password you keep. Do not put that password in an issue, a pull request, or a shell command that is saved in history.
+2. Actions → **iOS signing bootstrap** → **Run workflow**. It uses the API key to create one Apple Distribution certificate. The log does not print the key or the password.
+3. Download the artifact `distribution-p12-encrypted`. It is `distribution.p12.enc`, kept for one day. The file is useless without the password.
+4. On your Mac, decrypt it and store the certificate as a secret. The password is read from the environment, not from the command arguments:
+
+```bash
+read -s IOS_DISTRIBUTION_P12_PASSWORD
+export IOS_DISTRIBUTION_P12_PASSWORD
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+  -in distribution.p12.enc -out distribution.p12 \
+  -pass env:IOS_DISTRIBUTION_P12_PASSWORD
+base64 -i distribution.p12 | gh secret set IOS_DISTRIBUTION_P12 --repo AdriPardo/tangle
+rm -P distribution.p12 distribution.p12.enc
+unset IOS_DISTRIBUTION_P12_PASSWORD
+```
+
+5. Delete the artifact in the Actions run.
+6. Run **iOS TestFlight** again.
+
+Each later archive imports that same certificate into a temporary keychain and asks Apple only for the App Store profile named `TANGLE App Store`. `fastlane match` is not used: it would need a second private git repository and a token that can push to it. The profile does not have to be stored. Only the distribution private key does, and Apple will not issue that key again.
+
+The Xcode project on a local Mac stays on automatic signing. CI switches the Release configuration to manual after `flutter build ios --config-only`, and that change is not committed.
 
 `ITSAppUsesNonExemptEncryption` is already `false` in `ios/Runner/Info.plist`. The upload sends the same answer, so the export-compliance question does not wait for a manual reply.
 

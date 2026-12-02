@@ -1,6 +1,9 @@
 default_platform(:ios)
 
+require "base64"
 require "fileutils"
+require "openssl"
+require "securerandom"
 require "shellwords"
 require "tmpdir"
 require "deliver"
@@ -71,25 +74,82 @@ def write_asc_key_file
   path
 end
 
-def provisioning_xcargs(key_path)
-  [
-    "-allowProvisioningUpdates",
-    "-authenticationKeyPath",
-    key_path.shellescape,
-    "-authenticationKeyID",
-    require_secret("APP_STORE_CONNECT_KEY_ID").shellescape,
-    "-authenticationKeyIssuerID",
-    require_secret("APP_STORE_CONNECT_ISSUER_ID").shellescape
-  ].join(" ")
+PROFILE_NAME = "TANGLE App Store"
+
+# One Apple Distribution identity, imported from a secret. Never asks Xcode
+# to create an Apple Development certificate.
+def install_distribution_signing(api_key)
+  p12_password = require_secret("IOS_DISTRIBUTION_P12_PASSWORD")
+  encoded = require_secret("IOS_DISTRIBUTION_P12").gsub(/\s+/, "")
+  p12 = Base64.decode64(encoded)
+  if p12.bytesize < 64 || !encoded.match?(/\A[A-Za-z0-9+\/=\s]+\z/)
+    UI.user_error!("IOS_DISTRIBUTION_P12 is not a base64 .p12. See docs/ios-release.md.")
+  end
+
+  work = File.join(ENV.fetch("RUNNER_TEMP", Dir.tmpdir), "tangle-signing")
+  FileUtils.rm_rf(work)
+  FileUtils.mkdir_p(work)
+  p12_path = File.join(work, "distribution.p12")
+  File.binwrite(p12_path, p12)
+  File.chmod(0o600, p12_path)
+
+  keychain_name = "tangle-ci"
+  keychain_password = SecureRandom.hex(24)
+  create_keychain(
+    name: keychain_name,
+    password: keychain_password,
+    default_keychain: true,
+    unlock: true,
+    timeout: 3600,
+    lock_when_sleeps: false,
+    add_to_search_list: true
+  )
+  import_certificate(
+    certificate_path: p12_path,
+    certificate_password: p12_password,
+    keychain_name: keychain_name,
+    keychain_password: keychain_password,
+    log_output: false
+  )
+  FileUtils.rm_f(p12_path)
+
+  get_provisioning_profile(
+    api_key: api_key,
+    app_identifier: BUNDLE_ID,
+    team_id: TEAM_ID,
+    platform: "ios",
+    adhoc: false,
+    development: false,
+    skip_install: false,
+    provisioning_name: PROFILE_NAME,
+    ignore_profiles_with_different_name: true,
+    filename: "AppStore.mobileprovision",
+    output_path: work
+  )
+  profile_name = ENV["SIGH_NAME"].to_s.strip
+  if profile_name.empty?
+    UI.user_error!("sigh did not return an App Store profile name.")
+  end
+  UI.message("Using App Store profile #{profile_name}.")
+
+  signing = {
+    use_automatic_signing: false,
+    path: "Runner.xcodeproj",
+    team_id: TEAM_ID,
+    code_sign_identity: "Apple Distribution",
+    profile_name: profile_name,
+    targets: ["Runner"],
+    build_configurations: ["Release"]
+  }
+  update_code_signing_settings(signing)
+  update_code_signing_settings(signing.merge(sdk: "iphoneos*"))
+  profile_name
 end
 
 platform :ios do
-  desc "Archive with cloud signing and upload to TestFlight"
+  desc "Archive with the stored distribution certificate and upload to TestFlight"
   lane :beta do
-    setup_ci if ENV["CI"]
-
     api_key = asc_api_key
-    key_path = write_asc_key_file
 
     previous = latest_testflight_build_number(
       api_key: api_key,
@@ -113,6 +173,7 @@ platform :ios do
       )
     end
 
+    profile_name = install_distribution_signing(api_key)
     build_app(
       workspace: "Runner.xcworkspace",
       scheme: "Runner",
@@ -121,15 +182,20 @@ platform :ios do
       clean: true,
       export_method: "app-store",
       export_team_id: TEAM_ID,
+      codesigning_identity: "Apple Distribution",
       include_bitcode: false,
       include_symbols: true,
       export_options: {
-        signingStyle: "automatic",
-        teamID: TEAM_ID
+        signingStyle: "manual",
+        signingCertificate: "Apple Distribution",
+        teamID: TEAM_ID,
+        provisioningProfiles: {
+          BUNDLE_ID => profile_name
+        }
       },
       output_directory: "../build/ios/ipa",
       output_name: "TANGLE",
-      xcargs: provisioning_xcargs(key_path)
+      xcargs: "CODE_SIGN_STYLE=Manual"
     )
 
     # The archive can outlive the first token. Mint a fresh one for the upload.
@@ -141,6 +207,68 @@ platform :ios do
       skip_submission: true,
       uses_non_exempt_encryption: false
     )
+  end
+
+  desc "Create one Apple Distribution certificate. Writes an encrypted p12 for a secret."
+  lane :distribution_cert do
+    if ENV["IOS_DISTRIBUTION_P12"].to_s.strip != ""
+      UI.user_error!(
+        "IOS_DISTRIBUTION_P12 is already set. " \
+          "Refusing to create another distribution certificate."
+      )
+    end
+    password = require_secret("IOS_DISTRIBUTION_P12_PASSWORD")
+    api_key = asc_api_key
+    work = File.join(ENV.fetch("RUNNER_TEMP", Dir.tmpdir), "signing-work")
+    published = File.join(ENV.fetch("RUNNER_TEMP", Dir.tmpdir), "signing")
+    FileUtils.rm_rf(work)
+    FileUtils.mkdir_p(work)
+    FileUtils.mkdir_p(published)
+
+    keychain_name = "tangle-bootstrap"
+    keychain_password = SecureRandom.hex(24)
+    create_keychain(
+      name: keychain_name,
+      password: keychain_password,
+      default_keychain: true,
+      unlock: true,
+      timeout: 3600,
+      lock_when_sleeps: false,
+      add_to_search_list: true
+    )
+    cert(
+      api_key: api_key,
+      development: false,
+      force: false,
+      team_id: TEAM_ID,
+      platform: "ios",
+      keychain_path: FastlaneCore::Helper.keychain_path(keychain_name),
+      keychain_password: keychain_password,
+      output_path: work,
+      filename: "distribution"
+    )
+
+    cer = ENV["CER_FILE_PATH"].to_s
+    cert_id = ENV["CER_CERTIFICATE_ID"].to_s
+    key_path = File.join(work, "#{cert_id}.p12")
+    if cer.empty? || cert_id.empty? || !File.file?(cer) || !File.file?(key_path)
+      UI.user_error!("cert did not leave a certificate and a private key on disk.")
+    end
+
+    p12_path = File.join(work, "distribution.p12")
+    key = OpenSSL::PKey.read(File.binread(key_path))
+    certificate = OpenSSL::X509::Certificate.new(File.binread(cer))
+    pkcs12 = OpenSSL::PKCS12.create(password, "distribution", key, certificate)
+    File.binwrite(p12_path, pkcs12.to_der)
+    File.chmod(0o600, p12_path)
+
+    enc_path = File.join(published, "distribution.p12.enc")
+    sh(
+      "openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-salt",
+      "-in", p12_path, "-out", enc_path, "-pass", "env:IOS_DISTRIBUTION_P12_PASSWORD"
+    )
+    FileUtils.rm_rf(work)
+    UI.success("Encrypted p12 is ready. The password and the key were not printed.")
   end
 
   desc "Upload store listing and screenshots. Does not submit for review."
