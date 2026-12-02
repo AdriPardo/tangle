@@ -81,7 +81,7 @@ Difficulty rises during an endless round in two ways.
 
 Belts run at ×1, ×1.25, ×1.1 and ×1.35 of the belt speed, left to right. Once waves are on, 40% of spawns put two or more objects on different belts at the same moment.
 
-A new color, a new belt, and a new wave size each show a large centered splash for about two seconds (for example "¡NUEVO COLOR! VERDE" with the color). The first extra belt also shows a one-line tip. Special objects show a short banner with one line of rules. A new color always adds a container on the right, and the next object uses it. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
+A new color, a new belt, and a new wave size each show a large centered splash for about two seconds (for example "¡NUEVO COLOR! VERDE" with the color). While the splash is up the belts stop, nothing spawns, and taps are ignored for 2 seconds (`RoundConfig.unlockFreezeSeconds`), so reading it never costs a life. The first extra belt also shows a one-line tip. Special objects show a short banner with one line of rules. A new color always adds a container on the right, and the next object uses it. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
 
 With several belts, the lead object is the one closest to the end as a fraction of its belt, across all belts. An object on a faster belt can overtake one on a slower belt, so the player has to watch them all.
 

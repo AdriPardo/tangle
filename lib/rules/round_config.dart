@@ -39,6 +39,7 @@ class RoundConfig {
     this.gapGrowth = 0.004,
     this.minSpawnInterval = 0.4,
     this.waveChance = 0.4,
+    this.unlockFreezeSeconds = 2,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -82,6 +83,11 @@ class RoundConfig {
   /// Once the schedule allows waves, the chance that a spawn puts several
   /// objects on different belts at once.
   final double waveChance;
+
+  /// When a new color, belt, or wave size arrives, the belts stop, nothing
+  /// spawns, and taps are ignored for this many seconds, so the announcement
+  /// can be read without losing a life.
+  final double unlockFreezeSeconds;
 
   /// Fraction of the scheduled speed used while slow motion is running.
   final double slowMotionFactor;

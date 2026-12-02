@@ -608,7 +608,10 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
 
   @override
   void update(double dt) {
-    if (game.round.isGameOver || game.round.isPaused || dt <= 0) {
+    if (game.round.isGameOver ||
+        game.round.isPaused ||
+        game.round.frozen ||
+        dt <= 0) {
       return;
     }
     for (var lane = 0; lane < _offsets.length; lane++) {
