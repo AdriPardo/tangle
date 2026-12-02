@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/difficulty.dart';
@@ -274,6 +275,47 @@ void main() {
       );
     },
   );
+
+  test('interstitials run only when real-money and ads are enabled', () {
+    final DebugAnalytics analytics = DebugAnalytics();
+    final LocalAdGateway ads = LocalAdGateway(analytics: analytics);
+    final TangleServices services = TangleServices(
+      analytics: analytics,
+      ads: ads,
+      trackSession: false,
+    );
+    const RoundSettlement settlement = RoundSettlement(
+      result: RoundResult(
+        score: 80,
+        bestCombo: 4,
+        bestCleanStreak: 4,
+        mistakes: 3,
+        objectsSorted: 8,
+        durationSeconds: 42,
+        difficultyStep: 2,
+        scoreMarks: <ScoreMark>[],
+        gameOver: true,
+      ),
+      roundCoins: 9,
+      challengeIds: <String>[],
+      challengeCoins: 0,
+    );
+    services.noteRoundStarted();
+    services.noteRoundFinished(settlement);
+    services.noteRoundStarted();
+    services.noteRoundFinished(settlement);
+    if (ReleaseFlags.realMoneyAndAds) {
+      expect(ads.shown, <String>['interstitial']);
+    } else {
+      expect(ads.shown, isEmpty);
+      expect(
+        analytics.events.where(
+          (AnalyticsEvent event) => event.name == AnalyticsEvent.adImpression,
+        ),
+        isEmpty,
+      );
+    }
+  });
 
   test('music and effects are independent and cues exist on disk', () async {
     final RecordingAudioOutput output = RecordingAudioOutput();

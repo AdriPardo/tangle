@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/rules/round_snapshot.dart';
 import 'package:tangle/shell/play_hud.dart';
 import 'package:tangle/shell/tangle_app.dart';
@@ -73,16 +74,19 @@ void main() {
 
     await openRoute(tester, 'Shop');
     expect(find.text('Tide'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.textContaining('The store is not connected'),
-      400,
-    );
-    expect(find.textContaining('The store is not connected'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Remove ads · 3.99 EUR'),
-      200,
-    );
-    expect(find.text('Remove ads · 3.99 EUR'), findsOneWidget);
+    expect(find.text('Buy 40'), findsOneWidget);
+    if (ReleaseFlags.realMoneyAndAds) {
+      await tester.scrollUntilVisible(
+        find.textContaining('The store is not connected'),
+        400,
+      );
+      expect(find.textContaining('The store is not connected'), findsOneWidget);
+      expect(find.text('Remove ads · 3.99 EUR'), findsOneWidget);
+    } else {
+      expect(find.textContaining('The store is not connected'), findsNothing);
+      expect(find.textContaining('EUR'), findsNothing);
+      expect(find.textContaining('Remove ads'), findsNothing);
+    }
     await goBack(tester);
 
     await openRoute(tester, 'Collection');
@@ -93,6 +97,14 @@ void main() {
     await openRoute(tester, 'Settings');
     expect(find.text('Music'), findsOneWidget);
     expect(find.text('Effects'), findsOneWidget);
+    if (ReleaseFlags.realMoneyAndAds) {
+      expect(find.textContaining('Interstitials'), findsOneWidget);
+      expect(find.textContaining('adsRemoved'), findsOneWidget);
+    } else {
+      expect(find.textContaining('Interstitial'), findsNothing);
+      expect(find.textContaining('adsRemoved'), findsNothing);
+      expect(find.textContaining('purchase'), findsNothing);
+    }
     await goBack(tester);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Play'));

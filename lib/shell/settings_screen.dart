@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
@@ -13,9 +14,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = TangleScope.watch(context);
     final save = services?.progress.save ?? const PlayerSave.initial();
-    final String ads = save.adsRemoved
-        ? 'Interstitials are marked off on this device.'
-        : 'Interstitials are still allowed between rounds.';
 
     return TanglePage(
       title: 'Settings',
@@ -58,25 +56,29 @@ class SettingsScreen extends StatelessWidget {
                     services.audio.setEffectsVolume(value);
                   },
           ),
-          const SizedBox(height: 12),
-          Text(
-            ads,
-            style: const TextStyle(
-              color: TangleColors.mist,
-              fontSize: 14,
-              height: 1.35,
+          if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              save.adsRemoved
+                  ? 'Interstitials are marked off on this device.'
+                  : 'Interstitials are still allowed between rounds.',
+              style: const TextStyle(
+                color: TangleColors.mist,
+                fontSize: 14,
+                height: 1.35,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'adsRemoved is a local presentation flag. The store must restore '
-            'it later. This build does not sell or restore purchases.',
-            style: TextStyle(
-              color: TangleColors.mist,
-              fontSize: 14,
-              height: 1.35,
+            const SizedBox(height: 8),
+            const Text(
+              'adsRemoved is a local presentation flag. The store must restore '
+              'it later. This build does not sell or restore purchases.',
+              style: TextStyle(
+                color: TangleColors.mist,
+                fontSize: 14,
+                height: 1.35,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

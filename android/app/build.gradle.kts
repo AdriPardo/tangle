@@ -15,7 +15,6 @@ android {
     }
 
     defaultConfig {
-        // Placeholder store id. Replace com.tangle.game before submission.
         applicationId = "com.tangle.game"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

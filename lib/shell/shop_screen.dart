@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/shop.dart';
@@ -9,7 +10,8 @@ import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 
-/// Coin cosmetics, plus the store catalog as data with no live purchase.
+/// Coin cosmetics. The euro catalog is included only when
+/// [ReleaseFlags.realMoneyAndAds] is on.
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
@@ -58,37 +60,39 @@ class ShopScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          const SizedBox(height: 16),
-          const Text(
-            'Store',
-            style: TextStyle(
-              color: TangleColors.cream,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'The store is not connected. Prices are catalog data. '
-            'Remove-ads is a local flag until the store restores it. '
-            'No subscriptions.',
-            style: TextStyle(
-              color: TangleColors.mist,
-              fontSize: 14,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 12),
-          for (final StoreProduct product in storeCatalog) ...<Widget>[
-            Text(
-              '${product.title} · ${product.priceLabel}',
-              style: const TextStyle(
+          if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
+            const SizedBox(height: 16),
+            const Text(
+              'Store',
+              style: TextStyle(
                 color: TangleColors.cream,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
+            const Text(
+              'The store is not connected. Prices are catalog data. '
+              'Remove-ads is a local flag until the store restores it. '
+              'No subscriptions.',
+              style: TextStyle(
+                color: TangleColors.mist,
+                fontSize: 14,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final StoreProduct product in storeCatalog) ...<Widget>[
+              Text(
+                '${product.title} · ${product.priceLabel}',
+                style: const TextStyle(
+                  color: TangleColors.cream,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
           ],
         ],
       ),

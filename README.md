@@ -21,6 +21,7 @@ Done:
 - Versioned local JSON save, coins, about 30 challenges, daily rewards, cosmetics, and two boosters
 - Original short tones, separate music and effect volumes, and a one-line first-run hint
 - Analytics interface, ad-placement policy, and a store catalog. Nothing calls a vendor SDK
+- Real-money catalog and ads copy stay behind `ReleaseFlags.realMoneyAndAds`, which is false until StoreKit and an ads SDK exist. The coin shop stays
 
 Not in this build, on purpose:
 
@@ -56,7 +57,7 @@ Connect a phone or start an emulator, then:
 flutter run
 ```
 
-The app is portrait only. Android `applicationId` and the iOS bundle id are the placeholder `com.tangle.game`. The company name is Tangle. The version is `0.1.0` (`0.1.0+1` in `pubspec.yaml`). Change the store id before TestFlight or Google Play.
+The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangle.game`. The company name is Tangle. The version is `1.0.0` (`1.0.0+1` in `pubspec.yaml`).
 
 Desktop, web, and a checked-in Flutter SDK are out of scope. Generate those platforms later only if a decision says so.
 
@@ -83,9 +84,9 @@ The round is offline. Use a tall phone or a portrait emulator. The layout uses t
 8. After three mistakes, game over shows the score, the best score, and the coins earned. **Play again** starts a new round. **Menu** returns to the menu. Leave the app and come back: the best score and the coins are still there.
 9. Open **Challenges**. Finish a round that meets one (for example a combo of 5). The entry shows **Done** and the coins include its reward once.
 10. Open **Shop** and buy a cosmetic you can afford (Dots is 15 coins, or claim the daily first). Open **Collection**, select it, then **Play**. The belt or the objects draw the new look. The score and the lives follow the same rules.
-11. Open **Settings**. Move **Music** and **Effects** independently. Leave and return: both levels are still set.
+11. Open **Settings**. Move **Music** and **Effects** independently. Leave and return: both levels are still set. Settings does not mention ads.
 
-**Slow** spends the starting slow-motion charge and eases the belt for a few seconds. **Second chance** appears after a lost life and restores one life, once per round. The store list shows prices and does not sell anything. No ad is shown.
+**Slow** spends the starting slow-motion charge and eases the belt for a few seconds. **Second chance** appears after a lost life and restores one life, once per round. The shop lists coin prices only. It does not show euro prices or a store-connection notice. No ad is shown.
 
 ## Layout
 
@@ -99,7 +100,7 @@ lib/game          Flame playfield: belt, objects, containers, tap forwarding
 assets/audio      original generated tones
 test              rules, save, services, menu, layout, playfield input
 android           applicationId com.tangle.game, portrait
-ios               bundle id com.tangle.game, portrait
+ios               bundle id com.tangle.game, iPhone only, portrait
 Documentation
 ```
 
