@@ -3,6 +3,7 @@ default_platform(:ios)
 require "fileutils"
 require "shellwords"
 require "tmpdir"
+require "deliver"
 require_relative "asc_key"
 
 TEAM_ID = "2Q5F3SY9XM"
@@ -197,7 +198,8 @@ end
 # deliver fetches the review detail to clear attachments, even when none
 # are configured. That fetch errors until a person creates the detail.
 def skip_review_attachment_fetch
-  metadata = Deliver::UploadMetadata
+  require "deliver"
+  metadata = ::Deliver::UploadMetadata
   return if metadata.method_defined?(:upload_review_attachment_file)
 
   metadata.alias_method(:upload_review_attachment_file, :review_attachment_file)
@@ -227,10 +229,10 @@ end
 # carry description, keywords, and the other per-version fields deliver writes.
 # Create version 1.0.0 when the app has no editable version yet.
 def prepare_store_version
-  app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+  app = ::Spaceship::ConnectAPI::App.find(BUNDLE_ID)
   UI.user_error!("App Store Connect has no app #{BUNDLE_ID}.") unless app
 
-  platform = Spaceship::ConnectAPI::Platform::IOS
+  platform = ::Spaceship::ConnectAPI::Platform::IOS
   version = app.get_edit_app_store_version(platform: platform)
   if version.nil?
     UI.message("No editable App Store version. Creating #{MARKETING_VERSION}.")
