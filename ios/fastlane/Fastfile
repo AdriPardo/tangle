@@ -160,11 +160,20 @@ platform :ios do
         File.write(File.join(staged, locale, "privacy_url.txt"), "#{privacy}\n")
         File.write(File.join(staged, locale, "support_url.txt"), "#{support}\n")
       end
+      # Notes without a contact make Apple reject appStoreReviewDetail.
+      # Contact stays out of the repo. Paste the notes from docs/ios-release.md.
+      %w[
+        review_information
+        trade_representative_contact_information
+        app_clip_review_information
+      ].each do |directory|
+        FileUtils.rm_rf(File.join(staged, directory))
+      end
+      skip_review_attachment_fetch
 
       # No price_tier and no territory list. Those options call the retired
       # apps pricing API (availableInNewTerritories / prices). Set Free and
-      # the countries in App Store Connect. Review contact stays out of this
-      # lane too; notes.txt is optional and a missing review detail only warns.
+      # the countries in App Store Connect.
       deliver(
         api_key: api_key,
         metadata_path: staged,
@@ -182,6 +191,20 @@ platform :ios do
         ignore_language_directory_validation: true
       )
     end
+  end
+end
+
+# deliver fetches the review detail to clear attachments, even when none
+# are configured. That fetch errors until a person creates the detail.
+def skip_review_attachment_fetch
+  metadata = Deliver::UploadMetadata
+  return if metadata.method_defined?(:upload_review_attachment_file)
+
+  metadata.alias_method(:upload_review_attachment_file, :review_attachment_file)
+  metadata.define_method(:review_attachment_file) do |version|
+    next if options[:app_review_attachment_file].nil?
+
+    upload_review_attachment_file(version)
   end
 end
 

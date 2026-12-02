@@ -1,7 +1,0 @@
-No demo account is required. TANGLE is an offline portrait game. There is no login, no ads, and no in-app purchase in this version.
-
-How to review: open the app, tap Play, and tap the bin that matches the color of the object at the front of the conveyor. A wrong tap or an object that reaches the end costs a life. Pause freezes the belt. Coins buy cosmetic looks only; they do not change the rules.
-
-No se necesita una cuenta de demostración. TANGLE es un juego vertical sin conexión. Esta versión no tiene inicio de sesión, anuncios ni compras dentro de la app.
-
-Para revisar: abre la app, toca Jugar si el menú estuviera traducido (el menú está en inglés: Play) y toca el cubo del mismo color que el objeto de delante. Un error o un objeto que llega al final cuesta una vida. Pause congela la cinta. Las monedas solo compran looks.
