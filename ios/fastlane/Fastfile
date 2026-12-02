@@ -254,7 +254,6 @@ platform :ios do
       clean: true,
       export_method: "app-store",
       export_team_id: TEAM_ID,
-      codesigning_identity: "Apple Distribution",
       include_bitcode: false,
       include_symbols: true,
       export_options: {
@@ -267,7 +266,7 @@ platform :ios do
       },
       output_directory: "../build/ios/ipa",
       output_name: "TANGLE",
-      xcargs: "CODE_SIGN_STYLE=Manual"
+      xcargs: "DEVELOPMENT_TEAM=#{TEAM_ID}"
     )
 
     # The archive can outlive the first token. Mint a fresh one for the upload.
