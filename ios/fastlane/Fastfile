@@ -8,6 +8,13 @@ require_relative "asc_key"
 TEAM_ID = "2Q5F3SY9XM"
 BUNDLE_ID = "com.tangleapp.game"
 ASC_APP_ID = "6841817894"
+# "TANGLE" alone is already used by another App Store app. Each locale needs
+# its own unique store name (30 characters max). The on-device name stays TANGLE.
+STORE_NAMES = {
+  "en-US" => "TANGLE: One More Round",
+  "es-ES" => "TANGLE: Otra ronda"
+}.freeze
+MARKETING_VERSION = "1.0.0"
 
 def repo_root
   candidate = File.expand_path("../..", __dir__)
@@ -135,9 +142,16 @@ platform :ios do
 
   desc "Upload store listing and screenshots. Does not submit for review."
   lane :metadata do
-    privacy = public_https_url("PRIVACY_POLICY_URL")
-    support = public_https_url("SUPPORT_URL")
+    privacy = public_https_url(
+      "PRIVACY_POLICY_URL",
+      File.join(repo_root, "fastlane/metadata/en-US/privacy_url.txt")
+    )
+    support = public_https_url(
+      "SUPPORT_URL",
+      File.join(repo_root, "fastlane/metadata/en-US/support_url.txt")
+    )
     api_key = asc_api_key
+    prepare_store_version
 
     Dir.mktmpdir("tangle-metadata") do |dir|
       staged = File.join(dir, "metadata")
@@ -168,13 +182,53 @@ platform :ios do
   end
 end
 
-def public_https_url(name)
-  value = require_secret(name)
+def public_https_url(name, fallback_file = nil)
+  value = ENV[name].to_s.strip
+  if value.empty? && fallback_file && File.exist?(fallback_file)
+    value = File.read(fallback_file).strip
+  end
   if !value.start_with?("https://") || value.include?("TODO") || value.include?(".invalid")
     UI.user_error!(
       "#{name} must be the public https URL of the hosted page. " \
-        "The files in fastlane/metadata still contain placeholders. See docs/ios-release.md."
+        "See docs/ios-release.md."
     )
   end
   value
+end
+
+# Apple rejects a new locale when the current store name is already taken.
+# Rename the locales that already exist, and create version 1.0.0 if the
+# app has no editable version yet. deliver then adds the remaining locales.
+def prepare_store_version
+  app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+  UI.user_error!("App Store Connect has no app #{BUNDLE_ID}.") unless app
+
+  platform = Spaceship::ConnectAPI::Platform::IOS
+  version = app.get_edit_app_store_version(platform: platform)
+  if version.nil?
+    UI.message("No editable App Store version. Creating #{MARKETING_VERSION}.")
+    app.ensure_version!(MARKETING_VERSION, platform: platform)
+    version = app.get_edit_app_store_version(platform: platform)
+  end
+  UI.user_error!("Could not find an editable App Store version.") unless version
+  UI.message("Editing App Store version #{version.version_string}.")
+
+  version.get_app_store_version_localizations.each do |localization|
+    rename_localization(localization)
+  end
+
+  info = app.fetch_edit_app_info
+  return unless info
+
+  info.get_app_info_localizations.each do |localization|
+    rename_localization(localization)
+  end
+end
+
+def rename_localization(localization)
+  name = STORE_NAMES[localization.locale]
+  return if name.nil? || localization.name == name
+
+  UI.message("Setting #{localization.locale} store name to #{name}")
+  localization.update(attributes: { name: name })
 end
