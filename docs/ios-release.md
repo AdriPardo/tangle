@@ -80,10 +80,14 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 
 The five shots are the menu, a round in progress, pause, the results screen, and challenges. None of them show the shop, an ad, or a purchase. The app UI is English. The caption above the phone is Spanish or English. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
 
-`support_url.txt` and `privacy_url.txt` are placeholders (`https://TODO-SUPPORT-URL.invalid` and `https://TODO-PRIVACY-URL.invalid`). The upload lane refuses those hosts. Host these pages, then pass the real URLs when you start the workflow:
+Privacy and support are live. Do not use `tangle-app.pages.dev` without the `-5wa` suffix; that host belongs to someone else.
 
-- `docs/privacy/index.html` — privacy policy, Spanish and English, no data collected
-- `docs/support/index.html` — how to play and how to get help
+- Privacy: `https://tangle-app-5wa.pages.dev/privacy/`
+- Support: `https://tangle-app-5wa.pages.dev/support/`
+
+Those URLs are in `privacy_url.txt` and `support_url.txt` for `es-ES` and `en-US`. There is no marketing URL. The upload lane still requires the workflow inputs and rejects a placeholder host. Pass the same two URLs when you start **iOS metadata**.
+
+The pages in the repo are `docs/privacy/index.html` and `docs/support/index.html`.
 
 Review contact (first name, last name, phone, email) is not in the repo. `fastlane/metadata/review_information/notes.txt` tells the reviewer there is no demo account. Add the four contact files in that folder before you submit for review yourself. The metadata lane does not submit, so it does not require them.
 
@@ -101,8 +105,8 @@ Workflow: `.github/workflows/ios-metadata.yml`. It runs only when you start it (
 
 Inputs:
 
-- `privacy_policy_url` — public `https` URL of the privacy page
-- `support_url` — public `https` URL of the support page
+- `privacy_policy_url` — `https://tangle-app-5wa.pages.dev/privacy/`
+- `support_url` — `https://tangle-app-5wa.pages.dev/support/`
 
 Same three API secrets as TestFlight. The key still needs the **Admin** role.
 
@@ -131,7 +135,7 @@ Already done in the project:
 
 Still yours:
 
-1. Host `docs/privacy/index.html` and `docs/support/index.html`, then run **iOS metadata** with those URLs.
+1. Run **iOS metadata** with the live privacy and support URLs above. The pages are already hosted.
 2. Confirm the Paid Applications agreement is active, and that the app’s availability is all countries. The metadata lane sets the price to Free. It does not change the country list; leave the default (all countries) unless you want a smaller set.
 3. When you are ready to submit for review, check the content-rights box (the icon and the tones in this repo are the ones shipped), add the review contact files, and submit from App Store Connect. Neither workflow submits for you.
 4. Bump `pubspec.yaml` when the version customers see should change (`1.0.0+1` → `1.1.0+1`). The `+` number is not the TestFlight build number; CI replaces the build number.
