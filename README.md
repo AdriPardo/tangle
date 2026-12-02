@@ -10,7 +10,7 @@ Phase 0 was first built as a Unity 6.3 LTS project (6000.3.28f1) and merged to `
 
 ## Status
 
-Phases 0 through 4 are in this build. Phase 5 is policy and seams only: no ad SDK, no purchase SDK, no Firebase. Store upload, device QA, screenshots, and TestFlight are still manual.
+Phases 0 through 4 are in this build. Phase 5 is policy and seams only: no ad SDK, no purchase SDK, no Firebase. iOS TestFlight uploads run from GitHub Actions. Device QA, screenshots, the store listing, and Google Play are still manual. See `docs/ios-release.md`.
 
 Done:
 
@@ -103,10 +103,13 @@ test              rules, save, services, menu, layout, playfield input
 android           applicationId com.tangleapp.game, portrait
 ios               bundle id com.tangleapp.game, iPhone only, portrait
 Documentation
+docs              TestFlight, the store listing, privacy and support pages
+fastlane          App Store metadata and screenshots
+.github           TestFlight upload and metadata upload
 ```
 
 Read `Documentation/ARCHITECTURE.md` before adding systems. Read `Documentation/GDD.md` for the product rules and `Documentation/ROADMAP.md` for what is still manual.
 
 ## Still manual
 
-Device QA, screenshots, the store listing, TestFlight, and Google Play testing. Do not add an ad or purchase SDK until a store account is ready to configure it. `adsRemoved` in the save is a local flag. The store has to restore it later.
+Device QA, screenshots, the store listing, and Google Play testing. iOS builds upload themselves to TestFlight; the secrets and the trigger are in `docs/ios-release.md`. Do not add an ad or purchase SDK until a store account is ready to configure it. `adsRemoved` in the save is a local flag. The store has to restore it later.

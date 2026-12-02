@@ -1,6 +1,6 @@
 # TANGLE — Game Design Document
 
-**Status:** Phases 2, 3, and 4 are in this build, plus the offline seams of phase 5. A round scores with combo multipliers, spends a life on a wrong color or a missed object, raises belt speed and tightens the spawn gap on a data schedule, pauses, and keeps a personal best. Coins, challenges, a daily reward, and cosmetics persist in a local JSON file. Analytics, ad policy, and the store catalog are interfaces and data. No ad SDK, purchase SDK, or Firebase is installed. Store upload is still manual.
+**Status:** Phases 2, 3, and 4 are in this build, plus the offline seams of phase 5. A round scores with combo multipliers, spends a life on a wrong color or a missed object, raises belt speed and tightens the spawn gap on a data schedule, pauses, and keeps a personal best. Coins, challenges, a daily reward, and cosmetics persist in a local JSON file. Analytics, ad policy, and the store catalog are interfaces and data. No ad SDK, purchase SDK, or Firebase is installed. iOS TestFlight upload is the GitHub Action in `docs/ios-release.md`. Google Play upload is still manual.
 **Tagline:** A simple game. One more round.
 **Platforms:** iOS and Android, portrait, one-handed touch.
 **Engine:** Flutter for screens, navigation, and the platform shell. Flame for the playfield. Offline. No backend.

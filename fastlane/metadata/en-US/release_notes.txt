@@ -1,0 +1,1 @@
+First release. Sort colors, pause a round, and keep your score on the device. No ads and no purchases.

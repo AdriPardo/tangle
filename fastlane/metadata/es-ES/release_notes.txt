@@ -1,0 +1,1 @@
+Primera versión. Ordena colores, pausa la ronda y guarda la marca en el dispositivo. Sin anuncios ni compras.
