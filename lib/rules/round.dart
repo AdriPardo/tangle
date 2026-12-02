@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/classification.dart';
+import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/difficulty.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round_config.dart';
@@ -40,6 +41,7 @@ class Round {
          colors: config.openingColors.clamp(2, ObjectColor.values.length),
          lanes: config.openingLanes.clamp(1, 2),
        ),
+       _pace = AdaptivePace(config.pace),
        score = 0,
        lives = config.startingLives,
        _status = RoundStatus.playing;
@@ -49,6 +51,7 @@ class Round {
   final List<ObjectColor>? _scriptedColors;
   final SpawnSchedule _schedule;
   final DifficultyCursor _difficulty;
+  AdaptivePace _pace;
   final List<BeltObject> _objects = <BeltObject>[];
   final List<ScoreMark> _scoreMarks = <ScoreMark>[];
 
@@ -109,7 +112,7 @@ class Round {
 
   /// Speed of lane 0 right now, including slow motion.
   double get beltSpeed {
-    final double scheduled = _difficulty.beltSpeed;
+    final double scheduled = _difficulty.beltSpeed * _pace.speedFactor;
     if (!slowMotionActive) {
       return scheduled;
     }
@@ -122,7 +125,8 @@ class Round {
   /// Scheduled speed, before the slow-motion factor.
   double get scheduledBeltSpeed => _difficulty.beltSpeed;
 
-  double get spawnInterval => _difficulty.spawnInterval;
+  /// Gap between spawns right now, including any relief after a mistake.
+  double get spawnInterval => _difficulty.spawnInterval * _pace.gapFactor;
 
   /// How many colors (and containers) are active.
   int get activeColors => _difficulty.colors;
@@ -136,6 +140,13 @@ class Round {
 
   /// Special kinds that may spawn now.
   Set<ObjectKind> get unlockedKinds => _difficulty.unlocked;
+
+  /// Seconds of the difficulty schedule played, including any head start.
+  /// Equal to [elapsed] when the pace is fixed.
+  double get difficultyClock => _pace.clock;
+
+  /// How fast the schedule is playing right now, relative to real time.
+  double get pace => _pace.pace;
 
   /// How many difficulty steps have been applied. Zero at the opening values.
   int get difficultyStep => _difficulty.applied;
@@ -175,13 +186,19 @@ class Round {
   }
 
   /// Starts a fresh round: 0 points, full lives, combo cleared, opening speed.
-  void restart() {
+  /// [pace] replaces the pace settings, so a new round can follow the player's
+  /// latest results.
+  void restart({PaceConfig? pace}) {
+    if (pace != null) {
+      _pace = AdaptivePace(pace);
+    }
     score = 0;
     lives = config.startingLives;
     _status = RoundStatus.playing;
     _objects.clear();
     _scoreMarks.clear();
     _schedule.reset(interval: config.spawnInterval);
+    _pace.reset();
     _difficulty.reset(
       beltSpeed: config.beltSpeed,
       spawnInterval: config.spawnInterval,
@@ -358,7 +375,9 @@ class Round {
     }
     elapsed += dt;
     final double intervalBefore = spawnInterval;
-    _difficulty.catchUp(elapsed);
+    _difficulty.catchUp(
+      _pace.advance(dt, lives: lives, startingLives: config.startingLives),
+    );
     if (spawnInterval != intervalBefore) {
       _schedule.retarget(spawnInterval);
     }
@@ -391,6 +410,8 @@ class Round {
       objectsSorted: objectsSorted,
       durationSeconds: elapsed,
       difficultyStep: difficultyStep,
+      difficultyClock: _pace.clock,
+      averagePace: _pace.averagePace,
       scoreMarks: List<ScoreMark>.of(_scoreMarks),
       gameOver: isGameOver,
       perfectSorts: perfectSorts,
@@ -424,6 +445,7 @@ class Round {
     if (perfect) {
       perfectSorts += 1;
     }
+    _pace.noteCorrect(perfect: perfect);
     if (object.kind == ObjectKind.coin) {
       coinsCollected += 1;
     }
@@ -492,6 +514,7 @@ class Round {
       _objects.remove(current);
       if (current.kind == ObjectKind.bomb) {
         bombsDodged += 1;
+        _pace.noteDodge();
         score += config.dodgePoints;
         lastEvent = RoundEvent.dodged;
         lastEventMilestone = false;
@@ -518,6 +541,7 @@ class Round {
     lastEventMilestone = false;
     lastEventPerfect = false;
     _feverUntil = -1;
+    _pace.noteMistake();
     lives -= 1;
     if (lives <= 0) {
       lives = 0;

@@ -10,6 +10,7 @@ class AnalyticsEvent {
     this.mistakes,
     this.mode,
     this.rewardType,
+    this.level,
   });
 
   static const String sessionStarted = 'session_started';
@@ -18,7 +19,14 @@ class AnalyticsEvent {
   static const String comboReached = 'combo_reached';
   static const String challengeCompleted = 'challenge_completed';
   static const String rewardClaimed = 'reward_claimed';
-  static const String adImpression = 'ad_impression';
+  static const String tutorialCompleted = 'tutorial_completed';
+  static const String levelUp = 'level_up';
+  static const String missionClaimed = 'mission_claimed';
+  static const String boosterBought = 'booster_bought';
+  static const String cosmeticBought = 'cosmetic_bought';
+  static const String analyticsAllowed = 'analytics_allowed';
+  // Firebase reserves `ad_impression`, so this one has its own name.
+  static const String adImpression = 'ad_shown';
   static const String adRewardCompleted = 'ad_reward_completed';
   static const String purchaseCompleted = 'purchase_completed';
 
@@ -29,6 +37,19 @@ class AnalyticsEvent {
   final int? mistakes;
   final String? mode;
   final String? rewardType;
+  final int? level;
+
+  /// Fields that apply, by their snake_case name. No personal data.
+  Map<String, Object> get parameters => <String, Object>{
+    'score': ?score,
+    if (durationSeconds != null)
+      'duration_seconds': (durationSeconds! * 10).round() / 10,
+    'difficulty_step': ?difficultyStep,
+    'mistakes': ?mistakes,
+    'mode': ?mode,
+    'reward_type': ?rewardType,
+    'level': ?level,
+  };
 }
 
 /// Leaf interface. Game rules do not import this, and this file does not
@@ -55,7 +76,8 @@ class DebugAnalytics implements Analytics {
   }
 }
 
-Analytics createAnalytics() {
+/// The local logger for this build mode. Nothing here leaves the device.
+Analytics createLocalAnalytics() {
   if (kReleaseMode) {
     return const NoOpAnalytics();
   }

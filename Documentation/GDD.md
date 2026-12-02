@@ -78,6 +78,16 @@ With two belts, the lead object is the one closest to the end as a fraction of i
 
 Difficulty steps are data, so tuning does not require a code change.
 
+### Adaptive difficulty
+
+The steps above are written in seconds of a *difficulty clock*, not of real time (`lib/rules/adaptive_pace.dart`). In endless mode the clock adapts to the player:
+
+- **Within a round.** The clock's pace follows the player's form over the last 12 events. A plain correct sort keeps it steady, late (perfect) sorts and long clean stretches push it up to 1.6× real time, mistakes pull it down to 0.6×. After a mistake the ramp pauses for 5 s (pace 0.35) and the belt eases off: up to 15% slower and 25% more time between objects, fading over 8 s. On the last life the ramp is capped at 0.8× and half of that relief stays.
+- **Between rounds** (`lib/progression/skill.dart`). Each endless round leaves its reach on the difficulty clock. `skillRating` is a moving average of it (30% latest round). A new or weak player starts at pace 0.8–0.9. A strong one starts up to 1.3× and skips up to 20 s of the slow opening. Two short rounds in a row (below 70% of the rating) make the next one a mercy round: slower, no head start, capped at 1.3×, longer breathers. Three rounds in a row well past the rating (above 125%) start the next one a little hotter.
+- **Fair.** Points, lives, and the rules never change, only when the schedule arrives and how much the belt eases off after a mistake. The daily run uses the fixed schedule so its scores compare, and it does not move the rating.
+
+In simulation, a slow player survives about 40% longer than on the fixed schedule, and a strong player reaches about 25% further into the schedule in the same time.
+
 ## 8. Objects and scoring extras
 
 Every color also carries a symbol (circle, square, triangle, plus, star) on the object and on its container, so the game stays readable without color vision.

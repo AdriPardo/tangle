@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/haptics.dart';
@@ -98,6 +99,13 @@ class MainMenuScreen extends StatelessWidget {
                                 ),
                               ),
                             const SizedBox(height: 18),
+                            if (services != null &&
+                                services.analyticsAvailable &&
+                                progress!.save.analyticsConsent ==
+                                    AnalyticsConsent.unasked) ...<Widget>[
+                              _ConsentCard(services: services),
+                              const SizedBox(height: 12),
+                            ],
                             if (services != null) ...<Widget>[
                               _DailyCard(services: services),
                               const SizedBox(height: 12),
@@ -176,6 +184,75 @@ class MainMenuScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One-time question about anonymous stats. Nothing is sent before a yes.
+class _ConsentCard extends StatelessWidget {
+  const _ConsentCard({required this.services});
+
+  final TangleServices services;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return TangleCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.insights_rounded, color: TangleColors.sun),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.consentTitle,
+                  style: const TextStyle(
+                    color: TangleColors.cream,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.consentBody,
+            style: const TextStyle(
+              color: TangleColors.mist,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: ChunkyButton(
+                  label: s.consentNo,
+                  tone: ButtonTone.night,
+                  height: 44,
+                  fontSize: 15,
+                  onPressed: () => services.setAnalyticsConsent(false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ChunkyButton(
+                  label: s.consentYes,
+                  tone: ButtonTone.mint,
+                  height: 44,
+                  fontSize: 15,
+                  onPressed: () => services.setAnalyticsConsent(true),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

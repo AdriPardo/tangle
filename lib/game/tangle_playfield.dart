@@ -10,6 +10,7 @@ import 'package:flutter/painting.dart';
 import 'package:tangle/game/playfield_layout.dart';
 import 'package:tangle/game/playfield_palette.dart';
 import 'package:tangle/game/presentation.dart';
+import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/object_color.dart';
@@ -329,8 +330,8 @@ class TanglePlayfield extends FlameGame {
   }
 
   /// New round in place: 0 points, full lives, a new opening object.
-  void restart() {
-    round.restart();
+  void restart({PaceConfig? pace}) {
+    round.restart(pace: pace);
     _taps.clear();
     _positiveUntil.clear();
     _negativeUntil.clear();

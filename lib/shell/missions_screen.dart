@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/haptics.dart';
 import 'package:tangle/shell/strings.dart';
@@ -110,6 +111,12 @@ class MissionsScreen extends StatelessWidget {
                         final int coins =
                             progress?.claimMission(mission.slot) ?? 0;
                         if (coins > 0) {
+                          services?.analytics.track(
+                            AnalyticsEvent(
+                              name: AnalyticsEvent.missionClaimed,
+                              rewardType: mission.definition.kind.name,
+                            ),
+                          );
                           services?.audio.play(AudioCue.reward);
                           services?.haptics.fire(HapticCue.milestone);
                         }

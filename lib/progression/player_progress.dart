@@ -11,6 +11,8 @@ import 'package:tangle/progression/missions.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/save_store.dart';
 import 'package:tangle/progression/shop.dart';
+import 'package:tangle/progression/skill.dart';
+import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/round.dart';
 import 'package:tangle/rules/round_result.dart';
 
@@ -95,6 +97,7 @@ class PlayerProgress extends ChangeNotifier {
     EconomyConfig? economy,
     DailyRewardTrack? daily,
     LevelCurve? levels,
+    this.skill = const SkillModel(),
   }) : save = initial ?? const PlayerSave.initial(),
        _clock = clock ?? const SystemClock(),
        economy = economy ?? const EconomyConfig(),
@@ -109,6 +112,7 @@ class PlayerProgress extends ChangeNotifier {
   final EconomyConfig economy;
   final DailyRewardTrack daily;
   final LevelCurve levels;
+  final SkillModel skill;
 
   bool _dirty = false;
   int _loadToken = 0;
@@ -196,6 +200,19 @@ class PlayerProgress extends ChangeNotifier {
     return true;
   }
 
+  /// Pace of the next endless round, from the player's recent rounds.
+  PaceConfig paceForNextRound() => skill.paceFor(save);
+
+  void setAnalyticsConsent(bool granted) {
+    save = save.copyWith(
+      analyticsConsent: granted
+          ? AnalyticsConsent.granted
+          : AnalyticsConsent.denied,
+    );
+    _persist();
+    notifyListeners();
+  }
+
   void setHaptics(bool on) {
     save = save.copyWith(hapticsOn: on);
     _persist();
@@ -278,6 +295,7 @@ class PlayerProgress extends ChangeNotifier {
           ? result.bestCombo
           : save.bestCombo,
     );
+    save = skill.update(save, result);
     final int coinsBeforeChallenges = save.coins;
     final List<String> ids = _grantChallenges(result, totalGames: games);
     final int challengeCoins = save.coins - coinsBeforeChallenges;

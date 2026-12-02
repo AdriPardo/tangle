@@ -124,7 +124,9 @@ class _GameplayScreenState extends State<GameplayScreen>
           ObjectColor.yellow,
         ],
       ),
-      GameMode.endless => Round(),
+      GameMode.endless => Round(
+        config: RoundConfig(pace: services.progress.paceForNextRound()),
+      ),
     };
     final TanglePlayfield game = TanglePlayfield(
       round: round,
@@ -239,8 +241,7 @@ class _GameplayScreenState extends State<GameplayScreen>
     if (snapshot.isGameOver && !_settled) {
       _settled = true;
       if (_tutorial) {
-        progress.markHintSeen();
-        _tutorial = false;
+        _finishTutorial(services);
         game.guide = false;
       }
       final RoundSettlement settlement = progress.finish(
@@ -274,9 +275,19 @@ class _GameplayScreenState extends State<GameplayScreen>
       );
     }
     if (sorted >= 10) {
-      _services?.progress.markHintSeen();
-      _tutorial = false;
+      final TangleServices? services = _services;
+      if (services != null) {
+        _finishTutorial(services);
+      }
     }
+  }
+
+  void _finishTutorial(TangleServices services) {
+    services.progress.markHintSeen();
+    _tutorial = false;
+    services.analytics.track(
+      const AnalyticsEvent(name: AnalyticsEvent.tutorialCompleted),
+    );
   }
 
   void _announce(TangleServices services, RoundSnapshot snapshot) {
@@ -364,7 +375,11 @@ class _GameplayScreenState extends State<GameplayScreen>
       _settlement = null;
       _notice = null;
     });
-    game.restart();
+    game.restart(
+      pace: _mode == GameMode.endless
+          ? services.progress.paceForNextRound()
+          : null,
+    );
     services.noteRoundStarted(mode: _modeName);
   }
 

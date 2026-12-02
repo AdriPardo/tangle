@@ -6,12 +6,14 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/save_store.dart';
 import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/ad_policy.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
+import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/haptics.dart';
 import 'package:tangle/services/rewards.dart';
 
@@ -78,6 +80,34 @@ class TangleServices {
       effects: progress.save.effectsVolume,
     );
     haptics.enabled = progress.save.hapticsOn;
+    await _applyConsent();
+  }
+
+  /// True when a Firebase project is configured for this platform, so the
+  /// first-launch question and the settings switch make sense.
+  bool get analyticsAvailable {
+    final Analytics current = analytics;
+    return current is ConsentedAnalytics && current.available;
+  }
+
+  /// Stores the player's answer and starts or stops sending.
+  Future<void> setAnalyticsConsent(bool granted) async {
+    progress.setAnalyticsConsent(granted);
+    await _applyConsent();
+    if (granted) {
+      analytics.track(
+        const AnalyticsEvent(name: AnalyticsEvent.analyticsAllowed),
+      );
+    }
+  }
+
+  Future<void> _applyConsent() async {
+    final Analytics current = analytics;
+    if (current is ConsentedAnalytics) {
+      await current.setAllowed(
+        progress.save.analyticsConsent == AnalyticsConsent.granted,
+      );
+    }
   }
 
   void noteRoundStarted({String mode = 'endless'}) {
@@ -99,8 +129,17 @@ class TangleServices {
         difficultyStep: result.difficultyStep,
         mistakes: result.mistakes,
         mode: result.mode,
+        level: settlement.levelAfter,
       ),
     );
+    if (settlement.leveledUp) {
+      analytics.track(
+        AnalyticsEvent(
+          name: AnalyticsEvent.levelUp,
+          level: settlement.levelAfter,
+        ),
+      );
+    }
     for (final String id in settlement.challengeIds) {
       analytics.track(
         AnalyticsEvent(
@@ -134,4 +173,14 @@ Future<SaveRepository> openSaveRepository() async {
     debugPrint('Save directory unavailable, using memory: $error');
     return SaveRepository(MemorySaveStore());
   }
+}
+
+/// Local logging, plus Firebase when this platform has a configured project.
+/// Firebase still sends nothing until the player says yes.
+Analytics createAnalytics() {
+  final options = FirebaseAnalyticsSink.optionsForPlatform();
+  return ConsentedAnalytics(
+    local: createLocalAnalytics(),
+    sink: options == null ? null : FirebaseAnalyticsSink(options),
+  );
 }

@@ -125,7 +125,8 @@ class DifficultyCursor {
 /// - 25 s: wild objects. 38 s: a fourth color (green).
 /// - 60 s: a second belt that runs faster than the first.
 /// - 78 s: bombs. 105 s: coins. 125 s: chameleons. 150 s: a fifth color.
-/// - Then speed and spawn gap tighten until 300 s.
+/// - Then speed and spawn gap tighten until 560 s of schedule. A strong
+///   player's clock runs faster (see `adaptive_pace.dart`), so they get there.
 const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 8, beltSpeed: 0.31),
   DifficultyStep(atSeconds: 16, spawnInterval: 1.25),
@@ -147,4 +148,10 @@ const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 225, beltSpeed: 0.45),
   DifficultyStep(atSeconds: 260, spawnInterval: 0.84),
   DifficultyStep(atSeconds: 300, beltSpeed: 0.48),
+  DifficultyStep(atSeconds: 330, spawnInterval: 0.8),
+  DifficultyStep(atSeconds: 360, beltSpeed: 0.51),
+  DifficultyStep(atSeconds: 400, spawnInterval: 0.76),
+  DifficultyStep(atSeconds: 440, beltSpeed: 0.54),
+  DifficultyStep(atSeconds: 500, spawnInterval: 0.72),
+  DifficultyStep(atSeconds: 560, beltSpeed: 0.57),
 ];

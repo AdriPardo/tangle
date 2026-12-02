@@ -74,7 +74,9 @@ Verified with Flutter 3.50.1 and Flame 1.38.2: `flutter analyze` and `flutter te
 - `storeCatalog`: remove ads 3.99 EUR (non-consumable), coin packs 0.99 / 2.99 / 4.99, themes 1.99 to 3.99. No subscriptions
 - `adsRemoved` is a local presentation flag. Documented as something the store must restore later
 
-Not installed: `google_mobile_ads`, `in_app_purchase`, Firebase, consent UI, and a live restore.
+Not installed: `google_mobile_ads`, `in_app_purchase`, and a live restore.
+
+Analytics (done): Firebase Analytics behind a first-launch opt-in card and a Settings switch. Collection is off by default in Info.plist and the manifest, ad storage and the advertising identifier stay off, and events go out only after a yes. It stays inactive until `lib/core/firebase_config.dart` has the project keys. Steps in `docs/firebase-setup.md`.
 
 **Result:** the rules a later SDK has to obey, without a store account.
 

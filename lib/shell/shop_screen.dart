@@ -4,6 +4,7 @@ import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/shop.dart';
+import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/haptics.dart';
@@ -81,6 +82,12 @@ class ShopScreen extends StatelessWidget {
                 enabled: save.coins >= price && services != null,
                 onPressed: () {
                   if (services?.progress.buyBoosterCharge(item) ?? false) {
+                    services?.analytics.track(
+                      AnalyticsEvent(
+                        name: AnalyticsEvent.boosterBought,
+                        rewardType: item.name,
+                      ),
+                    );
                     services?.audio.play(AudioCue.reward);
                     services?.haptics.fire(HapticCue.success);
                   }
@@ -192,6 +199,12 @@ class ShopScreen extends StatelessWidget {
           return;
         }
         services.progress.replaceSave(selectCosmetic(result.save, cosmetic.id));
+        services.analytics.track(
+          AnalyticsEvent(
+            name: AnalyticsEvent.cosmeticBought,
+            rewardType: cosmetic.id,
+          ),
+        );
         services.audio.play(AudioCue.reward);
         services.haptics.fire(HapticCue.success);
       },
