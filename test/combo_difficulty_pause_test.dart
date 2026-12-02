@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/combo.dart';
 import 'package:tangle/rules/difficulty.dart';
@@ -222,5 +223,45 @@ void main() {
     expect(round.resume(), isFalse);
     expect(RoundTransitions.canContinue(RoundStatus.gameOver), isTrue);
     expect(RoundTransitions.canEnd(RoundStatus.paused), isFalse);
+  });
+
+  test('a new color, belt, or wave freezes the belts and taps', () {
+    final Round round = Round(
+      config: const RoundConfig(
+        beltSpeed: 0.1,
+        spawnInterval: 1000,
+        speedGrowth: 0,
+        gapGrowth: 0,
+        difficultySteps: <DifficultyStep>[
+          DifficultyStep(atSeconds: 1, colors: 4),
+          DifficultyStep(atSeconds: 5, unlock: ObjectKind.wild),
+        ],
+      ),
+    );
+    round.begin();
+    round.tick(0.99);
+    final BeltObject lead = round.lead!;
+    final double before = lead.position;
+
+    round.tick(0.02);
+    expect(round.frozen, isTrue);
+    expect(round.activeColors, 4);
+    final double atFreeze = lead.position;
+    expect(atFreeze, closeTo(before, 0.01));
+
+    round.tick(1.5);
+    expect(lead.position, atFreeze);
+    expect(round.classify(lead.color).verdict, ClassificationVerdict.ignored);
+    expect(round.lives, 3);
+
+    round.tick(0.6);
+    expect(round.frozen, isFalse);
+    round.tick(0.1);
+    expect(lead.position, greaterThan(atFreeze));
+
+    // A special object only shows a banner; the belt keeps moving.
+    round.tick(5);
+    expect(round.unlockedKinds, contains(ObjectKind.wild));
+    expect(round.frozen, isFalse);
   });
 }

@@ -105,6 +105,14 @@ class Round {
 
   bool get slowMotionActive => elapsed < _slowUntil;
 
+  double _freezeLeft = 0;
+
+  /// True while the belts stand still for a new color, belt, or wave.
+  bool get frozen => _freezeLeft > 0;
+
+  /// Seconds of the current freeze left, or 0.
+  double get freezeLeft => _freezeLeft;
+
   bool get feverActive => elapsed < _feverUntil;
 
   /// Seconds of fever left, or 0.
@@ -211,6 +219,7 @@ class Round {
     score = 0;
     lives = config.startingLives;
     _status = RoundStatus.playing;
+    _freezeLeft = 0;
     _objects.clear();
     _scoreMarks.clear();
     _schedule.reset(interval: config.spawnInterval);
@@ -349,7 +358,7 @@ class Round {
   /// life, and clears the combo. A call with no lead object, a call while
   /// paused, and any call after game over, is ignored.
   ClassificationResult classify(ObjectColor container) {
-    if (_status != RoundStatus.playing) {
+    if (_status != RoundStatus.playing || frozen) {
       return _ignored();
     }
     final BeltObject? current = lead;
@@ -389,6 +398,11 @@ class Round {
     if (_status != RoundStatus.playing || dt <= 0) {
       return;
     }
+    if (_freezeLeft > 0) {
+      // Nothing moves, spawns, or counts down while an unlock is shown.
+      _freezeLeft = max(0, _freezeLeft - dt);
+      return;
+    }
     elapsed += dt;
     final double intervalBefore = spawnInterval;
     _difficulty.catchUp(
@@ -398,6 +412,9 @@ class Round {
       _schedule.retarget(spawnInterval);
     }
     _noteUnlocks();
+    if (frozen) {
+      return;
+    }
     for (final BeltObject object in _objects) {
       object.position += laneSpeed(object.lane) * dt;
       if (object.kind == ObjectKind.chameleon &&
@@ -503,6 +520,9 @@ class Round {
 
   void _noteUnlocks() {
     for (final DifficultyStep step in _difficulty.fresh) {
+      if (step.colors != null || step.lanes != null || step.wave != null) {
+        _freezeLeft = config.unlockFreezeSeconds;
+      }
       if (step.colors != null) {
         lastUnlock = RoundUnlock.color;
         lastUnlockedKind = null;
