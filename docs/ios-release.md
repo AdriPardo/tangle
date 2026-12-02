@@ -72,7 +72,7 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 |---|---|
 | Name | TANGLE: Otra ronda / TANGLE: One More Round |
 | Subtitle | `Un juego simple. Otra ronda.` / `A simple game. One more round.` |
-| Category | Games, subcategories Puzzle and Casual |
+| Category | Games (`GAMES`), subcategories Puzzle (`GAMES_PUZZLE`) and Casual (`GAMES_CASUAL`) |
 | Age rating | `fastlane/metadata/rating.json` answers none to every content question, which is 4+ |
 | Copyright | 2026 Adrián Pardo Moreno |
 | Price | tier 0 (Free), set by the metadata lane |

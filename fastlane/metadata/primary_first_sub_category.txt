@@ -1,1 +1,1 @@
-Games.Puzzle
+GAMES_PUZZLE
