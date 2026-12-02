@@ -17,10 +17,13 @@ import 'package:tangle/shell/tangle_theme.dart';
 
 /// Root widget. Bootstrap is the initial route.
 class TangleApp extends StatefulWidget {
-  const TangleApp({super.key, this.services});
+  const TangleApp({super.key, this.services, this.theme});
 
   /// When set, the app uses this graph instead of opening a platform save.
   final TangleServices? services;
+
+  /// Store screenshots pass a theme whose font is loaded in the test binding.
+  final ThemeData? theme;
 
   @override
   State<TangleApp> createState() => _TangleAppState();
@@ -44,7 +47,7 @@ class _TangleAppState extends State<TangleApp> {
       child: MaterialApp(
         title: ProductInfo.name,
         debugShowCheckedModeBanner: false,
-        theme: tangleTheme(),
+        theme: widget.theme ?? tangleTheme(),
         initialRoute: RouteNames.bootstrap,
         routes: <String, WidgetBuilder>{
           RouteNames.bootstrap: (BuildContext context) =>

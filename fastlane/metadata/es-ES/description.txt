@@ -1,0 +1,7 @@
+TANGLE es un juego corto en vertical. Objetos de colores bajan por una cinta hacia tres cubos: rojo, azul y amarillo. Toca el cubo que coincide con el objeto de delante.
+
+Un acierto suma puntos. Un error, o un objeto que llega al final, cuesta una vida. La racha sube si sigues acertando. La cinta se acelera durante la ronda.
+
+Pausa cuando quieras. Tu mejor marca, las monedas y los looks desbloqueados se quedan en este dispositivo. No hay cuenta ni conexión.
+
+Esta versión es gratis. No muestra anuncios ni vende nada. Las monedas que ganas en la ronda compran looks. Las reglas no cambian.

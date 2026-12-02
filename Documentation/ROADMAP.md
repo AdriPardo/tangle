@@ -83,10 +83,10 @@ Not installed: `google_mobile_ads`, `in_app_purchase`, Firebase, consent UI, and
 - Device pass
 - Performance pass on a phone (60 FPS, pooling if a profile asks for it)
 - Icon, screenshots, and the store listing
-- TestFlight and Google Play testing
+- TestFlight testing of the build GitHub Actions uploads, and Google Play testing
 - Release candidate
 
-**Result:** a candidate build. This repository does not upload it.
+**Result:** a candidate build. iOS upload is the workflow in `docs/ios-release.md`. Google Play upload is still manual.
 
 ## Acceptance reminder
 

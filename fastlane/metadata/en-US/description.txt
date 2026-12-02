@@ -1,0 +1,7 @@
+TANGLE is a short portrait game. Colored objects ride a conveyor toward three bins: red, blue, and yellow. Tap the bin that matches the object at the front.
+
+A correct tap scores. A wrong tap, or an object that reaches the end, costs a life. The combo climbs when you keep matching. The belt gets faster as the round goes on.
+
+Pause whenever you want. Your best score, coins, and unlocked looks stay on this device. There is no account and no network.
+
+This version is free. It does not show ads and it does not sell anything. Spend coins you earn in the round on cosmetic looks. The rules stay the same.

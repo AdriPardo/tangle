@@ -189,4 +189,4 @@ Not added: `google_mobile_ads`, `in_app_purchase`, Firebase, Hive, sqflite, shar
 - Subscriptions
 - Special shapes, color-changing objects, and two-condition objects, beyond the unused hook names
 - A `GameManager`
-- TestFlight or Google Play upload
+- Google Play upload. iOS TestFlight is `docs/ios-release.md`
