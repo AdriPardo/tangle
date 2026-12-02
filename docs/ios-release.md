@@ -75,7 +75,7 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 | Category | Games (`GAMES`), subcategories Puzzle (`GAMES_PUZZLE`) and Casual (`GAMES_CASUAL`) |
 | Age rating | `fastlane/metadata/rating.json` answers none to every content question, which is 4+ |
 | Copyright | 2026 Adrián Pardo Moreno |
-| Price | tier 0 (Free), set by the metadata lane |
+| Price | Free, set by hand in App Store Connect. The lane does not send a price or a country list |
 | Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone, 1320×2868 |
 
 The store name is not the bare word TANGLE. Apple rejected that name because another app already uses it. The name on the home screen stays TANGLE.
@@ -140,7 +140,7 @@ Already done in the project:
 Still yours:
 
 1. Run **iOS metadata** with the live privacy and support URLs above. The pages are already hosted.
-2. Confirm the Paid Applications agreement is active, and that the app’s availability is all countries. The metadata lane sets the price to Free. It does not change the country list; leave the default (all countries) unless you want a smaller set.
+2. In App Store Connect, set the price to Free and choose the countries. The metadata lane does not send a price or a territory list. Confirm the Paid Applications agreement is active.
 3. When you are ready to submit for review, check the content-rights box (the icon and the tones in this repo are the ones shipped), add the review contact files, and submit from App Store Connect. Neither workflow submits for you.
 4. Bump `pubspec.yaml` when the version customers see should change (`1.0.0+1` → `1.1.0+1`). The `+` number is not the TestFlight build number; CI replaces the build number.
 5. Google Play stays manual.

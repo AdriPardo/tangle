@@ -161,13 +161,16 @@ platform :ios do
         File.write(File.join(staged, locale, "support_url.txt"), "#{support}\n")
       end
 
+      # No price_tier and no territory list. Those options call the retired
+      # apps pricing API (availableInNewTerritories / prices). Set Free and
+      # the countries in App Store Connect. Review contact stays out of this
+      # lane too; notes.txt is optional and a missing review detail only warns.
       deliver(
         api_key: api_key,
         metadata_path: staged,
         screenshots_path: File.join(repo_root, "fastlane/screenshots"),
         app_rating_config_path: File.join(staged, "rating.json"),
         languages: ["es-ES", "en-US"],
-        price_tier: 0,
         skip_binary_upload: true,
         skip_screenshots: false,
         overwrite_screenshots: true,
