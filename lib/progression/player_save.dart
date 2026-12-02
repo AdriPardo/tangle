@@ -25,8 +25,9 @@ enum AnalyticsConsent {
 /// Version 1 stored the original field set. Version 2 adds audio levels, the
 /// first-run hint, booster charges, the daily index, and the container and
 /// background selections. Version 3 adds experience, the daily streak, daily
-/// missions, the daily run, haptics, and the best combo. Missing fields
-/// migrate to defaults.
+/// missions, the daily run, haptics, and the best combo. Version 4 adds
+/// lifetime stats, achievement tiers, the player title, weekly missions, and
+/// the daily shop deal. Missing fields migrate to defaults.
 ///
 /// [adsRemoved] is a local presentation flag. The store is the source of truth
 /// and a later restore must overwrite it. This build does not contact a store.
@@ -65,6 +66,13 @@ class PlayerSave {
     this.skillRating = 0,
     this.toughRounds = 0,
     this.hotRounds = 0,
+    this.stats = const <String, int>{},
+    this.achievementTiers = const <String, int>{},
+    this.selectedTitle = CosmeticIds.titleRookie,
+    this.weeklyDate,
+    this.weeklyProgress = const <int>[],
+    this.weeklyClaimed = const <bool>[],
+    this.dealDate,
     this.migrated = false,
   });
 
@@ -102,6 +110,13 @@ class PlayerSave {
       skillRating = 0,
       toughRounds = 0,
       hotRounds = 0,
+      stats = const <String, int>{},
+      achievementTiers = const <String, int>{},
+      selectedTitle = CosmeticIds.titleRookie,
+      weeklyDate = null,
+      weeklyProgress = const <int>[],
+      weeklyClaimed = const <bool>[],
+      dealDate = null,
       migrated = false;
 
   final int saveVersion;
@@ -160,6 +175,23 @@ class PlayerSave {
   /// Endless rounds in a row that went well past [skillRating].
   final int hotRounds;
 
+  /// Lifetime counters keyed by `LifetimeStat.name` (sorted, perfects, ...).
+  final Map<String, int> stats;
+
+  /// Achievement id to the highest tier already paid out.
+  final Map<String, int> achievementTiers;
+
+  /// Title look shown next to the level on the menu.
+  final String selectedTitle;
+
+  /// Monday (local date) the weekly missions belong to, and their state.
+  final String? weeklyDate;
+  final List<int> weeklyProgress;
+  final List<bool> weeklyClaimed;
+
+  /// Local date the daily shop deal was bought, so it sells once a day.
+  final String? dealDate;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -199,6 +231,13 @@ class PlayerSave {
     double? skillRating,
     int? toughRounds,
     int? hotRounds,
+    Map<String, int>? stats,
+    Map<String, int>? achievementTiers,
+    String? selectedTitle,
+    String? weeklyDate,
+    List<int>? weeklyProgress,
+    List<bool>? weeklyClaimed,
+    String? dealDate,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -236,6 +275,13 @@ class PlayerSave {
       skillRating: skillRating ?? this.skillRating,
       toughRounds: toughRounds ?? this.toughRounds,
       hotRounds: hotRounds ?? this.hotRounds,
+      stats: stats ?? this.stats,
+      achievementTiers: achievementTiers ?? this.achievementTiers,
+      selectedTitle: selectedTitle ?? this.selectedTitle,
+      weeklyDate: weeklyDate ?? this.weeklyDate,
+      weeklyProgress: weeklyProgress ?? this.weeklyProgress,
+      weeklyClaimed: weeklyClaimed ?? this.weeklyClaimed,
+      dealDate: dealDate ?? this.dealDate,
     );
   }
 
@@ -274,6 +320,13 @@ class PlayerSave {
       'skillRating': skillRating,
       'toughRounds': toughRounds,
       'hotRounds': hotRounds,
+      'stats': stats,
+      'achievementTiers': achievementTiers,
+      'selectedTitle': selectedTitle,
+      'weeklyDate': weeklyDate,
+      'weeklyProgress': weeklyProgress,
+      'weeklyClaimed': weeklyClaimed,
+      'dealDate': dealDate,
     };
   }
 
@@ -372,6 +425,18 @@ class PlayerSave {
       skillRating: _nonNegativeDouble(json, 'skillRating'),
       toughRounds: _nonNegativeInt(json, 'toughRounds'),
       hotRounds: _nonNegativeInt(json, 'hotRounds'),
+      stats: _intMap(json, 'stats'),
+      achievementTiers: _intMap(json, 'achievementTiers'),
+      selectedTitle: _ownedSelection(
+        json['selectedTitle'],
+        unlocked,
+        CosmeticIds.titleRookie,
+        CosmeticSlot.title,
+      ),
+      weeklyDate: _optionalDate(json['weeklyDate'], 'weeklyDate'),
+      weeklyProgress: _intList(json, 'weeklyProgress'),
+      weeklyClaimed: _boolList(json, 'weeklyClaimed'),
+      dealDate: _optionalDate(json['dealDate'], 'dealDate'),
       migrated: migrated,
     );
   }
@@ -505,6 +570,26 @@ List<bool> _boolList(Map<String, Object?> json, String key) {
     for (final Object? entry in value)
       if (entry is bool) entry else throw FormatException(key),
   ]);
+}
+
+Map<String, int> _intMap(Map<String, Object?> json, String key) {
+  final Object? value = json[key];
+  if (value == null) {
+    return const <String, int>{};
+  }
+  if (value is! Map) {
+    throw FormatException(key);
+  }
+  final Map<String, int> parsed = <String, int>{};
+  for (final MapEntry<Object?, Object?> entry in value.entries) {
+    final Object? k = entry.key;
+    final Object? v = entry.value;
+    if (k is! String || v is! int) {
+      throw FormatException(key);
+    }
+    parsed[k] = v < 0 ? 0 : v;
+  }
+  return Map<String, int>.unmodifiable(parsed);
 }
 
 List<String> _stringList(Map<String, Object?> json, String key) {

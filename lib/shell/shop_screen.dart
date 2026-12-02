@@ -29,7 +29,6 @@ class ShopScreen extends StatelessWidget {
         services?.progress.save ?? const PlayerSave.initial();
 
     Widget boosterRow(BoosterItem item) {
-      final int price = boosterPrice(item);
       final bool life = item == BoosterItem.secondChance;
       final int have = life ? save.secondChanceCharges : save.slowMotionCharges;
       return Padding(
@@ -77,21 +76,51 @@ class ShopScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _PriceButton(
-                label: '$price',
-                enabled: save.coins >= price && services != null,
-                onPressed: () {
-                  if (services?.progress.buyBoosterCharge(item) ?? false) {
-                    services?.analytics.track(
-                      AnalyticsEvent(
-                        name: AnalyticsEvent.boosterBought,
-                        rewardType: item.name,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  for (final int count in <int>[
+                    1,
+                    boosterPackSize,
+                  ]) ...<Widget>[
+                    if (count > 1) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        s.packOf(count),
+                        style: const TextStyle(
+                          color: TangleColors.mist,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    );
-                    services?.audio.play(AudioCue.reward);
-                    services?.haptics.fire(HapticCue.success);
-                  }
-                },
+                    ],
+                    _PriceButton(
+                      label: '${boosterPackPrice(item, count)}',
+                      enabled:
+                          save.coins >= boosterPackPrice(item, count) &&
+                          services != null,
+                      onPressed: () {
+                        if (services?.progress.buyBoosterCharge(
+                              item,
+                              count: count,
+                            ) ??
+                            false) {
+                          services?.analytics.track(
+                            AnalyticsEvent(
+                              name: AnalyticsEvent.boosterBought,
+                              rewardType: count > 1
+                                  ? '${item.name}_x$count'
+                                  : item.name,
+                            ),
+                          );
+                          services?.audio.play(AudioCue.reward);
+                          services?.haptics.fire(HapticCue.success);
+                        }
+                      },
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -104,20 +133,20 @@ class ShopScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: <Widget>[
+          if (services != null) _DealCard(save: save),
           SectionTitle(s.boosters),
           boosterRow(BoosterItem.secondChance),
           boosterRow(BoosterItem.slowMotion),
           for (final CosmeticSlot slot in CosmeticSlot.values) ...<Widget>[
             SectionTitle(slotTitle(s, slot)),
-            for (final Cosmetic cosmetic in cosmeticCatalog)
-              if (cosmetic.slot == slot && !cosmetic.ownedByDefault)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: CosmeticTile(
-                    cosmetic: cosmetic,
-                    action: _action(context, s, save, cosmetic),
-                  ),
+            for (final Cosmetic cosmetic in _shelf(slot))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: CosmeticTile(
+                  cosmetic: cosmetic,
+                  action: _action(context, s, save, cosmetic),
                 ),
+              ),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
@@ -154,6 +183,21 @@ class ShopScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Looks of [slot] for sale, cheapest first, then level rewards. Titles
+  /// earned from achievements are shown in the collection instead.
+  static List<Cosmetic> _shelf(CosmeticSlot slot) {
+    final List<Cosmetic> items = <Cosmetic>[
+      for (final Cosmetic cosmetic in cosmeticCatalog)
+        if (cosmetic.slot == slot &&
+            !cosmetic.ownedByDefault &&
+            (slot != CosmeticSlot.title || cosmetic.soldForCoins))
+          cosmetic,
+    ];
+    int key(Cosmetic c) => c.coinPrice ?? (1000000 + (c.unlockLevel ?? 0));
+    items.sort((Cosmetic a, Cosmetic b) => key(a).compareTo(key(b)));
+    return items;
   }
 
   Widget _action(
@@ -235,6 +279,118 @@ class _PriceButton extends StatelessWidget {
         fontSize: 14,
         onPressed: enabled ? onPressed : null,
       ),
+    );
+  }
+}
+
+/// Today's discounted look, or a note once it has been bought.
+class _DealCard extends StatelessWidget {
+  const _DealCard({required this.save});
+
+  final PlayerSave save;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final services = TangleScope.maybeOf(context);
+    final Cosmetic? deal = services?.progress.dailyDeal();
+    if (deal == null) {
+      if (services == null || save.dealDate != services.progress.today) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        child: Text(
+          s.dealGone,
+          style: const TextStyle(
+            color: TangleColors.mist,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    final int price = dealPrice(deal);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SectionTitle(s.dailyDeal),
+        TangleCard(
+          padding: const EdgeInsets.all(12),
+          border: TangleColors.sun,
+          child: Row(
+            children: <Widget>[
+              CosmeticPreview(cosmetic: deal),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      s.cosmeticName(deal),
+                      style: const TextStyle(
+                        color: TangleColors.cream,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Row(
+                      children: <Widget>[
+                        Text(
+                          '${deal.coinPrice}',
+                          style: const TextStyle(
+                            color: TangleColors.mist,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TangleColors.coral,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            s.dealOff((dealDiscount * 100).round()),
+                            style: const TextStyle(
+                              color: TangleColors.cream,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _PriceButton(
+                label: '$price',
+                enabled: save.coins >= price && services != null,
+                onPressed: () {
+                  if (services == null || !services.progress.buyDeal()) {
+                    return;
+                  }
+                  services.analytics.track(
+                    AnalyticsEvent(
+                      name: AnalyticsEvent.cosmeticBought,
+                      rewardType: 'deal:${deal.id}',
+                    ),
+                  );
+                  services.audio.play(AudioCue.reward);
+                  services.haptics.fire(HapticCue.success);
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

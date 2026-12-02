@@ -27,7 +27,14 @@ class CollectionScreen extends StatelessWidget {
       CosmeticSlot.objectSkin => save.selectedObjectSkin == cosmetic.id,
       CosmeticSlot.container => save.selectedContainer == cosmetic.id,
       CosmeticSlot.background => save.selectedBackground == cosmetic.id,
+      CosmeticSlot.title => save.selectedTitle == cosmetic.id,
     };
+
+    int owned(CosmeticSlot slot) => cosmeticCatalog
+        .where((Cosmetic c) => c.slot == slot && save.owns(c.id))
+        .length;
+    int total(CosmeticSlot slot) =>
+        cosmeticCatalog.where((Cosmetic c) => c.slot == slot).length;
 
     return TanglePage(
       title: s.collection,
@@ -35,7 +42,9 @@ class CollectionScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: <Widget>[
           for (final CosmeticSlot slot in CosmeticSlot.values) ...<Widget>[
-            SectionTitle(slotTitle(s, slot)),
+            SectionTitle(
+              '${slotTitle(s, slot)} · ${owned(slot)}/${total(slot)}',
+            ),
             for (final Cosmetic cosmetic in cosmeticCatalog)
               if (cosmetic.slot == slot && save.owns(cosmetic.id))
                 Padding(
@@ -64,6 +73,23 @@ class CollectionScreen extends StatelessWidget {
                             : TangleColors.mist,
                         fontWeight: FontWeight.w900,
                       ),
+                    ),
+                  ),
+                ),
+            for (final Cosmetic cosmetic in cosmeticCatalog)
+              if (cosmetic.slot == slot && !save.owns(cosmetic.id))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Opacity(
+                    opacity: 0.55,
+                    child: CosmeticTile(
+                      cosmetic: cosmetic,
+                      action: const Icon(
+                        Icons.lock_rounded,
+                        color: TangleColors.mist,
+                        size: 20,
+                      ),
+                      detail: s.unlockHint(cosmetic),
                     ),
                   ),
                 ),

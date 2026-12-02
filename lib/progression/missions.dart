@@ -152,3 +152,111 @@ List<MissionDefinition> missionsFor(String date) {
       missionTiers[tier][(seed ~/ (tier * 7 + 1)) % missionTiers[tier].length],
   ];
 }
+
+/// Bigger goals that add up over a week. Each slot draws from its own tier.
+const List<List<MissionDefinition>> weeklyMissionTiers =
+    <List<MissionDefinition>>[
+      <MissionDefinition>[
+        MissionDefinition(
+          kind: MissionKind.playRounds,
+          target: 20,
+          rewardCoins: 120,
+        ),
+        MissionDefinition(
+          kind: MissionKind.sortTotal,
+          target: 500,
+          rewardCoins: 120,
+        ),
+        MissionDefinition(
+          kind: MissionKind.sortColorTotal,
+          target: 120,
+          rewardCoins: 120,
+          color: ObjectColor.blue,
+        ),
+        MissionDefinition(
+          kind: MissionKind.sortColorTotal,
+          target: 120,
+          rewardCoins: 120,
+          color: ObjectColor.red,
+        ),
+      ],
+      <MissionDefinition>[
+        MissionDefinition(
+          kind: MissionKind.perfectTotal,
+          target: 80,
+          rewardCoins: 180,
+        ),
+        MissionDefinition(
+          kind: MissionKind.coinsTotal,
+          target: 12,
+          rewardCoins: 180,
+        ),
+        MissionDefinition(
+          kind: MissionKind.dodgeTotal,
+          target: 15,
+          rewardCoins: 180,
+        ),
+        MissionDefinition(
+          kind: MissionKind.sortColorTotal,
+          target: 60,
+          rewardCoins: 180,
+          color: ObjectColor.green,
+        ),
+      ],
+      <MissionDefinition>[
+        MissionDefinition(
+          kind: MissionKind.scoreBest,
+          target: 2000,
+          rewardCoins: 250,
+        ),
+        MissionDefinition(
+          kind: MissionKind.comboBest,
+          target: 40,
+          rewardCoins: 250,
+        ),
+        MissionDefinition(
+          kind: MissionKind.surviveBest,
+          target: 150,
+          rewardCoins: 250,
+        ),
+        MissionDefinition(
+          kind: MissionKind.sortColorTotal,
+          target: 40,
+          rewardCoins: 250,
+          color: ObjectColor.purple,
+        ),
+      ],
+    ];
+
+/// Experience for each claimed weekly mission.
+const int weeklyMissionXp = 80;
+
+/// The Monday, as a local `YYYY-MM-DD`, of the week that contains [date].
+String weekStart(String date) {
+  final List<String> parts = date.split('-');
+  final DateTime day = DateTime(
+    int.parse(parts[0]),
+    int.parse(parts[1]),
+    int.parse(parts[2]),
+    12,
+  );
+  final DateTime monday = DateTime(
+    day.year,
+    day.month,
+    day.day - (day.weekday - DateTime.monday),
+    12,
+  );
+  final String month = monday.month.toString().padLeft(2, '0');
+  final String dd = monday.day.toString().padLeft(2, '0');
+  return '${monday.year}-$month-$dd';
+}
+
+/// The three weekly missions of the week starting on [monday].
+List<MissionDefinition> weeklyMissionsFor(String monday) {
+  final int seed = dateSeed('week:$monday');
+  return <MissionDefinition>[
+    for (var tier = 0; tier < weeklyMissionTiers.length; tier++)
+      weeklyMissionTiers[tier][(seed ~/ (tier * 5 + 1)) %
+          weeklyMissionTiers[tier].length],
+  ];
+}

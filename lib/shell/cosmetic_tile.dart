@@ -71,6 +71,24 @@ class CosmeticPreview extends StatelessWidget {
                 : null,
           ),
         );
+      case CosmeticSlot.title:
+        return Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: TangleColors.surfaceHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: TangleColors.sun, width: 2),
+          ),
+          child: Icon(
+            cosmetic.coinPrice != null
+                ? Icons.workspace_premium_rounded
+                : cosmetic.achievementId != null
+                ? Icons.emoji_events_rounded
+                : Icons.military_tech_rounded,
+            color: TangleColors.sun,
+          ),
+        );
       case CosmeticSlot.background:
         return Container(
           width: 48,
@@ -156,8 +174,12 @@ class CosmeticTile extends StatelessWidget {
     required this.action,
     this.highlight = false,
     this.onTap,
+    this.detail,
     super.key,
   });
+
+  /// Replaces the cosmetic's own detail line, e.g. with how to unlock it.
+  final String? detail;
 
   final Cosmetic cosmetic;
   final Widget action;
@@ -180,7 +202,7 @@ class CosmeticTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  cosmetic.name,
+                  s.cosmeticName(cosmetic),
                   style: const TextStyle(
                     color: TangleColors.cream,
                     fontSize: 16,
@@ -188,7 +210,7 @@ class CosmeticTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  s.cosmeticDetail(cosmetic),
+                  detail ?? s.cosmeticDetail(cosmetic),
                   style: const TextStyle(
                     color: TangleColors.mist,
                     fontSize: 13,
@@ -212,5 +234,6 @@ String slotTitle(Strings s, CosmeticSlot slot) {
     CosmeticSlot.objectSkin => s.skins,
     CosmeticSlot.container => s.containers,
     CosmeticSlot.background => s.backgrounds,
+    CosmeticSlot.title => s.titles,
   };
 }

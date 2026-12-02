@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/missions.dart';
@@ -235,8 +236,179 @@ class Strings {
       CosmeticIds.backgroundInk => 'Una cinta tranquila.',
       CosmeticIds.backgroundStripe => 'Rayas en los lados.',
       CosmeticIds.backgroundDots => 'Una cinta de puntos.',
+      CosmeticIds.themeForest => 'Premio de nivel. Bosque profundo.',
+      CosmeticIds.themeAurora => 'Premio de nivel. Luces del norte.',
+      CosmeticIds.themeRoyal => 'Premio de nivel. Azul marino y oro.',
+      CosmeticIds.themeSakura => 'Rosa de cerezo.',
+      CosmeticIds.themeGlacier => 'Azul hielo con raíles escarchados.',
+      CosmeticIds.themeVolcano => 'Cintas de basalto y raíles de lava.',
+      CosmeticIds.themeGalaxy => 'Una cinta entre las estrellas.',
+      CosmeticIds.themeMint => 'Menta fresca con raíles blancos.',
+      CosmeticIds.themeSunset => 'Atardecer naranja sobre las cintas.',
+      CosmeticIds.themeOcean => 'Azules de mar profundo.',
+      CosmeticIds.themeMidnight => 'Casi negro, con raíles plateados.',
+      CosmeticIds.themeCyber => 'Rejilla magenta y raíles cian.',
+      CosmeticIds.themeGold => 'Oro macizo. Para los más pacientes.',
+      _ when cosmetic.slot == CosmeticSlot.title => unlockHint(cosmetic),
       _ => cosmetic.detail,
     };
+  }
+
+  // Achievements, titles, weekly missions, and the shop deal.
+  String get achievements => _t('Achievements', 'Logros');
+  String get roundChallenges => _t('Round challenges', 'Retos de ronda');
+  String get achievementsSubtitle => _t(
+    'Lifetime goals in five tiers. Higher tiers give titles.',
+    'Metas de por vida en cinco niveles. Los niveles altos dan títulos.',
+  );
+  String get achievementReady => _t('Achievement reached', 'Logro conseguido');
+  String get maxed => _t('Complete', 'Completo');
+  String get titles => _t('Titles', 'Títulos');
+  String get newTitle => _t('New title', 'Título nuevo');
+  String get locked => _t('Locked', 'Bloqueado');
+  String get weeklyMissions => _t('This week', 'Esta semana');
+  String get dailyMissions => _t('Today', 'Hoy');
+  String weekDaysLeft(int days) => _t(
+    days == 1 ? 'Last day' : '$days days left',
+    days == 1 ? 'Último día' : 'Quedan $days días',
+  );
+  String get weeklyDone =>
+      _t('Weekly mission complete', 'Misión semanal completada');
+  String get dailyDeal => _t('Deal of the day', 'Oferta del día');
+  String get dealGone => _t(
+    'Deal bought. A new one tomorrow.',
+    'Oferta comprada. Mañana hay otra.',
+  );
+  String dealOff(int percent) => _t('-$percent%', '-$percent %');
+  String packOf(int count) => _t('Pack of $count', 'Pack de $count');
+  String get premiumThemes => _t('Premium themes', 'Temas premium');
+
+  String achievementName(AchievementDefinition a) {
+    return switch (a.id) {
+      'sorted' => _t('Sorting machine', 'Máquina clasificadora'),
+      'perfects' => _t('Perfectionist', 'Perfeccionista'),
+      'fevers' => _t('On fire', 'En llamas'),
+      'bombs' => _t('Bomb squad', 'Artificiero'),
+      'rounds' => _t('Veteran', 'Veterano'),
+      'missions' => _t('Mission control', 'Control de misiones'),
+      'daily_runs' => _t('Daily regular', 'Fiel al reto'),
+      'streak' => _t('Loyal', 'Incondicional'),
+      'looks' => _t('Collector', 'Coleccionista'),
+      'score' => _t('High scorer', 'Récord tras récord'),
+      'combo' => _t('Combo master', 'Maestro del combo'),
+      'coins' => _t('Saver', 'Ahorrador'),
+      _ => a.id,
+    };
+  }
+
+  String achievementGoal(AchievementDefinition a, int n) {
+    return switch (a.stat) {
+      LifetimeStat.sorted => _t('Sort $n objects', 'Clasifica $n objetos'),
+      LifetimeStat.perfects => _t('Make $n perfect sorts', 'Haz $n perfectos'),
+      LifetimeStat.fevers => _t(
+        'Reach fever $n times',
+        'Llega $n veces a la fiebre',
+      ),
+      LifetimeStat.bombsDodged => _t(
+        'Let $n bombs pass',
+        'Deja pasar $n bombas',
+      ),
+      LifetimeStat.rounds => _t('Play $n rounds', 'Juega $n rondas'),
+      LifetimeStat.missions => _t('Claim $n missions', 'Recoge $n misiones'),
+      LifetimeStat.dailyRuns => _t(
+        'Play the daily run $n times',
+        'Juega $n veces el reto del día',
+      ),
+      LifetimeStat.bestStreak => _t(
+        'Reach a $n-day streak',
+        'Consigue una racha de $n días',
+      ),
+      LifetimeStat.looksOwned => _t('Own $n looks', 'Ten $n estilos'),
+      LifetimeStat.bestScore => _t(
+        'Score $n in one round',
+        'Consigue $n puntos en una ronda',
+      ),
+      LifetimeStat.bestCombo => _t('Reach a combo of $n', 'Haz un combo de $n'),
+      LifetimeStat.coinsEarned => _t(
+        'Earn $n coins in total',
+        'Gana $n monedas en total',
+      ),
+    };
+  }
+
+  String cosmeticName(Cosmetic cosmetic) {
+    if (!es) {
+      return cosmetic.name;
+    }
+    return switch (cosmetic.id) {
+      CosmeticIds.skinRound => 'Redondos',
+      CosmeticIds.skinDiamond => 'Rombos',
+      CosmeticIds.skinHexagon => 'Hexágonos',
+      CosmeticIds.skinStar => 'Estrellas',
+      CosmeticIds.skinClassic => 'Clásicos',
+      CosmeticIds.containerClassic => 'Cubo abierto',
+      CosmeticIds.containerSlim => 'Cubo fino',
+      CosmeticIds.backgroundInk => 'Lisa',
+      CosmeticIds.backgroundStripe => 'Rayas',
+      CosmeticIds.backgroundDots => 'Puntos',
+      CosmeticIds.themeForest => 'Bosque',
+      CosmeticIds.themeGlacier => 'Glaciar',
+      CosmeticIds.themeVolcano => 'Volcán',
+      CosmeticIds.themeGalaxy => 'Galaxia',
+      CosmeticIds.themeRoyal => 'Real',
+      CosmeticIds.themeMint => 'Menta',
+      CosmeticIds.themeSunset => 'Atardecer',
+      CosmeticIds.themeOcean => 'Océano',
+      CosmeticIds.themeMidnight => 'Medianoche',
+      CosmeticIds.themeGold => 'Oro',
+      CosmeticIds.themeCandy => 'Caramelo',
+      CosmeticIds.themeEmber => 'Brasa',
+      CosmeticIds.themeTide => 'Marea',
+      CosmeticIds.themeLagoon => 'Laguna',
+      CosmeticIds.themeInk => 'Tinta',
+      CosmeticIds.titleRookie => 'Novato',
+      CosmeticIds.titleOperator => 'Operario',
+      CosmeticIds.titleForeman => 'Capataz',
+      CosmeticIds.titleChief => 'Jefe de planta',
+      CosmeticIds.titleSorter => 'Clasificador',
+      CosmeticIds.titleBeltLegend => 'Leyenda de la cinta',
+      CosmeticIds.titlePerfectionist => 'Perfeccionista',
+      CosmeticIds.titleFever => 'Pura fiebre',
+      CosmeticIds.titleDefuser => 'Artificiero',
+      CosmeticIds.titleVeteran => 'Veterano',
+      CosmeticIds.titleDutiful => 'Cumplidor',
+      CosmeticIds.titleDailyFan => 'Fiel al reto',
+      CosmeticIds.titleLoyal => 'Incondicional',
+      CosmeticIds.titleCollector => 'Coleccionista',
+      CosmeticIds.titleComboMaster => 'Maestro del combo',
+      CosmeticIds.titleRecord => 'Récord viviente',
+      CosmeticIds.titleTycoon => 'Magnate',
+      CosmeticIds.titleFan => 'Fan de la cinta',
+      CosmeticIds.titleNightOwl => 'Búho nocturno',
+      CosmeticIds.titleBigBoss => 'Gran jefe',
+      _ => cosmetic.name,
+    };
+  }
+
+  /// How a locked look is earned, for the collection.
+  String unlockHint(Cosmetic cosmetic) {
+    final int? level = cosmetic.unlockLevel;
+    final String? achievement = cosmetic.achievementId;
+    if (level != null) {
+      return _t('Reach level $level', 'Llega al nivel $level');
+    }
+    if (achievement != null) {
+      final AchievementDefinition? a = achievementById(achievement);
+      final int tier = cosmetic.achievementTier ?? 1;
+      if (a != null) {
+        return '${achievementName(a)} ${tierNumeral(tier)}';
+      }
+    }
+    final int? price = cosmetic.coinPrice;
+    if (price != null) {
+      return _t('In the shop: $price coins', 'En la tienda: $price monedas');
+    }
+    return '';
   }
 
   // Settings.
@@ -268,8 +440,10 @@ class Strings {
   // Challenges and missions.
   String get done => _t('Done', 'Hecho');
   String reward(int coins) => _t('$coins coins', '$coins monedas');
-  String get missionsSubtitle =>
-      _t('New missions every day.', 'Misiones nuevas cada día.');
+  String get missionsSubtitle => _t(
+    'New missions every day, and bigger ones every Monday.',
+    'Misiones nuevas cada día, y más grandes cada lunes.',
+  );
 
   String challengeTitle(ChallengeDefinition c) {
     if (!es) {

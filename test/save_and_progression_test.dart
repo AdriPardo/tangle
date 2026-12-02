@@ -247,12 +247,12 @@ void main() {
 
   test('a cosmetic does not change points or lives', () {
     final PlayerSave bought = const PlayerSave.initial().copyWith(
-      coins: 200,
+      coins: 1000,
       selectedTheme: CosmeticIds.themeInk,
     );
     final ShopResult tide = buyCosmetic(bought, CosmeticIds.themeTide);
     expect(tide.purchased, isTrue);
-    expect(tide.save.coins, 140);
+    expect(tide.save.coins, 750);
     final ShopResult diamond = buyCosmetic(tide.save, CosmeticIds.skinDiamond);
     expect(diamond.purchased, isTrue);
     final PlayerSave selected = selectCosmetic(

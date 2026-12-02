@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/clock.dart';
 import 'package:tangle/progression/daily_rewards.dart';
 import 'package:tangle/progression/economy.dart';
 import 'package:tangle/progression/levels.dart';
+import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/missions.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/save_store.dart';
@@ -32,6 +34,8 @@ class RoundSettlement {
     this.dailyRunBest = 0,
     this.previousDailyRunBest = 0,
     this.collectedCoins = 0,
+    this.weeklyCompleted = const <int>[],
+    this.achievementsReached = const <({String id, int tier})>[],
   });
 
   final RoundResult result;
@@ -55,6 +59,12 @@ class RoundSettlement {
 
   /// Coins picked up from coin objects during the round.
   final int collectedCoins;
+
+  /// Weekly mission slots this round finished (ready to claim).
+  final List<int> weeklyCompleted;
+
+  /// Achievement tiers this round reached for the first time (ready to claim).
+  final List<({String id, int tier})> achievementsReached;
 
   bool get newBest => result.score > previousBest && result.score > 0;
 
@@ -140,26 +150,78 @@ class PlayerProgress extends ChangeNotifier {
   /// Today's three missions. Progress from another day reads as zero.
   List<MissionStatus> missions() {
     final String date = today;
-    final List<MissionDefinition> defs = missionsFor(date);
-    final bool current = save.missionsDate == date;
+    return _statuses(
+      missionsFor(date),
+      current: save.missionsDate == date,
+      progress: save.missionProgress,
+      claimed: save.missionClaimed,
+    );
+  }
+
+  /// Monday of the current local week.
+  String get thisWeek => weekStart(today);
+
+  /// This week's three missions. Progress from another week reads as zero.
+  List<MissionStatus> weeklyMissions() {
+    final String week = thisWeek;
+    return _statuses(
+      weeklyMissionsFor(week),
+      current: save.weeklyDate == week,
+      progress: save.weeklyProgress,
+      claimed: save.weeklyClaimed,
+    );
+  }
+
+  /// Whole days left in this week, today included (1 on Sunday).
+  int get weekDaysLeft => 8 - _clock.now().toLocal().weekday;
+
+  List<MissionStatus> _statuses(
+    List<MissionDefinition> defs, {
+    required bool current,
+    required List<int> progress,
+    required List<bool> claimed,
+  }) {
     return <MissionStatus>[
       for (var i = 0; i < defs.length; i++)
         MissionStatus(
           slot: i,
           definition: defs[i],
-          progress: current && i < save.missionProgress.length
-              ? save.missionProgress[i]
-              : 0,
-          claimed:
-              current &&
-              i < save.missionClaimed.length &&
-              save.missionClaimed[i],
+          progress: current && i < progress.length ? progress[i] : 0,
+          claimed: current && i < claimed.length && claimed[i],
         ),
     ];
   }
 
   int get claimableMissions =>
-      missions().where((MissionStatus m) => m.claimable).length;
+      missions().where((MissionStatus m) => m.claimable).length +
+      weeklyMissions().where((MissionStatus m) => m.claimable).length;
+
+  /// Achievement tiers reached and not yet claimed.
+  int get claimableAchievements {
+    var count = 0;
+    for (final AchievementStatus a in achievementStatuses(save)) {
+      count += a.reached - a.claimed;
+    }
+    return count;
+  }
+
+  /// Pays the next reached tier of achievement [id].
+  AchievementClaim claimAchievement(String id) {
+    final AchievementClaim claim = claimAchievementTier(save, id);
+    if (!claim.granted) {
+      return claim;
+    }
+    save = claim.save;
+    _addStat(LifetimeStat.coinsEarned, claim.coins);
+    _persist();
+    notifyListeners();
+    return claim;
+  }
+
+  /// The title shown on the menu.
+  Cosmetic get title =>
+      cosmeticById(save.selectedTitle) ??
+      cosmeticById(CosmeticIds.titleRookie)!;
 
   /// Grants a finished mission once. Returns the coins added.
   int claimMission(int slot) {
@@ -171,6 +233,7 @@ class PlayerProgress extends ChangeNotifier {
     final List<bool> claimed = <bool>[
       for (final MissionStatus m in list) m.claimed || m.slot == slot,
     ];
+    final int before = save.coins;
     save = save.copyWith(
       coins: save.coins + coins,
       missionsDate: today,
@@ -178,9 +241,51 @@ class PlayerProgress extends ChangeNotifier {
       missionClaimed: claimed,
     );
     _grantXp(missionXp);
+    _addStat(LifetimeStat.missions, 1);
+    _addStat(LifetimeStat.coinsEarned, save.coins - before);
     _persist();
     notifyListeners();
     return coins;
+  }
+
+  /// Grants a finished weekly mission once. Returns the coins added.
+  int claimWeeklyMission(int slot) {
+    final List<MissionStatus> list = weeklyMissions();
+    if (slot < 0 || slot >= list.length || !list[slot].claimable) {
+      return 0;
+    }
+    final int coins = list[slot].definition.rewardCoins;
+    final int before = save.coins;
+    save = save.copyWith(
+      coins: save.coins + coins,
+      weeklyDate: thisWeek,
+      weeklyProgress: <int>[for (final MissionStatus m in list) m.progress],
+      weeklyClaimed: <bool>[
+        for (final MissionStatus m in list) m.claimed || m.slot == slot,
+      ],
+    );
+    _grantXp(weeklyMissionXp);
+    _addStat(LifetimeStat.missions, 1);
+    _addStat(LifetimeStat.coinsEarned, save.coins - before);
+    _persist();
+    notifyListeners();
+    return coins;
+  }
+
+  /// Today's discounted look, or null once bought or when none is left.
+  Cosmetic? dailyDeal() => dailyDealFor(save, today);
+
+  /// Buys today's deal and equips it. False when it cannot be bought.
+  bool buyDeal() {
+    final Cosmetic? deal = dailyDeal();
+    final ShopResult result = buyDailyDeal(save, today);
+    if (!result.purchased || deal == null) {
+      return false;
+    }
+    save = selectCosmetic(result.save, deal.id);
+    _persist();
+    notifyListeners();
+    return true;
   }
 
   /// Whether today's daily run has been played.
@@ -189,8 +294,8 @@ class PlayerProgress extends ChangeNotifier {
   int get dailyRunBest => dailyRunPlayed ? save.dailyRunBest : 0;
 
   /// Spends coins on one booster charge. False when it cannot be afforded.
-  bool buyBoosterCharge(BoosterItem item) {
-    final ShopResult result = buyBooster(save, item);
+  bool buyBoosterCharge(BoosterItem item, {int count = 1}) {
+    final ShopResult result = buyBooster(save, item, count: count);
     if (!result.purchased) {
       return false;
     }
@@ -282,6 +387,10 @@ class PlayerProgress extends ChangeNotifier {
     final int previousBest = bestBeforeRound;
     final bool daily = mode == 'daily';
     final int games = save.totalGames + 1;
+    final List<AchievementStatus> achievementsBefore = achievementStatuses(
+      save,
+    );
+    final int coinsBefore = save.coins;
     final int roundCoins = economy.coinsForRound(result.score);
     final int best = !daily && result.score > save.bestScore
         ? result.score
@@ -301,6 +410,7 @@ class PlayerProgress extends ChangeNotifier {
     final int challengeCoins = save.coins - coinsBeforeChallenges;
 
     final List<int> missionsDone = _advanceMissions(result);
+    final List<int> weeklyDone = _advanceWeekly(result);
 
     var previousDaily = 0;
     var dailyBest = 0;
@@ -313,6 +423,16 @@ class PlayerProgress extends ChangeNotifier {
     final int levelBefore = level;
     final int xp = levels.xpForRound(result);
     final List<LevelReward> rewards = _grantXp(xp);
+
+    _addStats(<LifetimeStat, int>{
+      LifetimeStat.sorted: result.objectsSorted,
+      LifetimeStat.perfects: result.perfectSorts,
+      LifetimeStat.fevers: result.feversReached,
+      LifetimeStat.bombsDodged: result.bombsDodged,
+      LifetimeStat.dailyRuns: daily ? 1 : 0,
+      LifetimeStat.coinsEarned: save.coins - coinsBefore,
+    });
+    final List<({String id, int tier})> reached = _newTiers(achievementsBefore);
 
     lastRoundCoins = roundCoins;
     lastChallengeCoins = challengeCoins;
@@ -332,7 +452,57 @@ class PlayerProgress extends ChangeNotifier {
       dailyRunBest: dailyBest,
       previousDailyRunBest: previousDaily,
       collectedCoins: result.coinsCollected,
+      weeklyCompleted: weeklyDone,
+      achievementsReached: reached,
     );
+  }
+
+  /// Tiers reached now that were not reached in [before].
+  List<({String id, int tier})> _newTiers(List<AchievementStatus> before) {
+    final List<({String id, int tier})> fresh = <({String id, int tier})>[];
+    for (final AchievementStatus old in before) {
+      final AchievementStatus now = achievementStatus(save, old.definition);
+      for (var tier = old.reached + 1; tier <= now.reached; tier++) {
+        fresh.add((id: old.definition.id, tier: tier));
+      }
+    }
+    return fresh;
+  }
+
+  void _addStat(LifetimeStat stat, int amount) {
+    _addStats(<LifetimeStat, int>{stat: amount});
+  }
+
+  void _addStats(Map<LifetimeStat, int> amounts) {
+    final Map<String, int> next = Map<String, int>.of(save.stats);
+    var changed = false;
+    for (final MapEntry<LifetimeStat, int> entry in amounts.entries) {
+      if (entry.value <= 0) {
+        continue;
+      }
+      next[entry.key.name] = (next[entry.key.name] ?? 0) + entry.value;
+      changed = true;
+    }
+    if (changed) {
+      save = save.copyWith(stats: Map<String, int>.unmodifiable(next));
+    }
+  }
+
+  List<int> _advanceWeekly(RoundResult result) {
+    final List<MissionStatus> before = weeklyMissions();
+    final List<int> progress = <int>[
+      for (final MissionStatus m in before)
+        m.claimed ? m.progress : m.definition.advance(m.progress, result),
+    ];
+    save = save.copyWith(
+      weeklyDate: thisWeek,
+      weeklyProgress: progress,
+      weeklyClaimed: <bool>[for (final MissionStatus m in before) m.claimed],
+    );
+    return <int>[
+      for (final MissionStatus m in before)
+        if (!m.complete && progress[m.slot] >= m.definition.target) m.slot,
+    ];
   }
 
   /// The closest unfinished challenge and how far this result got, or null.
@@ -422,6 +592,15 @@ class PlayerProgress extends ChangeNotifier {
     }
     lastDailyGaveBoosters = claim.boosters;
     save = claim.save;
+    _addStat(LifetimeStat.coinsEarned, claim.coins);
+    if (save.dailyStreak > (save.stats[LifetimeStat.bestStreak.name] ?? 0)) {
+      save = save.copyWith(
+        stats: Map<String, int>.unmodifiable(<String, int>{
+          ...save.stats,
+          LifetimeStat.bestStreak.name: save.dailyStreak,
+        }),
+      );
+    }
     _persist();
     notifyListeners();
     return claim.coins;

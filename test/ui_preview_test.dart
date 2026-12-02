@@ -122,7 +122,7 @@ void main() {
   }
 
   const PlayerSave veteran = PlayerSave(
-    saveVersion: 3,
+    saveVersion: 4,
     coins: 640,
     bestScore: 2380,
     totalGames: 24,
@@ -156,6 +156,17 @@ void main() {
     xp: 520,
     bestCombo: 34,
     levelRewardsClaimed: 5,
+    stats: <String, int>{
+      'sorted': 640,
+      'perfects': 170,
+      'fevers': 14,
+      'bombsDodged': 22,
+      'missions': 6,
+      'dailyRuns': 2,
+      'coinsEarned': 1300,
+    },
+    achievementTiers: <String, int>{'sorted': 1, 'rounds': 1},
+    selectedTitle: 'title.rookie',
   );
 
   testWidgets('menu', (tester) async {
@@ -257,6 +268,22 @@ void main() {
     await tester.tap(find.text(lang == 'es' ? 'Misiones' : 'Missions'));
     await tester.pumpAndSettle();
     await shot(tester, '08_missions');
+  });
+
+  testWidgets('achievements and looks', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await tester.tap(find.text(lang == 'es' ? 'Logros' : 'Achievements'));
+    await tester.pumpAndSettle();
+    await shot(tester, '10_achievements');
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Atrás' : 'Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(lang == 'es' ? 'Estilos' : 'Looks'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -1400));
+    await tester.pumpAndSettle();
+    await shot(tester, '11_titles');
   });
 }
 

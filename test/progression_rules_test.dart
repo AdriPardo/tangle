@@ -252,11 +252,11 @@ void main() {
     });
 
     test('boosters can be bought with coins', () {
-      final PlayerSave save = const PlayerSave.initial().copyWith(coins: 100);
+      final PlayerSave save = const PlayerSave.initial().copyWith(coins: 250);
       final ShopResult life = buyBooster(save, BoosterItem.secondChance);
       expect(life.purchased, isTrue);
       expect(life.save.secondChanceCharges, 2);
-      expect(life.save.coins, 100 - boosterPrice(BoosterItem.secondChance));
+      expect(life.save.coins, 250 - boosterPrice(BoosterItem.secondChance));
       expect(
         buyBooster(life.save, BoosterItem.secondChance).purchased,
         isFalse,

@@ -49,10 +49,9 @@ class MainMenuScreen extends StatelessWidget {
                               level: progress.level,
                               into: progress.xpIntoLevel,
                               need: progress.xpForNext,
-                              label: s.xpLabel(
-                                progress.xpIntoLevel,
-                                progress.xpForNext,
-                              ),
+                              label:
+                                  '${s.cosmeticName(progress.title)} · '
+                                  '${s.xpLabel(progress.xpIntoLevel, progress.xpForNext)}',
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -130,8 +129,11 @@ class MainMenuScreen extends StatelessWidget {
                       children: <Widget>[
                         Expanded(
                           child: ChunkyButton(
-                            label: s.challenges,
+                            label: s.achievements,
                             icon: Icons.emoji_events_rounded,
+                            badge: (progress?.claimableAchievements ?? 0) > 0
+                                ? progress!.claimableAchievements
+                                : null,
                             tone: ButtonTone.night,
                             height: 50,
                             fontSize: 14,
@@ -489,7 +491,7 @@ class _MissionsTile extends StatelessWidget {
     final Strings s = Strings.of(context);
     final List<MissionStatus> list = progress.missions();
     final int done = list.where((MissionStatus m) => m.complete).length;
-    final int ready = list.where((MissionStatus m) => m.claimable).length;
+    final int ready = progress.claimableMissions;
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[

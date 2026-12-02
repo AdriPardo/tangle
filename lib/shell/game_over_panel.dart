@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/levels.dart';
@@ -24,7 +25,14 @@ class GameOverDetails {
     this.nextChallengeId,
     this.nextChallengeProgress = 0,
     this.title,
+    this.weeklyDone = const <MissionDefinition>[],
+    this.achievementsReached = const <({String id, int tier})>[],
   });
+
+  final List<MissionDefinition> weeklyDone;
+
+  /// Achievement tiers reached this round, ready to claim.
+  final List<({String id, int tier})> achievementsReached;
 
   final bool newBest;
   final int previousBest;
@@ -205,7 +213,7 @@ class GameOverPanel extends StatelessWidget {
                               if (reward.secondChance + reward.slowMotion > 0)
                                 s.boostersAdded,
                               for (final String id in reward.cosmetics)
-                                '${s.unlockedLook}: ${cosmeticById(id)?.name ?? id}',
+                                '${s.unlockedLook}: ${cosmeticById(id) == null ? id : s.cosmeticName(cosmeticById(id)!)}',
                             ].join(' · '),
                           ),
                         for (final String id in details.challengesDone)
@@ -225,6 +233,24 @@ class GameOverPanel extends StatelessWidget {
                             title: s.missionDone,
                             body: s.missionTitle(mission),
                           ),
+                        for (final MissionDefinition mission
+                            in details.weeklyDone)
+                          _Banner(
+                            icon: Icons.date_range_rounded,
+                            color: TangleColors.grape,
+                            title: s.weeklyDone,
+                            body: s.missionTitle(mission),
+                          ),
+                        for (final ({String id, int tier}) reached
+                            in details.achievementsReached)
+                          if (achievementById(reached.id) != null)
+                            _Banner(
+                              icon: Icons.workspace_premium_rounded,
+                              color: TangleColors.gold,
+                              title: s.achievementReady,
+                              body:
+                                  '${s.achievementName(achievementById(reached.id)!)} ${tierNumeral(reached.tier)}',
+                            ),
                         if (details.nextChallengeId != null &&
                             challengeById(details.nextChallengeId!) !=
                                 null) ...<Widget>[
