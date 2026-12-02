@@ -168,6 +168,10 @@ class _TangleLogoState extends State<TangleLogo>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (BuildContext context, Widget? child) {
+          final String? family = Theme.of(context)
+              .textTheme
+              .bodyLarge
+              ?.fontFamily;
           return FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -184,6 +188,7 @@ class _TangleLogoState extends State<TangleLogo>
                     child: Text(
                       word[i],
                       style: TextStyle(
+                        fontFamily: family,
                         fontSize: widget.size,
                         fontWeight: FontWeight.w900,
                         height: 1,

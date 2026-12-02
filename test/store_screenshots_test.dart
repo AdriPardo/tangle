@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tangle/game/tangle_playfield.dart';
 import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_theme.dart';
@@ -24,119 +25,119 @@ void main() {
     }
     await _loadRoboto(tester);
 
-    final List<_Shot> shots = <_Shot>[
-      _Shot(
-        '01_menu',
-        'One more round',
-        'A short game. Tap Play.',
-        'Otra ronda',
-        'Un juego corto. Toca Play.',
-        (WidgetTester tester) async {
-          await _boot(tester);
-        },
-      ),
-      _Shot(
-        '02_play',
-        'Match the front object',
-        'Tap the bin of the same color.',
-        'El objeto de delante',
-        'Toca el cubo del mismo color.',
-        (WidgetTester tester) async {
-          await _boot(tester);
-          await tester.tap(find.text('Play'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 600));
-          if (find.text('Got it').evaluate().isNotEmpty) {
-            await tester.tap(find.text('Got it'));
-            await tester.pump();
-          }
-          for (var i = 0; i < 12; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-        },
-      ),
-      _Shot(
-        '03_pause',
-        'Pause whenever you want',
-        'The belt stays still.',
-        'Pausa cuando quieras',
-        'La cinta se queda quieta.',
-        (WidgetTester tester) async {
-          await _boot(tester);
-          await tester.tap(find.text('Play'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 600));
-          await tester.tap(find.bySemanticsLabel('Pause'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-        },
-      ),
-      _Shot(
-        '04_results',
-        'Round over',
-        'The score stays on this device.',
-        'Fin de la ronda',
-        'La marca se queda en el dispositivo.',
-        (WidgetTester tester) async {
-          await _boot(tester);
-          await tester.tap(find.text('Play'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 600));
-          final GameWidget<TanglePlayfield> hosted = tester
-              .widget<GameWidget<TanglePlayfield>>(
-                find.byType(GameWidget<TanglePlayfield>),
-              );
-          final TanglePlayfield game = hosted.game!;
-          for (var i = 0; i < 3; i++) {
-            game.round.spawn(color: ObjectColor.red, position: 0.2);
-            game.pressContainer(i + 1, ObjectColor.blue);
-          }
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-        },
-      ),
-      _Shot(
-        '05_challenges',
-        'Short challenges',
-        'Earn coins by finishing them.',
-        'Retos cortos',
-        'Ganas monedas al cumplirlos.',
-        (WidgetTester tester) async {
-          await _boot(tester);
-          await tester.tap(find.text('Challenges'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 600));
-        },
-      ),
+    const List<_LocaleShots> locales = <_LocaleShots>[
+      _LocaleShots(Locale('en'), 'en-US', Strings.english),
+      _LocaleShots(Locale('es'), 'es-ES', Strings.spanish),
     ];
 
     const List<_Canvas> canvases = <_Canvas>[
       _Canvas('iphone69', Size(1320, 2868)),
     ];
 
-    for (final _Shot shot in shots) {
-      final ui.Image app = await _captureApp(tester, shot.prepare);
-      for (final _Canvas canvas in canvases) {
-        await _saveFrame(
+    for (final _LocaleShots locale in locales) {
+      final Strings s = locale.strings;
+      final List<_Shot> shots = <_Shot>[
+        _Shot(
+          '01_menu',
+          s.es ? 'Otra ronda' : 'One more round',
+          s.es ? 'Misiones, racha y Jugar.' : 'Missions, a streak, and Play.',
+          (WidgetTester tester) async {
+            await _boot(tester);
+          },
+        ),
+        _Shot(
+          '02_play',
+          s.es ? 'El objeto de delante' : 'Match the front object',
+          s.es
+              ? 'Toca el cubo del mismo color.'
+              : 'Tap the bin of the same color.',
+          (WidgetTester tester) async {
+            await _openPlay(tester, s);
+          },
+        ),
+        _Shot(
+          '03_pause',
+          s.es ? 'Pausa cuando quieras' : 'Pause whenever you want',
+          s.es ? 'Las cintas se quedan quietas.' : 'The belts stay still.',
+          (WidgetTester tester) async {
+            await _openPlay(tester, s);
+            await tester.tap(find.bySemanticsLabel(s.pause));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+          },
+        ),
+        _Shot(
+          '04_results',
+          s.es ? 'Fin de la ronda' : 'Round over',
+          s.es ? 'Nivel, monedas y tu récord.' : 'Level, coins, and your best.',
+          (WidgetTester tester) async {
+            await _openPlay(tester, s);
+            final GameWidget<TanglePlayfield> hosted = tester
+                .widget<GameWidget<TanglePlayfield>>(
+                  find.byType(GameWidget<TanglePlayfield>),
+                );
+            final TanglePlayfield game = hosted.game!;
+            for (var i = 0; i < 3; i++) {
+              game.round.spawn(color: ObjectColor.red, position: 0.2);
+              game.pressContainer(i + 1, ObjectColor.blue);
+            }
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+          },
+        ),
+        _Shot(
+          '05_missions',
+          s.es ? 'Misiones del día' : 'Daily missions',
+          s.es
+              ? 'Cada día hay nuevas. Monedas al cumplirlas.'
+              : 'New ones every day. Coins when you finish.',
+          (WidgetTester tester) async {
+            await _boot(tester);
+            await tester.tap(find.text(s.missions));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 600));
+          },
+        ),
+      ];
+
+      for (final _Shot shot in shots) {
+        final ui.Image app = await _captureApp(
           tester,
-          size: canvas.size,
-          app: app,
-          title: shot.enTitle,
-          subtitle: shot.enSubtitle,
-          path: 'fastlane/screenshots/en-US/${canvas.prefix}_${shot.file}.png',
+          locale.locale,
+          shot.prepare,
         );
-        await _saveFrame(
-          tester,
-          size: canvas.size,
-          app: app,
-          title: shot.esTitle,
-          subtitle: shot.esSubtitle,
-          path: 'fastlane/screenshots/es-ES/${canvas.prefix}_${shot.file}.png',
-        );
+        expect(find.text(s.store), findsNothing);
+        expect(find.text(s.doubleCoins), findsNothing);
+        for (final _Canvas canvas in canvases) {
+          await _saveFrame(
+            tester,
+            size: canvas.size,
+            app: app,
+            title: shot.title,
+            subtitle: shot.subtitle,
+            path:
+                'fastlane/screenshots/${locale.folder}/${canvas.prefix}_${shot.file}.png',
+          );
+        }
+        app.dispose();
       }
-      app.dispose();
     }
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: const Timeout(Duration(minutes: 4)));
+}
+
+Future<void> _openPlay(WidgetTester tester, Strings s) async {
+  await _boot(tester);
+  await tester.tap(find.text(s.play));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  final Finder gotIt = find.text(s.gotIt);
+  if (gotIt.evaluate().isNotEmpty) {
+    await tester.tap(gotIt);
+    await tester.pump();
+  }
+  for (var i = 0; i < 16; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 Future<void> _loadRoboto(WidgetTester tester) async {
@@ -150,6 +151,7 @@ Future<void> _loadRoboto(WidgetTester tester) async {
       'Roboto-Regular.ttf',
       'Roboto-Medium.ttf',
       'Roboto-Bold.ttf',
+      'Roboto-Black.ttf',
     ]) {
       final Uint8List bytes = File('${fonts.path}/$name').readAsBytesSync();
       // Roboto is the caption and theme family. Ahem is the test binding's
@@ -158,12 +160,15 @@ Future<void> _loadRoboto(WidgetTester tester) async {
       await ui.loadFontFromList(bytes, fontFamily: 'Roboto');
       await ui.loadFontFromList(bytes, fontFamily: 'Ahem');
     }
+    final Uint8List icons = File('${fonts.path}/MaterialIcons-Regular.otf')
+        .readAsBytesSync();
+    await ui.loadFontFromList(icons, fontFamily: 'MaterialIcons');
   });
 }
 
 ThemeData _storeTheme() {
-  final ThemeData base = tangleTheme();
   const String family = 'Roboto';
+  final ThemeData base = tangleTheme(fontFamily: family);
   const TextStyle button = TextStyle(
     fontFamily: family,
     fontSize: 18,
@@ -190,11 +195,13 @@ ThemeData _storeTheme() {
 Future<void> _boot(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
+  // The menu replaces bootstrap with a short route transition.
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 Future<ui.Image> _captureApp(
   WidgetTester tester,
+  Locale locale,
   Future<void> Function(WidgetTester tester) prepare,
 ) async {
   const Size logical = Size(402, 874);
@@ -204,7 +211,9 @@ Future<ui.Image> _captureApp(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    RepaintBoundary(child: TangleApp(theme: _storeTheme())),
+    RepaintBoundary(
+      child: TangleApp(theme: _storeTheme(), locale: locale),
+    ),
   );
   await prepare(tester);
 
@@ -257,21 +266,20 @@ Future<void> _saveFrame(
   file.writeAsBytesSync(data!.buffer.asUint8List());
 }
 
+class _LocaleShots {
+  const _LocaleShots(this.locale, this.folder, this.strings);
+
+  final Locale locale;
+  final String folder;
+  final Strings strings;
+}
+
 class _Shot {
-  const _Shot(
-    this.file,
-    this.enTitle,
-    this.enSubtitle,
-    this.esTitle,
-    this.esSubtitle,
-    this.prepare,
-  );
+  const _Shot(this.file, this.title, this.subtitle, this.prepare);
 
   final String file;
-  final String enTitle;
-  final String enSubtitle;
-  final String esTitle;
-  final String esSubtitle;
+  final String title;
+  final String subtitle;
   final Future<void> Function(WidgetTester tester) prepare;
 }
 
