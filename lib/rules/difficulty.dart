@@ -1,29 +1,49 @@
-/// One moment in a round when belt speed, spawn interval, or both change.
+import 'package:tangle/rules/object_color.dart';
+
+/// One moment in a round when the schedule changes one thing.
 ///
-/// Color count is not a field. A step that sets both numbers is legal only
+/// A step may change belt speed, the spawn interval, how many colors are
+/// active, how many belts run, or unlock a special object. [atSeconds] is
+/// elapsed playing time; paused time does not count. Omit a value to leave
+/// that family alone. A step that sets both speed and interval is legal only
 /// when the config says so. The default schedule never does that.
-///
-/// [atSeconds] is elapsed playing time. Paused time does not count. Omit a
-/// value to leave that family alone.
 class DifficultyStep {
   const DifficultyStep({
     required this.atSeconds,
     this.beltSpeed,
     this.spawnInterval,
+    this.colors,
+    this.lanes,
+    this.unlock,
   }) : assert(atSeconds >= 0, 'atSeconds must be >= 0'),
        assert(
-         beltSpeed != null || spawnInterval != null,
+         beltSpeed != null ||
+             spawnInterval != null ||
+             colors != null ||
+             lanes != null ||
+             unlock != null,
          'a step must change a value',
        ),
        assert(beltSpeed == null || beltSpeed > 0, 'beltSpeed must be positive'),
        assert(
          spawnInterval == null || spawnInterval > 0,
          'spawnInterval must be positive',
-       );
+       ),
+       assert(colors == null || colors >= 2, 'colors must be >= 2'),
+       assert(lanes == null || lanes >= 1, 'lanes must be >= 1');
 
   final double atSeconds;
   final double? beltSpeed;
   final double? spawnInterval;
+
+  /// How many of [ObjectColor.values] are active, counted from the left.
+  final int? colors;
+
+  /// How many belts run side by side.
+  final int? lanes;
+
+  /// A special object that may appear from this step on.
+  final ObjectKind? unlock;
 
   bool get changesSpeed => beltSpeed != null;
 
@@ -38,18 +58,27 @@ class DifficultyCursor {
     required this.beltSpeed,
     required this.spawnInterval,
     required this.steps,
-  });
+    this.colors = 3,
+    this.lanes = 1,
+  }) : _openingColors = colors,
+       _openingLanes = lanes;
 
   final List<DifficultyStep> steps;
+  final int _openingColors;
+  final int _openingLanes;
   double beltSpeed;
   double spawnInterval;
+  int colors;
+  int lanes;
+  final Set<ObjectKind> unlocked = <ObjectKind>{};
   int applied = 0;
 
+  /// Steps applied by the latest [catchUp], in order. Cleared on each call.
+  final List<DifficultyStep> fresh = <DifficultyStep>[];
+
   /// Applies every step whose time is at or before [elapsedSeconds].
-  ///
-  /// Steps are read in list order. The default list is sorted and each entry
-  /// touches one family, so crossing one threshold changes one number.
   void catchUp(double elapsedSeconds) {
+    fresh.clear();
     while (applied < steps.length &&
         elapsedSeconds >= steps[applied].atSeconds) {
       final DifficultyStep step = steps[applied];
@@ -61,6 +90,19 @@ class DifficultyCursor {
       if (interval != null) {
         spawnInterval = interval;
       }
+      final int? nextColors = step.colors;
+      if (nextColors != null) {
+        colors = nextColors.clamp(2, ObjectColor.values.length);
+      }
+      final int? nextLanes = step.lanes;
+      if (nextLanes != null) {
+        lanes = nextLanes.clamp(1, 2);
+      }
+      final ObjectKind? kind = step.unlock;
+      if (kind != null) {
+        unlocked.add(kind);
+      }
+      fresh.add(step);
       applied += 1;
     }
   }
@@ -68,21 +110,41 @@ class DifficultyCursor {
   void reset({required double beltSpeed, required double spawnInterval}) {
     this.beltSpeed = beltSpeed;
     this.spawnInterval = spawnInterval;
+    colors = _openingColors;
+    lanes = _openingLanes;
+    unlocked.clear();
+    fresh.clear();
     applied = 0;
   }
 }
 
-/// Rising speed and a tighter spawn gap, on alternating steps.
+/// The endless ramp. Every step changes one thing, and something new shows up
+/// roughly every 15 to 30 seconds so the round keeps changing:
 ///
-/// The opening values stay on [RoundConfig]: 0.25 belt lengths per second and
-/// a 1.6 second gap. Objects still have about two seconds to read at the last
-/// step. Active colors stay at three for the whole list.
+/// - 0–25 s: three colors, one belt, speeding up.
+/// - 25 s: wild objects. 38 s: a fourth color (green).
+/// - 60 s: a second belt that runs faster than the first.
+/// - 78 s: bombs. 105 s: coins. 125 s: chameleons. 150 s: a fifth color.
+/// - Then speed and spawn gap tighten until 300 s.
 const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
-  DifficultyStep(atSeconds: 25, beltSpeed: 0.30),
-  DifficultyStep(atSeconds: 50, spawnInterval: 1.35),
-  DifficultyStep(atSeconds: 80, beltSpeed: 0.36),
-  DifficultyStep(atSeconds: 110, spawnInterval: 1.15),
-  DifficultyStep(atSeconds: 145, beltSpeed: 0.42),
-  DifficultyStep(atSeconds: 180, spawnInterval: 1.0),
-  DifficultyStep(atSeconds: 220, beltSpeed: 0.48),
+  DifficultyStep(atSeconds: 8, beltSpeed: 0.31),
+  DifficultyStep(atSeconds: 16, spawnInterval: 1.25),
+  DifficultyStep(atSeconds: 25, unlock: ObjectKind.wild),
+  DifficultyStep(atSeconds: 30, beltSpeed: 0.34),
+  DifficultyStep(atSeconds: 38, colors: 4),
+  DifficultyStep(atSeconds: 50, spawnInterval: 1.15),
+  DifficultyStep(atSeconds: 60, lanes: 2),
+  DifficultyStep(atSeconds: 70, beltSpeed: 0.36),
+  DifficultyStep(atSeconds: 78, unlock: ObjectKind.bomb),
+  DifficultyStep(atSeconds: 92, spawnInterval: 1.05),
+  DifficultyStep(atSeconds: 105, unlock: ObjectKind.coin),
+  DifficultyStep(atSeconds: 112, beltSpeed: 0.39),
+  DifficultyStep(atSeconds: 125, unlock: ObjectKind.chameleon),
+  DifficultyStep(atSeconds: 138, spawnInterval: 0.98),
+  DifficultyStep(atSeconds: 150, colors: 5),
+  DifficultyStep(atSeconds: 170, beltSpeed: 0.42),
+  DifficultyStep(atSeconds: 195, spawnInterval: 0.9),
+  DifficultyStep(atSeconds: 225, beltSpeed: 0.45),
+  DifficultyStep(atSeconds: 260, spawnInterval: 0.84),
+  DifficultyStep(atSeconds: 300, beltSpeed: 0.48),
 ];

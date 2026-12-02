@@ -43,7 +43,7 @@ void main() {
         'Toca el cubo del mismo color.',
         (WidgetTester tester) async {
           await _boot(tester);
-          await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+          await tester.tap(find.text('Play'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 600));
           if (find.text('Got it').evaluate().isNotEmpty) {
@@ -63,10 +63,10 @@ void main() {
         'La cinta se queda quieta.',
         (WidgetTester tester) async {
           await _boot(tester);
-          await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+          await tester.tap(find.text('Play'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 600));
-          await tester.tap(find.text('Pause'));
+          await tester.tap(find.bySemanticsLabel('Pause'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
         },
@@ -79,7 +79,7 @@ void main() {
         'La marca se queda en el dispositivo.',
         (WidgetTester tester) async {
           await _boot(tester);
-          await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+          await tester.tap(find.text('Play'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 600));
           final GameWidget<TanglePlayfield> hosted = tester
@@ -144,9 +144,7 @@ Future<void> _loadRoboto(WidgetTester tester) async {
   if (root == null) {
     throw StateError('FLUTTER_ROOT is required to render store screenshots');
   }
-  final Directory fonts = Directory(
-    '$root/bin/cache/artifacts/material_fonts',
-  );
+  final Directory fonts = Directory('$root/bin/cache/artifacts/material_fonts');
   await tester.runAsync(() async {
     for (final String name in <String>[
       'Roboto-Regular.ttf',

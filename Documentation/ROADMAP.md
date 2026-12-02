@@ -78,6 +78,18 @@ Not installed: `google_mobile_ads`, `in_app_purchase`, Firebase, consent UI, and
 
 **Result:** the rules a later SDK has to obey, without a store account.
 
+## Phase 5b — Engagement and retention (done)
+
+- Rising difficulty that adds things, not only speed: a fourth and fifth color, a second faster belt, wild, bomb, chameleon, and coin objects
+- Perfect sorts, fever, color symbols for color-blind players
+- Guided first round and one-line banners for each new mechanic
+- Redesigned shell and playfield: night theme, chunky buttons, animated menu, icon HUD, combo meter, particles, objects that fly into their container
+- Results screen built for "one more round": new best, near-miss line, rewards, level-ups, challenge and mission progress
+- Levels with XP and rewards, three daily missions, a seven-day streak calendar, a daily run with a date seed, boosters for coins
+- New sound set and music loop, a pool of effect players, combo pitch, haptics
+- Spanish and English text
+- Save version 3, migrated from version 2
+
 ## Phase 6 — QA and release (still manual)
 
 - Device pass

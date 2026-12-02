@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tangle/core/product_info.dart';
 import 'package:tangle/shell/main_menu_screen.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_theme.dart';
 
@@ -19,9 +20,21 @@ void main() {
       MaterialApp(theme: tangleTheme(), home: const MainMenuScreen()),
     );
 
-    expect(find.text(ProductInfo.name), findsOneWidget);
-    expect(find.text(ProductInfo.tagline), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Play'), findsOneWidget);
+    expect(find.bySemanticsLabel(ProductInfo.name), findsOneWidget);
+    expect(find.text(Strings.english.tagline), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('the menu speaks Spanish on a Spanish device', (tester) async {
+    await usePortraitSurface(tester);
+    await tester.pumpWidget(const TangleApp(locale: Locale('es')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Jugar'), findsOneWidget);
+    expect(find.text(Strings.spanish.tagline), findsOneWidget);
+    expect(find.text('Misiones'), findsOneWidget);
+    expect(find.text('Reto del día'), findsOneWidget);
   });
 
   testWidgets('bootstrap opens the menu and Play reaches the round', (
@@ -32,25 +45,25 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text(ProductInfo.name), findsOneWidget);
-    expect(find.text(ProductInfo.tagline), findsOneWidget);
+    expect(find.bySemanticsLabel(ProductInfo.name), findsOneWidget);
+    expect(find.text(Strings.english.tagline), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+    await tester.tap(find.text('Play'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.widgetWithText(FilledButton, 'Menu'), findsOneWidget);
-    expect(find.text('Score'), findsOneWidget);
-    expect(find.text('Lives'), findsOneWidget);
+    // No Menu button during play: leaving goes through Pause.
+    expect(find.text('Menu'), findsNothing);
     expect(find.text('0'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Lives 3'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Menu'));
+    await tester.tap(find.bySemanticsLabel('Pause'));
+    await tester.pump();
+    await tester.tap(find.text('Menu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text(ProductInfo.name), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Play'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Menu'), findsNothing);
+    expect(find.bySemanticsLabel(ProductInfo.name), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
   });
 }

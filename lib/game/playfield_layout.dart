@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect, lerpDouble;
+
 /// One container rectangle in playfield pixels.
 class BinFrame {
   const BinFrame({
@@ -15,32 +17,55 @@ class BinFrame {
   double get right => left + width;
 
   double get bottom => top + height;
+
+  double get centerX => left + width / 2;
+
+  Rect get rect => Rect.fromLTWH(left, top, width, height);
+
+  static BinFrame lerp(BinFrame a, BinFrame b, double t) {
+    return BinFrame(
+      left: lerpDouble(a.left, b.left, t)!,
+      top: lerpDouble(a.top, b.top, t)!,
+      width: lerpDouble(a.width, b.width, t)!,
+      height: lerpDouble(a.height, b.height, t)!,
+    );
+  }
 }
 
-/// Where the belt and the three containers sit inside a viewport.
+/// Where the belts and the containers sit inside a viewport.
 ///
-/// The belt runs from the top of the playfield down toward the containers.
-/// Containers stay inside the viewport on common portrait sizes.
+/// The belts run from the top of the playfield down toward the containers.
+/// [bins] containers share the bottom row. With two [lanes] the belts sit
+/// side by side. Containers stay inside the viewport on common portrait sizes.
 class PlayfieldLayout {
   PlayfieldLayout._({
     required this.width,
     required this.height,
-    required this.beltLeft,
     required this.beltTop,
-    required this.beltWidth,
     required this.beltHeight,
     required this.objectSize,
     required this.frames,
+    required this.lanes,
   });
 
-  factory PlayfieldLayout(double rawWidth, double rawHeight) {
+  factory PlayfieldLayout(
+    double rawWidth,
+    double rawHeight, {
+    int bins = 3,
+    int lanes = 1,
+  }) {
     final double width = rawWidth.isFinite && rawWidth > 0 ? rawWidth : 1;
     final double height = rawHeight.isFinite && rawHeight > 0 ? rawHeight : 1;
+    final int binCount = bins < 1 ? 1 : bins;
+    final int laneCount = lanes < 1 ? 1 : (lanes > 2 ? 2 : lanes);
 
     final double clusterWidth = width > 560 ? 520 : width;
     final double clusterLeft = (width - clusterWidth) / 2;
-    final double pad = clusterWidth < 360 ? 12 : 16;
-    final double gap = clusterWidth < 360 ? 8 : 10;
+    final double pad = clusterWidth < 360 ? 10 : 14;
+    double gap = clusterWidth < 360 ? 6 : 8;
+    if (binCount <= 3) {
+      gap += 2;
+    }
 
     const double topMargin = 12;
     const double bottomMargin = 10;
@@ -74,7 +99,7 @@ class PlayfieldLayout {
       binHeight = 1;
     }
 
-    final double beltTop = topMargin;
+    const double beltTop = topMargin;
     var binTop = beltTop + beltHeight + beltToBins;
     if (binTop + binHeight > height - 4) {
       binHeight = height - 4 - binTop;
@@ -84,36 +109,51 @@ class PlayfieldLayout {
       }
     }
 
-    var binWidth = (clusterWidth - pad * 2 - gap * 2) / 3;
+    var binWidth = (clusterWidth - pad * 2 - gap * (binCount - 1)) / binCount;
     if (binWidth < 1) {
       binWidth = 1;
     }
     final double binsLeft = clusterLeft + pad;
 
-    var beltWidth = clusterWidth * 0.48;
-    if (beltWidth > 220) {
-      beltWidth = 220;
+    // Each belt is a column. Two belts split the cluster with a gap.
+    final double usable = clusterWidth - pad * 2;
+    double laneWidth;
+    if (laneCount == 1) {
+      laneWidth = (clusterWidth * 0.46).clamp(1.0, 210.0);
+      if (laneWidth < 112) {
+        laneWidth = usable;
+      }
+    } else {
+      laneWidth = ((usable - 18) / 2).clamp(1.0, 180.0);
     }
-    if (beltWidth < 112) {
-      beltWidth = clusterWidth - pad * 2;
+    if (laneWidth > width - 16) {
+      laneWidth = width - 16;
     }
-    if (beltWidth > width - 16) {
-      beltWidth = width - 16;
+    if (laneWidth < 1) {
+      laneWidth = 1;
     }
-    if (beltWidth < 1) {
-      beltWidth = 1;
-    }
-    final double beltLeft = (width - beltWidth) / 2;
+    final double laneGap = laneCount == 1 ? 0 : 18;
+    final double beltsWidth = laneWidth * laneCount + laneGap * (laneCount - 1);
+    final double firstLeft = (width - beltsWidth) / 2;
+    final List<Rect> laneRects = <Rect>[
+      for (var i = 0; i < laneCount; i++)
+        Rect.fromLTWH(
+          firstLeft + i * (laneWidth + laneGap),
+          beltTop,
+          laneWidth,
+          beltHeight,
+        ),
+    ];
 
-    var objectSize = beltWidth * 0.56;
-    if (objectSize > 84) {
-      objectSize = 84;
+    var objectSize = laneWidth * 0.56;
+    if (objectSize > 80) {
+      objectSize = 80;
     }
     if (objectSize < 40) {
-      objectSize = beltWidth * 0.7;
+      objectSize = laneWidth * 0.7;
     }
-    if (objectSize > beltWidth - 8) {
-      objectSize = beltWidth - 8;
+    if (objectSize > laneWidth - 8) {
+      objectSize = laneWidth - 8;
     }
     if (objectSize < 8) {
       objectSize = 8;
@@ -122,13 +162,12 @@ class PlayfieldLayout {
     return PlayfieldLayout._(
       width: width,
       height: height,
-      beltLeft: beltLeft,
       beltTop: beltTop,
-      beltWidth: beltWidth,
       beltHeight: beltHeight,
       objectSize: objectSize,
+      lanes: laneRects,
       frames: <BinFrame>[
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < binCount; i++)
           BinFrame(
             left: binsLeft + i * (binWidth + gap),
             top: binTop,
@@ -141,16 +180,31 @@ class PlayfieldLayout {
 
   final double width;
   final double height;
-  final double beltLeft;
   final double beltTop;
-  final double beltWidth;
   final double beltHeight;
   final double objectSize;
   final List<BinFrame> frames;
 
+  /// One rectangle per running belt, left to right.
+  final List<Rect> lanes;
+
+  int get laneCount => lanes.length;
+
   double get beltBottom => beltTop + beltHeight;
 
-  double get objectCenterX => beltLeft + beltWidth / 2;
+  /// Left edge of the first belt.
+  double get beltLeft => lanes.first.left;
+
+  /// Width of one belt.
+  double get beltWidth => lanes.first.width;
+
+  /// Center of the first belt. Kept for single-belt callers.
+  double get objectCenterX => laneCenterX(0);
+
+  double laneCenterX(int lane) {
+    final int index = lane < 0 ? 0 : (lane >= lanes.length ? 0 : lane);
+    return lanes[index].center.dx;
+  }
 
   BinFrame binFrame(int index) => frames[index];
 

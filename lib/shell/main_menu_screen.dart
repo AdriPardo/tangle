@@ -1,142 +1,179 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import 'package:tangle/core/product_info.dart';
 import 'package:tangle/core/route_names.dart';
+import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/services/tangle_services.dart';
+import 'package:tangle/shell/gameplay_screen.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_scope.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
-/// Title, tagline, daily reward, and the routes a player can open.
+/// Logo, level, coins, daily streak, missions, daily run, and Play.
 class MainMenuScreen extends StatelessWidget {
   const MainMenuScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
     final double width = MediaQuery.sizeOf(context).width;
-    final double titleSize = (width * 0.13).clamp(44.0, 72.0);
-    final double taglineSize = (width * 0.045).clamp(16.0, 22.0);
-    final double horizontal = width < 360 ? 20.0 : 32.0;
+    final double logoSize = (width * 0.15).clamp(46.0, 76.0);
+    final double horizontal = width < 360 ? 14.0 : 20.0;
     final TangleServices? services = TangleScope.watch(context);
+    final PlayerProgress? progress = services?.progress;
 
     return Scaffold(
-      backgroundColor: TangleColors.ink,
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(horizontal, 24, horizontal, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
+      backgroundColor: TangleColors.inkDeep,
+      body: NightBackground(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(horizontal, 10, horizontal, 16),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Text(
-                      ProductInfo.name,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: TangleColors.cream,
-                        fontSize: titleSize,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                        height: 1,
+                    if (progress != null)
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: LevelBar(
+                              level: progress.level,
+                              into: progress.xpIntoLevel,
+                              need: progress.xpForNext,
+                              label: s.xpLabel(
+                                progress.xpIntoLevel,
+                                progress.xpForNext,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          CoinPill(coins: progress.save.coins),
+                          const SizedBox(width: 4),
+                          RoundIconButton(
+                            icon: Icons.settings_rounded,
+                            tooltip: s.settings,
+                            size: 40,
+                            onPressed: () =>
+                                Navigator.of(context)
+                                    .pushNamed(RouteNames.settings),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      ProductInfo.tagline,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: TangleColors.mist,
-                        fontSize: taglineSize,
-                        fontWeight: FontWeight.w400,
-                        height: 1.35,
-                      ),
-                    ),
-                    if (services != null) ...<Widget>[
-                      const SizedBox(height: 20),
-                      Text(
-                        'Coins ${services.progress.save.coins}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: TangleColors.cream,
-                          fontSize: taglineSize,
-                          fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            const SizedBox(height: 18),
+                            Center(child: TangleLogo(size: logoSize)),
+                            const SizedBox(height: 12),
+                            Text(
+                              s.tagline,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: TangleColors.mist,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (progress != null && progress.save.bestScore > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  s.best(progress.save.bestScore),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: TangleColors.sun,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 18),
+                            if (services != null) ...<Widget>[
+                              _DailyCard(services: services),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: _MissionsTile(progress: progress!),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _DailyRunTile(progress: progress),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _DailyReward(services: services),
-                    ],
-                  ],
-                ),
-              ),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: TangleSecondaryButton(
-                              label: 'Challenges',
-                              onPressed: () {
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: ChunkyButton(
+                            label: s.challenges,
+                            icon: Icons.emoji_events_rounded,
+                            tone: ButtonTone.night,
+                            height: 50,
+                            fontSize: 14,
+                            onPressed: () =>
                                 Navigator.of(context)
-                                    .pushNamed(RouteNames.challenges);
-                              },
-                            ),
+                                    .pushNamed(RouteNames.challenges),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TangleSecondaryButton(
-                              label: 'Shop',
-                              onPressed: () {
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChunkyButton(
+                            label: s.shop,
+                            icon: Icons.storefront_rounded,
+                            tone: ButtonTone.night,
+                            height: 50,
+                            fontSize: 14,
+                            onPressed: () =>
                                 Navigator.of(context)
-                                    .pushNamed(RouteNames.shop);
-                              },
-                            ),
+                                    .pushNamed(RouteNames.shop),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: TangleSecondaryButton(
-                              label: 'Collection',
-                              onPressed: () {
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChunkyButton(
+                            label: s.collection,
+                            icon: Icons.palette_rounded,
+                            tone: ButtonTone.night,
+                            height: 50,
+                            fontSize: 14,
+                            onPressed: () =>
                                 Navigator.of(context)
-                                    .pushNamed(RouteNames.collection);
-                              },
-                            ),
+                                    .pushNamed(RouteNames.collection),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TangleSecondaryButton(
-                              label: 'Settings',
-                              onPressed: () {
-                                Navigator.of(context)
-                                    .pushNamed(RouteNames.settings);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      TanglePrimaryButton(
-                        label: 'Play',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _Pulse(
+                      child: TanglePrimaryButton(
+                        label: s.play,
+                        icon: Icons.play_arrow_rounded,
                         onPressed: () {
                           Navigator.of(context).pushNamed(RouteNames.gameplay);
                         },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -144,51 +181,328 @@ class MainMenuScreen extends StatelessWidget {
   }
 }
 
-class _DailyReward extends StatelessWidget {
-  const _DailyReward({required this.services});
+/// Gentle breathing scale for the main action.
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (AmbientMotion.enabled) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (BuildContext context, Widget? child) {
+        final double t = Curves.easeInOut.transform(_controller.value);
+        return Transform.scale(scale: 1 + 0.03 * t, child: child);
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _DailyCard extends StatelessWidget {
+  const _DailyCard({required this.services});
 
   final TangleServices services;
 
   @override
   Widget build(BuildContext context) {
-    final bool available = services.progress.dailyAvailable();
-    final int preview = services.progress.dailyPreview();
-    final TextStyle style = TextStyle(
-      color: TangleColors.mist,
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-    );
-    if (!available) {
-      return Text(
-        'Daily reward claimed',
-        textAlign: TextAlign.center,
-        style: style,
-      );
-    }
-    return Column(
-      children: <Widget>[
-        Text(
-          'Daily · $preview coins',
-          textAlign: TextAlign.center,
-          style: style,
-        ),
-        TextButton(
-          onPressed: () {
-            final int coins = services.progress.claimDaily();
-            if (coins <= 0) {
-              return;
-            }
-            services.audio.play(AudioCue.reward);
-            services.analytics.track(
-              const AnalyticsEvent(
-                name: AnalyticsEvent.rewardClaimed,
-                rewardType: 'daily',
+    final Strings s = Strings.of(context);
+    final PlayerProgress progress = services.progress;
+    final bool available = progress.dailyAvailable();
+    final int today = progress.dailyDayIndex();
+    final List<int> coins = progress.daily.coins;
+    final int streak = available
+        ? progress.daily.streakAfterClaim(progress.save, progress.clock.now()) -
+              1
+        : progress.save.dailyStreak;
+
+    return TangleCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      border: available ? TangleColors.sun : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.local_fire_department_rounded,
+                color: TangleColors.sunDeep,
               ),
-            );
-          },
-          child: const Text('Claim'),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  s.dailyReward,
+                  style: const TextStyle(
+                    color: TangleColors.cream,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              if (streak > 0)
+                Text(
+                  s.streak(streak),
+                  style: const TextStyle(
+                    color: TangleColors.sun,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              for (var i = 0; i < coins.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: _DayCell(
+                    label: s.day(i + 1),
+                    coins: coins[i],
+                    done: available ? i < today : i <= today,
+                    current: i == today,
+                    big: i == coins.length - 1,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (available)
+            ChunkyButton(
+              label: '${s.claim}  +${coins[today]}',
+              icon: Icons.redeem_rounded,
+              tone: ButtonTone.mint,
+              height: 46,
+              fontSize: 17,
+              onPressed: () {
+                final int gained = progress.claimDaily();
+                if (gained <= 0) {
+                  return;
+                }
+                services.audio.play(AudioCue.reward);
+                services.haptics.fire(HapticCue.milestone);
+                services.analytics.track(
+                  const AnalyticsEvent(
+                    name: AnalyticsEvent.rewardClaimed,
+                    rewardType: 'daily',
+                  ),
+                );
+              },
+            )
+          else
+            Text(
+              '${s.dailyClaimed}. ${s.comeBackTomorrow}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: TangleColors.mist,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.label,
+    required this.coins,
+    required this.done,
+    required this.current,
+    required this.big,
+  });
+
+  final String label;
+  final int coins;
+  final bool done;
+  final bool current;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fill = done
+        ? TangleColors.mintDeep
+        : current
+        ? TangleColors.sunDeep
+        : TangleColors.surfaceHigh;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: current ? TangleColors.cream : TangleColors.stroke,
+          width: current ? 2 : 1,
         ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          if (done)
+            const Icon(Icons.check_rounded, color: TangleColors.cream, size: 18)
+          else
+            Icon(
+              big ? Icons.card_giftcard_rounded : Icons.monetization_on_rounded,
+              color: big ? TangleColors.grape : TangleColors.gold,
+              size: 18,
+            ),
+          const SizedBox(height: 2),
+          FittedBox(
+            child: Text(
+              '$coins',
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MissionsTile extends StatelessWidget {
+  const _MissionsTile({required this.progress});
+
+  final PlayerProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final List<MissionStatus> list = progress.missions();
+    final int done = list.where((MissionStatus m) => m.complete).length;
+    final int ready = list.where((MissionStatus m) => m.claimable).length;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        TangleCard(
+          padding: const EdgeInsets.all(12),
+          onTap: () => Navigator.of(context).pushNamed(RouteNames.missions),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.checklist_rounded, color: TangleColors.mint),
+              const SizedBox(height: 6),
+              Text(
+                s.missions,
+                style: const TextStyle(
+                  color: TangleColors.cream,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ready > 0
+                    ? s.missionsReady(ready)
+                    : s.missionsLeft(done, list.length),
+                maxLines: 2,
+                style: TextStyle(
+                  color: ready > 0 ? TangleColors.sun : TangleColors.mist,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ProgressBar(value: done / math.max(1, list.length), height: 7),
+            ],
+          ),
+        ),
+        if (ready > 0)
+          Positioned(right: -4, top: -6, child: CountBadge(count: ready)),
       ],
+    );
+  }
+}
+
+class _DailyRunTile extends StatelessWidget {
+  const _DailyRunTile({required this.progress});
+
+  final PlayerProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return TangleCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () => Navigator.of(context).pushNamed(
+        RouteNames.gameplay,
+        arguments: const GameplayArgs(mode: GameMode.daily),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(Icons.today_rounded, color: TangleColors.sky),
+          const SizedBox(height: 6),
+          Text(
+            s.dailyRun,
+            style: const TextStyle(
+              color: TangleColors.cream,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            progress.dailyRunPlayed
+                ? s.dailyRunBest(progress.dailyRunBest)
+                : s.dailyRunHint,
+            maxLines: 2,
+            style: const TextStyle(
+              color: TangleColors.mist,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            children: <Widget>[
+              Icon(Icons.play_circle_fill_rounded, color: TangleColors.sky),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

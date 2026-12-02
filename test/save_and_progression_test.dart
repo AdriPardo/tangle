@@ -164,9 +164,9 @@ void main() {
       hasLength(1),
     );
     expect(progress.save.totalGames, 1);
-    expect(progress.save.coins, 23);
+    expect(progress.save.coins, 21);
     expect(progress.observe(round), isEmpty);
-    expect(progress.save.coins, 23);
+    expect(progress.save.coins, 21);
   });
 
   test(
@@ -219,15 +219,22 @@ void main() {
     final FixedClock clock = FixedClock(DateTime(2026, 12, 1, 9));
     final PlayerProgress progress = PlayerProgress(clock: clock);
     expect(progress.dailyAvailable(), isTrue);
-    expect(progress.claimDaily(), 10);
+    expect(progress.claimDaily(), 15);
     expect(progress.claimDaily(), 0);
     expect(progress.dailyAvailable(), isFalse);
-    expect(progress.save.coins, 10);
+    expect(progress.save.coins, 15);
+    expect(progress.save.dailyStreak, 1);
 
     clock.instant = DateTime(2026, 12, 2, 0, 5);
     expect(progress.dailyAvailable(), isTrue);
-    expect(progress.claimDaily(), 15);
+    expect(progress.claimDaily(), 20);
     expect(progress.save.lastDailyRewardDate, '2026-12-02');
+    expect(progress.save.dailyStreak, 2);
+
+    // Missing a day starts the calendar again from day 1.
+    clock.instant = DateTime(2026, 12, 4, 10);
+    expect(progress.claimDaily(), 15);
+    expect(progress.save.dailyStreak, 1);
 
     final DailyRewardTrack track = const DailyRewardTrack(coins: <int>[4, 6]);
     final DailyClaim extra = track.claimExtra(
@@ -240,12 +247,12 @@ void main() {
 
   test('a cosmetic does not change points or lives', () {
     final PlayerSave bought = const PlayerSave.initial().copyWith(
-      coins: 100,
+      coins: 200,
       selectedTheme: CosmeticIds.themeInk,
     );
     final ShopResult tide = buyCosmetic(bought, CosmeticIds.themeTide);
     expect(tide.purchased, isTrue);
-    expect(tide.save.coins, 60);
+    expect(tide.save.coins, 140);
     final ShopResult diamond = buyCosmetic(tide.save, CosmeticIds.skinDiamond);
     expect(diamond.purchased, isTrue);
     final PlayerSave selected = selectCosmetic(

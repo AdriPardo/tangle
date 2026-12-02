@@ -1,3 +1,4 @@
+import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round_event.dart';
 
 /// Immutable view of the numbers the HUD, pause, and game-over panel read.
@@ -14,8 +15,16 @@ class RoundSnapshot {
     this.eventSerial = 0,
     this.lastEvent = RoundEvent.none,
     this.lastEventMilestone = false,
+    this.lastEventPerfect = false,
     this.slowMotion = false,
     this.difficultyStep = 0,
+    this.fever = false,
+    this.activeColors = 3,
+    this.lanes = 1,
+    this.unlockSerial = 0,
+    this.lastUnlock = RoundUnlock.none,
+    this.lastUnlockedKind,
+    this.nextMilestone,
   });
 
   final int score;
@@ -32,8 +41,18 @@ class RoundSnapshot {
   final int eventSerial;
   final RoundEvent lastEvent;
   final bool lastEventMilestone;
+  final bool lastEventPerfect;
   final bool slowMotion;
   final int difficultyStep;
+  final bool fever;
+  final int activeColors;
+  final int lanes;
+  final int unlockSerial;
+  final RoundUnlock lastUnlock;
+  final ObjectKind? lastUnlockedKind;
+
+  /// Combo length of the next multiplier step, or null at the top.
+  final int? nextMilestone;
 
   @override
   bool operator ==(Object other) {
@@ -49,12 +68,20 @@ class RoundSnapshot {
         other.eventSerial == eventSerial &&
         other.lastEvent == lastEvent &&
         other.lastEventMilestone == lastEventMilestone &&
+        other.lastEventPerfect == lastEventPerfect &&
         other.slowMotion == slowMotion &&
-        other.difficultyStep == difficultyStep;
+        other.difficultyStep == difficultyStep &&
+        other.fever == fever &&
+        other.activeColors == activeColors &&
+        other.lanes == lanes &&
+        other.unlockSerial == unlockSerial &&
+        other.lastUnlock == lastUnlock &&
+        other.lastUnlockedKind == lastUnlockedKind &&
+        other.nextMilestone == nextMilestone;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
     score,
     lives,
     startingLives,
@@ -66,7 +93,15 @@ class RoundSnapshot {
     eventSerial,
     lastEvent,
     lastEventMilestone,
+    lastEventPerfect,
     slowMotion,
     difficultyStep,
-  );
+    fever,
+    activeColors,
+    lanes,
+    unlockSerial,
+    lastUnlock,
+    lastUnlockedKind,
+    nextMilestone,
+  ]);
 }

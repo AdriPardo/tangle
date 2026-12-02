@@ -2,7 +2,7 @@
 ///
 /// Coins never change belt speed, points, or lives.
 class EconomyConfig {
-  const EconomyConfig({this.finishedRoundCoins = 5, this.pointsPerCoin = 20});
+  const EconomyConfig({this.finishedRoundCoins = 5, this.pointsPerCoin = 40});
 
   final int finishedRoundCoins;
 

@@ -18,6 +18,11 @@ class RoundResult {
     required this.difficultyStep,
     required this.scoreMarks,
     required this.gameOver,
+    this.perfectSorts = 0,
+    this.bombsDodged = 0,
+    this.coinsCollected = 0,
+    this.feversReached = 0,
+    this.sortedByColor = const <int>[],
     this.mode = 'endless',
   });
 
@@ -30,6 +35,13 @@ class RoundResult {
   final int difficultyStep;
   final List<ScoreMark> scoreMarks;
   final bool gameOver;
+  final int perfectSorts;
+  final int bombsDodged;
+  final int coinsCollected;
+  final int feversReached;
+
+  /// Correct sorts per color, indexed by `ObjectColor.index`.
+  final List<int> sortedByColor;
   final String mode;
 
   /// True when [target] was reached while the playing clock was still within

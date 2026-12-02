@@ -1,0 +1,374 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoLocalizations, DefaultCupertinoLocalizations;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tangle/progression/challenges.dart';
+import 'package:tangle/progression/cosmetics.dart';
+import 'package:tangle/progression/missions.dart';
+import 'package:tangle/rules/object_color.dart';
+
+/// Every player-facing string, in Spanish and English.
+///
+/// The device language picks the set. Anything that is not Spanish uses
+/// English. Keep the two lists in step: each getter has both.
+class Strings {
+  const Strings._(this.es);
+
+  static const Strings english = Strings._(false);
+  static const Strings spanish = Strings._(true);
+
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('es'),
+  ];
+
+  static Strings of(BuildContext context) {
+    final Locale? locale = Localizations.maybeLocaleOf(context);
+    return forLocale(locale);
+  }
+
+  static Strings forLocale(Locale? locale) {
+    return locale?.languageCode == 'es' ? spanish : english;
+  }
+
+  final bool es;
+
+  String _t(String english, String spanish) => es ? spanish : english;
+
+  // General.
+  String get tagline =>
+      _t('A simple game. One more round.', 'Un juego simple. Otra ronda más.');
+  String get back => _t('Back', 'Atrás');
+  String get play => _t('Play', 'Jugar');
+  String get playAgain => _t('Play again', 'Otra vez');
+  String get menu => _t('Menu', 'Menú');
+  String get resume => _t('Resume', 'Seguir');
+  String get pause => _t('Pause', 'Pausa');
+  String get paused => _t('Paused', 'Pausa');
+  String get beltFrozen => _t('The belt is frozen.', 'La cinta está parada.');
+  String get quitWarning => _t(
+    'Leaving ends this round. Your coins and progress are saved.',
+    'Si sales, la ronda termina. Tus monedas y tu progreso se guardan.',
+  );
+  String get settings => _t('Settings', 'Ajustes');
+  String get shop => _t('Shop', 'Tienda');
+  String get collection => _t('Looks', 'Estilos');
+  String get challenges => _t('Challenges', 'Retos');
+  String get missions => _t('Missions', 'Misiones');
+  String get score => _t('Score', 'Puntos');
+  String best(int value) => _t('Best $value', 'Récord $value');
+  String get lives => _t('Lives', 'Vidas');
+  String combo(int value) => _t('Combo $value', 'Combo $value');
+  String levelLabel(int level) => _t('Level $level', 'Nivel $level');
+  String xpLabel(int into, int need) =>
+      _t('XP $into / $need', 'XP $into / $need');
+
+  // Main menu.
+  String get dailyReward => _t('Daily reward', 'Premio diario');
+  String get claim => _t('Claim', 'Recoger');
+  String get dailyClaimed =>
+      _t('Daily reward claimed', 'Premio de hoy recogido');
+  String day(int value) => _t('Day $value', 'Día $value');
+  String streak(int days) => _t(
+    days == 1 ? '1-day streak' : '$days-day streak',
+    days == 1 ? 'Racha de 1 día' : 'Racha de $days días',
+  );
+  String get comeBackTomorrow => _t(
+    'Come back tomorrow to keep your streak.',
+    'Vuelve mañana para no perder la racha.',
+  );
+  String get boostersOnDay7 =>
+      _t('Day 7 also gives boosters.', 'El día 7 también da potenciadores.');
+  String missionsReady(int count) => _t(
+    count == 1 ? '1 mission ready to claim' : '$count missions ready to claim',
+    count == 1
+        ? '1 misión lista para recoger'
+        : '$count misiones listas para recoger',
+  );
+  String missionsLeft(int done, int total) =>
+      _t('$done of $total done today', '$done de $total completadas hoy');
+  String get dailyRun => _t('Daily run', 'Reto del día');
+  String get dailyRunHint =>
+      _t('Same belt for everyone today.', 'La misma cinta para todos hoy.');
+  String dailyRunBest(int value) =>
+      _t('Today’s best: $value', 'Tu mejor hoy: $value');
+
+  // Gameplay.
+  String get secondChance => _t('Extra life', 'Vida extra');
+  String get slow => _t('Slow', 'Lento');
+  String get tutorialTap => _t(
+    'Tap the container that matches the glowing object.',
+    'Toca el contenedor del mismo color que el objeto que brilla.',
+  );
+  String get tutorialPerfect => _t(
+    'Tip: sorting late, in the bright zone, scores a PERFECT.',
+    'Truco: si lo clasificas tarde, en la zona clara, haces un PERFECTO.',
+  );
+  String get gotIt => _t('Got it', 'Entendido');
+  String get perfect => _t('PERFECT', 'PERFECTO');
+  String get fever => _t('FEVER!', '¡FIEBRE!');
+  String get dodged => _t('DODGED', 'ESQUIVADA');
+  String get coinPlus => _t('+1 coin', '+1 moneda');
+  String get feverOn => _t('Fever: double points', 'Fiebre: puntos dobles');
+  String get slowOn => _t('Slow motion', 'Cámara lenta');
+  String nextMultiplier(int combo, int target) =>
+      _t('$combo/$target', '$combo/$target');
+
+  String colorName(ObjectColor color) {
+    return switch (color) {
+      ObjectColor.red => _t('red', 'rojo'),
+      ObjectColor.blue => _t('blue', 'azul'),
+      ObjectColor.yellow => _t('yellow', 'amarillo'),
+      ObjectColor.green => _t('green', 'verde'),
+      ObjectColor.purple => _t('purple', 'morado'),
+    };
+  }
+
+  String newColorTitle(ObjectColor color) =>
+      _t('New color: ${colorName(color)}', 'Nuevo color: ${colorName(color)}');
+  String get newColorBody => _t(
+    'A new container joins on the right.',
+    'Se añade un contenedor a la derecha.',
+  );
+  String get newLaneTitle => _t('Second belt!', '¡Segunda cinta!');
+  String get newLaneBody => _t(
+    'The right belt runs faster. Always sort the object closest to the end.',
+    'La cinta derecha va más rápida. Clasifica siempre el objeto más cerca del final.',
+  );
+
+  String kindTitle(ObjectKind kind) {
+    return switch (kind) {
+      ObjectKind.wild => _t('Wild object', 'Comodín'),
+      ObjectKind.bomb => _t('Bomb!', '¡Bomba!'),
+      ObjectKind.chameleon => _t('Chameleon', 'Camaleón'),
+      ObjectKind.coin => _t('Coin object', 'Objeto moneda'),
+      ObjectKind.normal => '',
+    };
+  }
+
+  String kindBody(ObjectKind kind) {
+    return switch (kind) {
+      ObjectKind.wild => _t(
+        'Any container works, and it scores double.',
+        'Vale cualquier contenedor y puntúa doble.',
+      ),
+      ObjectKind.bomb => _t(
+        'Do not tap it. Let it leave the belt.',
+        'No la toques. Déjala salir de la cinta.',
+      ),
+      ObjectKind.chameleon => _t(
+        'It changes color halfway down. The dot shows its next color.',
+        'Cambia de color a mitad de cinta. El punto te avisa del siguiente.',
+      ),
+      ObjectKind.coin => _t(
+        'Sort it to keep the coin.',
+        'Clasifícalo y te quedas la moneda.',
+      ),
+      ObjectKind.normal => '',
+    };
+  }
+
+  // Results.
+  String get gameOver => _t('Round over', 'Fin de la ronda');
+  String get newBest => _t('NEW BEST!', '¡NUEVO RÉCORD!');
+  String toBest(int points) => _t(
+    'Only $points points from your best!',
+    '¡Te faltaron $points puntos para tu récord!',
+  );
+  String get coinsEarned => _t('Coins', 'Monedas');
+  String get xpEarned => _t('XP', 'XP');
+  String levelUp(int level) => _t('Level $level!', '¡Nivel $level!');
+  String get challengeDone => _t('Challenge complete', 'Reto completado');
+  String get nextChallenge => _t('Next challenge', 'Siguiente reto');
+  String get missionDone => _t('Mission complete', 'Misión completada');
+  String get unlockedLook =>
+      _t('New look unlocked', 'Nuevo aspecto desbloqueado');
+  String get boostersAdded => _t('Boosters added', 'Potenciadores añadidos');
+  String get continueLabel => _t('Continue', 'Continuar');
+  String get doubleCoins => _t('Double coins', 'Doblar monedas');
+
+  // Shop and collection.
+  String get shopNote => _t(
+    'Looks only. Nothing here changes score, speed, or lives.',
+    'Solo aspecto. Nada cambia la puntuación, la velocidad ni las vidas.',
+  );
+  String buy(int price) => _t('Buy $price', 'Comprar $price');
+  String get owned => _t('Owned', 'Tuyo');
+  String get equip => _t('Use', 'Usar');
+  String get selected => _t('Selected', 'En uso');
+  String unlockAtLevel(int level) => _t('Level $level', 'Nivel $level');
+  String get boosters => _t('Boosters', 'Potenciadores');
+  String get themes => _t('Themes', 'Temas');
+  String get skins => _t('Object skins', 'Objetos');
+  String get containers => _t('Containers', 'Contenedores');
+  String get backgrounds => _t('Belts', 'Cintas');
+  String youHave(int count) => _t('You have $count', 'Tienes $count');
+  String get secondChanceDetail => _t(
+    'Restores one life, once per round.',
+    'Recupera una vida, una vez por ronda.',
+  );
+  String get slowDetail => _t(
+    'Slows the belts for a few seconds.',
+    'Frena las cintas unos segundos.',
+  );
+  String get store => _t('Store', 'Tienda de pago');
+
+  String cosmeticDetail(Cosmetic cosmetic) {
+    if (!es) {
+      return cosmetic.detail;
+    }
+    return switch (cosmetic.id) {
+      CosmeticIds.themeInk => 'La noche original.',
+      CosmeticIds.themeTide => 'Un mar fresco.',
+      CosmeticIds.themeEmber => 'Brasas cálidas.',
+      CosmeticIds.themeNoir => 'Premio de nivel.',
+      CosmeticIds.themeLagoon => 'Premio de nivel.',
+      CosmeticIds.themeSolar => 'Premio de nivel.',
+      CosmeticIds.themeCandy => 'Un campo dulce y morado.',
+      CosmeticIds.themeNeon => 'Noche con raíles que brillan.',
+      CosmeticIds.skinClassic => 'Bloques redondeados.',
+      CosmeticIds.skinRound => 'Objetos redondos.',
+      CosmeticIds.skinDiamond => 'Objetos en rombo.',
+      CosmeticIds.skinHexagon => 'Objetos de seis lados.',
+      CosmeticIds.skinStar => 'Objetos con forma de estrella.',
+      CosmeticIds.containerClassic => 'Los contenedores de siempre.',
+      CosmeticIds.containerSlim => 'Borde fino. El área de toque no cambia.',
+      CosmeticIds.backgroundInk => 'Una cinta tranquila.',
+      CosmeticIds.backgroundStripe => 'Rayas en los lados.',
+      CosmeticIds.backgroundDots => 'Una cinta de puntos.',
+      _ => cosmetic.detail,
+    };
+  }
+
+  // Settings.
+  String get music => _t('Music', 'Música');
+  String get effects => _t('Effects', 'Efectos');
+  String get vibration => _t('Vibration', 'Vibración');
+  String get replayTutorial =>
+      _t('Show the tutorial again', 'Ver el tutorial otra vez');
+  String get tutorialReset => _t(
+    'The tutorial will show in your next round.',
+    'El tutorial saldrá en tu próxima ronda.',
+  );
+  String get stats => _t('Your stats', 'Tus números');
+  String get gamesPlayed => _t('Rounds played', 'Rondas jugadas');
+  String get bestScore => _t('Best score', 'Récord');
+  String get bestCombo => _t('Best combo', 'Mejor combo');
+  String get challengesDone => _t('Challenges done', 'Retos completados');
+
+  // Challenges and missions.
+  String get done => _t('Done', 'Hecho');
+  String reward(int coins) => _t('$coins coins', '$coins monedas');
+  String get missionsSubtitle =>
+      _t('New missions every day.', 'Misiones nuevas cada día.');
+
+  String challengeTitle(ChallengeDefinition c) {
+    if (!es) {
+      return c.title;
+    }
+    final int n = c.target;
+    return switch (c.kind) {
+      ChallengeKind.score => 'Consigue $n puntos',
+      ChallengeKind.combo => 'Haz un combo de $n',
+      ChallengeKind.cleanSorts =>
+        c.id == 'clean.10'
+            ? 'Clasifica 10 antes de fallar'
+            : 'Clasifica $n sin fallos',
+      ChallengeKind.objectsSorted => 'Clasifica $n objetos',
+      ChallengeKind.scoreWithin =>
+        'Consigue $n puntos en ${(c.withinSeconds ?? 0).round()} segundos',
+      ChallengeKind.scoreWithMistakes =>
+        'Consigue $n puntos con ${c.maxMistakes ?? 0} fallo${(c.maxMistakes ?? 0) == 1 ? '' : 's'} como mucho',
+      ChallengeKind.gamesPlayed =>
+        n == 1 ? 'Termina una ronda' : 'Termina $n rondas',
+      ChallengeKind.perfectSorts => 'Haz $n perfectos en una ronda',
+      ChallengeKind.bombsDodged => 'Deja pasar $n bombas en una ronda',
+      ChallengeKind.fevers =>
+        n == 1
+            ? 'Llega a la fiebre'
+            : 'Llega a la fiebre $n veces en una ronda',
+      ChallengeKind.surviveSeconds =>
+        n <= 60 ? 'Llega a la segunda cinta' : 'Llega al quinto color',
+    };
+  }
+
+  String missionTitle(MissionDefinition m) {
+    final int n = m.target;
+    final String color = m.color == null ? '' : colorName(m.color!);
+    return switch (m.kind) {
+      MissionKind.playRounds => _t('Play $n rounds', 'Juega $n rondas'),
+      MissionKind.sortTotal => _t('Sort $n objects', 'Clasifica $n objetos'),
+      MissionKind.scoreBest => _t(
+        'Score $n in one round',
+        'Consigue $n puntos en una ronda',
+      ),
+      MissionKind.comboBest => _t('Reach a combo of $n', 'Haz un combo de $n'),
+      MissionKind.perfectTotal => _t(
+        'Make $n perfect sorts',
+        'Haz $n perfectos',
+      ),
+      MissionKind.dodgeTotal => _t('Let $n bombs pass', 'Deja pasar $n bombas'),
+      MissionKind.sortColorTotal => _t(
+        'Sort $n $color objects',
+        'Clasifica $n objetos de color $color',
+      ),
+      MissionKind.surviveBest => _t(
+        'Last $n seconds in one round',
+        'Aguanta $n segundos en una ronda',
+      ),
+      MissionKind.coinsTotal => _t(
+        'Sort $n coin objects',
+        'Clasifica $n objetos moneda',
+      ),
+    };
+  }
+}
+
+/// Material and widget localizations for every supported language.
+///
+/// The app's own strings live in [Strings]. Framework strings such as
+/// tooltips fall back to the built-in English set.
+class FallbackMaterialLocalizationsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
+  const FallbackMaterialLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      DefaultMaterialLocalizations.load(locale);
+
+  @override
+  bool shouldReload(FallbackMaterialLocalizationsDelegate old) => false;
+}
+
+class FallbackWidgetsLocalizationsDelegate
+    extends LocalizationsDelegate<WidgetsLocalizations> {
+  const FallbackWidgetsLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) =>
+      DefaultWidgetsLocalizations.load(locale);
+
+  @override
+  bool shouldReload(FallbackWidgetsLocalizationsDelegate old) => false;
+}
+
+class FallbackCupertinoLocalizationsDelegate
+    extends LocalizationsDelegate<CupertinoLocalizations> {
+  const FallbackCupertinoLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<CupertinoLocalizations> load(Locale locale) =>
+      DefaultCupertinoLocalizations.load(locale);
+
+  @override
+  bool shouldReload(FallbackCupertinoLocalizationsDelegate old) => false;
+}

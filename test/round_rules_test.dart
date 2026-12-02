@@ -12,12 +12,15 @@ void main() {
     );
   }
 
-  test('container order is red, blue, then yellow', () {
+  test('container order is red, blue, yellow, then the unlockable colors', () {
     expect(ObjectColor.values, <ObjectColor>[
       ObjectColor.red,
       ObjectColor.blue,
       ObjectColor.yellow,
+      ObjectColor.green,
+      ObjectColor.purple,
     ]);
+    expect(Round().activeColors, 3);
   });
 
   test('default config scores 10, starts with 3 lives, and stays readable', () {
@@ -108,9 +111,11 @@ void main() {
     round.spawn(color: ObjectColor.yellow, position: 0.9);
     final ClassificationResult matchedLead = round.classify(ObjectColor.yellow);
 
+    // 0.9 is inside the perfect zone: 10 plus the 5-point perfect bonus.
     expect(matchedLead.verdict, ClassificationVerdict.correct);
-    expect(matchedLead.pointsAwarded, 10);
-    expect(round.score, 10);
+    expect(matchedLead.perfect, isTrue);
+    expect(matchedLead.pointsAwarded, 15);
+    expect(round.score, 15);
     expect(round.lives, 2);
     expect(round.objects, hasLength(1));
     expect(round.objects.single.color, ObjectColor.red);

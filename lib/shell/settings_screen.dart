@@ -1,60 +1,159 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/release_flags.dart';
+import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
 import 'package:tangle/shell/tangle_scope.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
-/// Music and effect levels. Both are stored on the local save.
+/// Music, effects, vibration, the tutorial, and a few lifetime numbers.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
     final services = TangleScope.watch(context);
-    final save = services?.progress.save ?? const PlayerSave.initial();
+    final PlayerSave save =
+        services?.progress.save ?? const PlayerSave.initial();
+    const TextStyle label = TextStyle(
+      color: TangleColors.cream,
+      fontSize: 16,
+      fontWeight: FontWeight.w800,
+    );
+
+    Widget stat(String name, String value) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  color: TangleColors.mist,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return TanglePage(
-      title: 'Settings',
+      title: s.settings,
+      showCoins: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: <Widget>[
-          const Text(
-            'Music',
-            style: TextStyle(
-              color: TangleColors.cream,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+          TangleCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.music_note_rounded,
+                      color: TangleColors.sun,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(s.music, style: label),
+                  ],
+                ),
+                Slider(
+                  value: save.musicVolume,
+                  onChanged: services == null
+                      ? null
+                      : (double value) {
+                          services.progress.setMusicVolume(value);
+                          services.audio.setMusicVolume(value);
+                        },
+                ),
+                Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.volume_up_rounded,
+                      color: TangleColors.sun,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(s.effects, style: label),
+                  ],
+                ),
+                Slider(
+                  value: save.effectsVolume,
+                  onChanged: services == null
+                      ? null
+                      : (double value) {
+                          services.progress.setEffectsVolume(value);
+                          services.audio.setEffectsVolume(value);
+                        },
+                ),
+                Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.vibration_rounded,
+                      color: TangleColors.sun,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(s.vibration, style: label)),
+                    Switch(
+                      value: save.hapticsOn,
+                      onChanged: services == null
+                          ? null
+                          : (bool on) {
+                              services.progress.setHaptics(on);
+                              services.haptics.enabled = on;
+                            },
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          Slider(
-            value: save.musicVolume,
-            activeColor: TangleColors.coral,
-            onChanged: services == null
+          const SizedBox(height: 12),
+          TangleCard(
+            onTap: services == null
                 ? null
-                : (double value) {
-                    services.progress.setMusicVolume(value);
-                    services.audio.setMusicVolume(value);
+                : () {
+                    services.progress.replaceSave(
+                      save.copyWith(hintSeen: false),
+                    );
+                    ScaffoldMessenger.maybeOf(
+                      context,
+                    )?.showSnackBar(SnackBar(content: Text(s.tutorialReset)));
                   },
-          ),
-          const Text(
-            'Effects',
-            style: TextStyle(
-              color: TangleColors.cream,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+            child: Row(
+              children: <Widget>[
+                const Icon(Icons.school_rounded, color: TangleColors.mint),
+                const SizedBox(width: 10),
+                Expanded(child: Text(s.replayTutorial, style: label)),
+              ],
             ),
           ),
-          Slider(
-            value: save.effectsVolume,
-            activeColor: TangleColors.coral,
-            onChanged: services == null
-                ? null
-                : (double value) {
-                    services.progress.setEffectsVolume(value);
-                    services.audio.setEffectsVolume(value);
-                  },
+          SectionTitle(s.stats),
+          TangleCard(
+            child: Column(
+              children: <Widget>[
+                stat(s.gamesPlayed, '${save.totalGames}'),
+                stat(s.bestScore, '${save.bestScore}'),
+                stat(s.bestCombo, '${save.bestCombo}'),
+                stat(
+                  s.challengesDone,
+                  '${save.completedChallenges.length} / ${challengeCatalog.length}',
+                ),
+              ],
+            ),
           ),
           if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
             const SizedBox(height: 12),

@@ -1,12 +1,13 @@
 import 'package:tangle/rules/combo.dart';
 import 'package:tangle/rules/difficulty.dart';
+import 'package:tangle/rules/object_color.dart';
 
 /// Balance for one endless round.
 ///
 /// Positions along the belt are measured in belt lengths: 0 is the spawn end
 /// and [beltLength] is the classification end. [beltSpeed] and [spawnInterval]
-/// are the opening values. [difficultySteps] replaces them as playing time
-/// advances. Those steps do not change how many colors are active.
+/// are the opening values. [difficultySteps] replaces them, and adds colors,
+/// a second belt, and special objects, as playing time advances.
 ///
 /// A correct sort scores [pointsPerCorrect] times the combo multiplier.
 class RoundConfig {
@@ -14,12 +15,24 @@ class RoundConfig {
     this.pointsPerCorrect = 10,
     this.startingLives = 3,
     this.beltLength = 1,
-    this.beltSpeed = 0.25,
-    this.spawnInterval = 1.6,
+    this.beltSpeed = 0.28,
+    this.spawnInterval = 1.4,
     this.combos = defaultComboTable,
     this.difficultySteps = defaultDifficultySteps,
     this.slowMotionFactor = 0.55,
     this.slowMotionSeconds = 6,
+    this.openingColors = 3,
+    this.openingLanes = 1,
+    this.laneSpeedFactors = const <double>[1, 1.3],
+    this.perfectFrom = 0.68,
+    this.perfectBonus = 5,
+    this.wildMultiplier = 2,
+    this.dodgePoints = 5,
+    this.feverEvery = 15,
+    this.feverSeconds = 6,
+    this.feverMultiplier = 2,
+    this.chameleonSwitchAt = 0.45,
+    this.specialChances = defaultSpecialChances,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -29,7 +42,9 @@ class RoundConfig {
          slowMotionFactor > 0 && slowMotionFactor <= 1,
          'slowMotionFactor must be in (0, 1]',
        ),
-       assert(slowMotionSeconds > 0, 'slowMotionSeconds must be positive');
+       assert(slowMotionSeconds > 0, 'slowMotionSeconds must be positive'),
+       assert(openingColors >= 2, 'openingColors must be >= 2'),
+       assert(openingLanes >= 1, 'openingLanes must be >= 1');
 
   final int pointsPerCorrect;
   final int startingLives;
@@ -48,6 +63,52 @@ class RoundConfig {
   final double slowMotionFactor;
   final double slowMotionSeconds;
 
+  /// Colors active at the start, counted from the left of [ObjectColor].
+  final int openingColors;
+
+  /// Belts running at the start.
+  final int openingLanes;
+
+  /// Speed multiplier for each lane. A missing entry means 1.
+  final List<double> laneSpeedFactors;
+
+  /// Sorting at or after this fraction of the belt is a "perfect" sort.
+  final double perfectFrom;
+
+  /// Extra base points for a perfect sort, also multiplied by the combo.
+  final int perfectBonus;
+
+  /// Points multiplier for a wild object.
+  final int wildMultiplier;
+
+  /// Flat points for letting a bomb leave the belt. Combo is untouched.
+  final int dodgePoints;
+
+  /// Fever starts each time the combo reaches a multiple of this number.
+  final int feverEvery;
+  final double feverSeconds;
+  final int feverMultiplier;
+
+  /// Fraction of the belt where a chameleon switches color.
+  final double chameleonSwitchAt;
+
+  /// Spawn chance of each unlocked special kind. The rest are normal.
+  final Map<ObjectKind, double> specialChances;
+
   /// Seconds an object takes to cross at the opening speed.
   double get secondsToCross => beltLength / beltSpeed;
+
+  double laneFactor(int lane) {
+    if (lane < 0 || lane >= laneSpeedFactors.length) {
+      return 1;
+    }
+    return laneSpeedFactors[lane];
+  }
 }
+
+const Map<ObjectKind, double> defaultSpecialChances = <ObjectKind, double>{
+  ObjectKind.wild: 0.06,
+  ObjectKind.bomb: 0.1,
+  ObjectKind.coin: 0.07,
+  ObjectKind.chameleon: 0.1,
+};

@@ -14,13 +14,15 @@ export 'package:tangle/rules/round_transitions.dart' show RoundStatus;
 
 /// One endless round.
 ///
-/// The lead object is the one closest to the classification end. A container
-/// press classifies only that object. Reaching the end unresolved spends a
-/// life, the same as a wrong color. Either mistake clears the combo. At zero
-/// lives the round stops.
+/// The lead object is the one closest to the classification end, measured as
+/// a fraction of the belt, across every lane. A container press classifies
+/// only that object. Reaching the end unresolved spends a life, the same as a
+/// wrong color, except for a bomb, which is supposed to leave. Either mistake
+/// clears the combo. At zero lives the round stops.
 ///
-/// Belt speed and the spawn gap follow [RoundConfig.difficultySteps]. Paused
-/// time does not move objects, spawn, or change lives and score.
+/// Speed, spawn gap, active colors, lanes, and special objects follow
+/// [RoundConfig.difficultySteps]. Paused time does not move objects, spawn,
+/// or change lives and score.
 class Round {
   Round({
     this.config = const RoundConfig(),
@@ -35,6 +37,8 @@ class Round {
          beltSpeed: config.beltSpeed,
          spawnInterval: config.spawnInterval,
          steps: config.difficultySteps,
+         colors: config.openingColors.clamp(2, ObjectColor.values.length),
+         lanes: config.openingLanes.clamp(1, 2),
        ),
        score = 0,
        lives = config.startingLives,
@@ -61,15 +65,34 @@ class Round {
   int bestCleanStreak = 0;
   int mistakes = 0;
   int objectsSorted = 0;
+  int perfectSorts = 0;
+  int bombsDodged = 0;
+  int coinsCollected = 0;
+  int feversReached = 0;
   double elapsed = 0;
   int eventSerial = 0;
   int milestonesReached = 0;
   RoundEvent lastEvent = RoundEvent.none;
   bool lastEventMilestone = false;
+  bool lastEventPerfect = false;
   bool secondChanceUsed = false;
   bool continueUsed = false;
 
+  /// Increments each time the schedule adds a color, a lane, or a kind.
+  int unlockSerial = 0;
+  RoundUnlock lastUnlock = RoundUnlock.none;
+  ObjectKind? lastUnlockedKind;
+
+  final List<int> _sortedByColor = List<int>.filled(
+    ObjectColor.values.length,
+    0,
+  );
+
   double _slowUntil = -1;
+  double _feverUntil = -1;
+  ObjectColor? _forcedColor;
+  ObjectKind? _forcedKind;
+  int _lastLane = 0;
 
   RoundStatus get status => _status;
 
@@ -79,7 +102,12 @@ class Round {
 
   bool get slowMotionActive => elapsed < _slowUntil;
 
-  /// Speed the belt is using right now, including slow motion.
+  bool get feverActive => elapsed < _feverUntil;
+
+  /// Seconds of fever left, or 0.
+  double get feverLeft => feverActive ? _feverUntil - elapsed : 0;
+
+  /// Speed of lane 0 right now, including slow motion.
   double get beltSpeed {
     final double scheduled = _difficulty.beltSpeed;
     if (!slowMotionActive) {
@@ -88,22 +116,41 @@ class Round {
     return scheduled * config.slowMotionFactor;
   }
 
+  /// Speed of [lane] right now, including slow motion.
+  double laneSpeed(int lane) => beltSpeed * config.laneFactor(lane);
+
   /// Scheduled speed, before the slow-motion factor.
   double get scheduledBeltSpeed => _difficulty.beltSpeed;
 
   double get spawnInterval => _difficulty.spawnInterval;
+
+  /// How many colors (and containers) are active.
+  int get activeColors => _difficulty.colors;
+
+  /// The active colors, left to right.
+  List<ObjectColor> get colors =>
+      ObjectColor.values.sublist(0, _difficulty.colors);
+
+  /// How many belts are running.
+  int get lanes => _difficulty.lanes;
+
+  /// Special kinds that may spawn now.
+  Set<ObjectKind> get unlockedKinds => _difficulty.unlocked;
 
   /// How many difficulty steps have been applied. Zero at the opening values.
   int get difficultyStep => _difficulty.applied;
 
   int get multiplier => config.combos.multiplierFor(combo);
 
-  /// Objects currently on the belt, oldest spawn first.
+  /// Correct sorts of [color] this round.
+  int sortedOf(ObjectColor color) => _sortedByColor[color.index];
+
+  /// Objects currently on the belts, oldest spawn first.
   ///
   /// The list is live. Do not add, remove, or reorder it.
   List<BeltObject> get objects => _objects;
 
-  /// The object closest to the classification end, or null when the belt is empty.
+  /// The object closest to the classification end, or null when empty.
   ///
   /// Equal positions defer to the older object (the smaller id).
   BeltObject? get lead {
@@ -147,14 +194,27 @@ class Round {
     bestCleanStreak = 0;
     mistakes = 0;
     objectsSorted = 0;
+    perfectSorts = 0;
+    bombsDodged = 0;
+    coinsCollected = 0;
+    feversReached = 0;
     elapsed = 0;
     eventSerial = 0;
     milestonesReached = 0;
     lastEvent = RoundEvent.none;
     lastEventMilestone = false;
+    lastEventPerfect = false;
     secondChanceUsed = false;
     continueUsed = false;
+    unlockSerial = 0;
+    lastUnlock = RoundUnlock.none;
+    lastUnlockedKind = null;
+    _sortedByColor.fillRange(0, _sortedByColor.length, 0);
     _slowUntil = -1;
+    _feverUntil = -1;
+    _forcedColor = null;
+    _forcedKind = null;
+    _lastLane = 0;
     begin();
   }
 
@@ -217,15 +277,31 @@ class Round {
     return true;
   }
 
-  /// Puts one object on the belt. Returns null when the round is over or paused.
-  BeltObject? spawn({ObjectColor? color, double position = 0}) {
+  /// Puts one object on a belt. Returns null when the round is over or paused.
+  ///
+  /// With no [kind], a special kind may be rolled when the schedule has
+  /// unlocked one. With no [lane], the lane alternates at random between the
+  /// running belts.
+  BeltObject? spawn({
+    ObjectColor? color,
+    double position = 0,
+    ObjectKind? kind,
+    int? lane,
+  }) {
     if (_status != RoundStatus.playing) {
       return null;
     }
+    final ObjectKind resolvedKind = kind ?? _nextKind();
+    final ObjectColor resolvedColor = color ?? _nextColor();
     final BeltObject object = BeltObject(
       id: _nextId,
-      color: color ?? _nextColor(),
+      color: resolvedColor,
+      kind: resolvedKind,
+      lane: lane ?? _nextLane(),
       position: position < 0 ? 0 : position,
+      alternateColor: resolvedKind == ObjectKind.chameleon
+          ? _otherColor(resolvedColor)
+          : null,
     );
     _nextId += 1;
     _objects.add(object);
@@ -235,10 +311,10 @@ class Round {
   /// Classifies the lead object into [container].
   ///
   /// A correct color scores [RoundConfig.pointsPerCorrect] times the current
-  /// combo multiplier and removes the object. The sort that reaches a
-  /// milestone already uses that multiplier. A wrong color removes the object,
-  /// spends one life, and clears the combo. A second call with no lead object,
-  /// a call while paused, and any call after game over, is ignored.
+  /// combo multiplier (and the wild, perfect, and fever bonuses) and removes
+  /// the object. A wrong color or a tapped bomb removes the object, spends one
+  /// life, and clears the combo. A call with no lead object, a call while
+  /// paused, and any call after game over, is ignored.
   ClassificationResult classify(ObjectColor container) {
     if (_status != RoundStatus.playing) {
       return _ignored();
@@ -248,10 +324,16 @@ class Round {
       return _ignored();
     }
     _objects.remove(current);
-    if (current.color == container) {
-      return _scoreCorrect();
+    final bool matches =
+        current.kind == ObjectKind.wild ||
+        (current.kind != ObjectKind.bomb && current.color == container);
+    if (matches) {
+      return _scoreCorrect(current);
     }
-    _registerMistake(exited: false);
+    _registerMistake(
+      exited: false,
+      event: current.kind == ObjectKind.bomb ? RoundEvent.bomb : null,
+    );
     return ClassificationResult(
       verdict: ClassificationVerdict.wrong,
       pointsAwarded: 0,
@@ -260,10 +342,13 @@ class Round {
       roundEnded: isGameOver,
       combo: combo,
       multiplier: multiplier,
+      kind: current.kind,
+      lane: current.lane,
+      position: current.position,
     );
   }
 
-  /// Moves the belt, resolves objects that fell off the end, then spawns.
+  /// Moves the belts, resolves objects that fell off the end, then spawns.
   ///
   /// New objects appear at the spawn end, so they cannot leave on the same
   /// step. A round that is paused or over does not move or spawn.
@@ -277,9 +362,15 @@ class Round {
     if (spawnInterval != intervalBefore) {
       _schedule.retarget(spawnInterval);
     }
-    final double step = beltSpeed * dt;
+    _noteUnlocks();
     for (final BeltObject object in _objects) {
-      object.position += step;
+      object.position += laneSpeed(object.lane) * dt;
+      if (object.kind == ObjectKind.chameleon &&
+          !object.switched &&
+          object.position >= config.beltLength * config.chameleonSwitchAt) {
+        object.switched = true;
+        object.color = object.alternateColor ?? object.color;
+      }
     }
     _resolveExits();
     if (isGameOver) {
@@ -291,7 +382,7 @@ class Round {
     }
   }
 
-  RoundResult toResult() {
+  RoundResult toResult({String mode = 'endless'}) {
     return RoundResult(
       score: score,
       bestCombo: bestCombo,
@@ -302,10 +393,16 @@ class Round {
       difficultyStep: difficultyStep,
       scoreMarks: List<ScoreMark>.of(_scoreMarks),
       gameOver: isGameOver,
+      perfectSorts: perfectSorts,
+      bombsDodged: bombsDodged,
+      coinsCollected: coinsCollected,
+      feversReached: feversReached,
+      sortedByColor: List<int>.unmodifiable(_sortedByColor),
+      mode: mode,
     );
   }
 
-  ClassificationResult _scoreCorrect() {
+  ClassificationResult _scoreCorrect(BeltObject object) {
     combo += 1;
     if (combo > bestCombo) {
       bestCombo = combo;
@@ -315,8 +412,30 @@ class Round {
       bestCleanStreak = cleanStreak;
     }
     objectsSorted += 1;
+    _sortedByColor[object.color.index] += 1;
+    var feverStarted = false;
+    if (config.feverEvery > 0 && combo % config.feverEvery == 0) {
+      _feverUntil = elapsed + config.feverSeconds;
+      feversReached += 1;
+      feverStarted = true;
+    }
+    final bool perfect =
+        object.position >= config.beltLength * config.perfectFrom;
+    if (perfect) {
+      perfectSorts += 1;
+    }
+    if (object.kind == ObjectKind.coin) {
+      coinsCollected += 1;
+    }
     final int nextMultiplier = config.combos.multiplierFor(combo);
-    final int points = config.pointsPerCorrect * nextMultiplier;
+    var base = config.pointsPerCorrect + (perfect ? config.perfectBonus : 0);
+    if (object.kind == ObjectKind.wild) {
+      base *= config.wildMultiplier;
+    }
+    var points = base * nextMultiplier;
+    if (feverActive) {
+      points *= config.feverMultiplier;
+    }
     final bool milestone = config.combos.isMilestone(combo);
     score += points;
     if (milestone) {
@@ -325,6 +444,7 @@ class Round {
     _scoreMarks.add(ScoreMark(score: score, elapsedSeconds: elapsed));
     lastEvent = RoundEvent.correct;
     lastEventMilestone = milestone;
+    lastEventPerfect = perfect;
     eventSerial += 1;
     return ClassificationResult(
       verdict: ClassificationVerdict.correct,
@@ -335,7 +455,32 @@ class Round {
       combo: combo,
       multiplier: nextMultiplier,
       milestone: milestone,
+      perfect: perfect,
+      kind: object.kind,
+      feverStarted: feverStarted,
+      lane: object.lane,
+      position: object.position,
     );
+  }
+
+  void _noteUnlocks() {
+    for (final DifficultyStep step in _difficulty.fresh) {
+      if (step.colors != null) {
+        lastUnlock = RoundUnlock.color;
+        lastUnlockedKind = null;
+        _forcedColor = ObjectColor.values[activeColors - 1];
+        unlockSerial += 1;
+      } else if (step.lanes != null) {
+        lastUnlock = RoundUnlock.lane;
+        lastUnlockedKind = null;
+        unlockSerial += 1;
+      } else if (step.unlock != null) {
+        lastUnlock = RoundUnlock.kind;
+        lastUnlockedKind = step.unlock;
+        _forcedKind = step.unlock;
+        unlockSerial += 1;
+      }
+    }
   }
 
   void _resolveExits() {
@@ -345,6 +490,15 @@ class Round {
         break;
       }
       _objects.remove(current);
+      if (current.kind == ObjectKind.bomb) {
+        bombsDodged += 1;
+        score += config.dodgePoints;
+        lastEvent = RoundEvent.dodged;
+        lastEventMilestone = false;
+        lastEventPerfect = false;
+        eventSerial += 1;
+        continue;
+      }
       _registerMistake(exited: true);
     }
     if (isGameOver) {
@@ -354,7 +508,7 @@ class Round {
     }
   }
 
-  void _registerMistake({required bool exited}) {
+  void _registerMistake({required bool exited, RoundEvent? event}) {
     if (_status != RoundStatus.playing) {
       return;
     }
@@ -362,13 +516,15 @@ class Round {
     cleanStreak = 0;
     mistakes += 1;
     lastEventMilestone = false;
+    lastEventPerfect = false;
+    _feverUntil = -1;
     lives -= 1;
     if (lives <= 0) {
       lives = 0;
       _status = RoundStatus.gameOver;
       lastEvent = RoundEvent.gameOver;
     } else {
-      lastEvent = exited ? RoundEvent.miss : RoundEvent.wrong;
+      lastEvent = event ?? (exited ? RoundEvent.miss : RoundEvent.wrong);
     }
     eventSerial += 1;
   }
@@ -381,13 +537,57 @@ class Round {
     );
   }
 
+  int _nextLane() {
+    if (lanes <= 1) {
+      return 0;
+    }
+    // Lean toward switching so the second belt is busy, but not strictly.
+    final int lane = _random.nextDouble() < 0.65 ? 1 - _lastLane : _lastLane;
+    _lastLane = lane;
+    return lane;
+  }
+
+  ObjectKind _nextKind() {
+    final ObjectKind? forced = _forcedKind;
+    if (forced != null) {
+      _forcedKind = null;
+      return forced;
+    }
+    if (_difficulty.unlocked.isEmpty || _objects.isEmpty) {
+      return ObjectKind.normal;
+    }
+    final double roll = _random.nextDouble();
+    var edge = 0.0;
+    for (final ObjectKind kind in ObjectKind.values) {
+      if (!_difficulty.unlocked.contains(kind)) {
+        continue;
+      }
+      edge += config.specialChances[kind] ?? 0;
+      if (roll < edge) {
+        return kind;
+      }
+    }
+    return ObjectKind.normal;
+  }
+
   ObjectColor _nextColor() {
+    final ObjectColor? forced = _forcedColor;
+    if (forced != null) {
+      _forcedColor = null;
+      return forced;
+    }
     final List<ObjectColor>? scripted = _scriptedColors;
     if (scripted != null && _scriptIndex < scripted.length) {
       final ObjectColor color = scripted[_scriptIndex];
       _scriptIndex += 1;
       return color;
     }
-    return ObjectColor.values[_random.nextInt(ObjectColor.values.length)];
+    return ObjectColor.values[_random.nextInt(activeColors)];
+  }
+
+  ObjectColor _otherColor(ObjectColor from) {
+    final int count = activeColors;
+    final int shift = 1 + _random.nextInt(count - 1);
+    return ObjectColor.values[(from.index + shift) % count];
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,21 +8,59 @@ import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/game/presentation.dart';
 import 'package:tangle/game/tangle_playfield.dart';
 import 'package:tangle/progression/boosters.dart';
+import 'package:tangle/progression/missions.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/rules/difficulty.dart';
+import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/rules/round.dart';
+import 'package:tangle/rules/round_config.dart';
 import 'package:tangle/rules/round_event.dart';
 import 'package:tangle/rules/round_snapshot.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/game_over_panel.dart';
 import 'package:tangle/shell/pause_panel.dart';
 import 'package:tangle/shell/play_hud.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
-import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 
-/// The play route: HUD, belt, pause, hint, and results on the same route.
+/// Which kind of round the play route runs.
+enum GameMode { endless, daily }
+
+/// Route arguments for the play route.
+class GameplayArgs {
+  const GameplayArgs({this.mode = GameMode.endless});
+
+  final GameMode mode;
+}
+
+/// The opening of a first-ever round: slower, scripted, with the schedule
+/// pushed back so the player learns the verb before anything new appears.
+RoundConfig tutorialConfig() {
+  return RoundConfig(
+    beltSpeed: 0.22,
+    spawnInterval: 1.8,
+    difficultySteps: <DifficultyStep>[
+      DifficultyStep(atSeconds: 14, beltSpeed: 0.28),
+      DifficultyStep(atSeconds: 20, spawnInterval: 1.4),
+      for (final DifficultyStep step in defaultDifficultySteps)
+        DifficultyStep(
+          atSeconds: step.atSeconds + 20,
+          beltSpeed: step.beltSpeed,
+          spawnInterval: step.spawnInterval,
+          colors: step.colors,
+          lanes: step.lanes,
+          unlock: step.unlock,
+        ),
+    ],
+  );
+}
+
+/// The play route: HUD, belts, pause, tutorial, unlock banners, and results.
 class GameplayScreen extends StatefulWidget {
   const GameplayScreen({super.key});
 
@@ -27,13 +68,30 @@ class GameplayScreen extends StatefulWidget {
   State<GameplayScreen> createState() => _GameplayScreenState();
 }
 
-class _GameplayScreenState extends State<GameplayScreen> {
+class _GameplayScreenState extends State<GameplayScreen>
+    with WidgetsBindingObserver {
   TanglePlayfield? _game;
   TangleServices? _services;
+  GameMode _mode = GameMode.endless;
   bool _bound = false;
   bool _settled = false;
+  bool _tutorial = false;
+  bool _tipShown = false;
   int _seenEvent = 0;
   int _seenMilestones = 0;
+  int _seenUnlock = 0;
+  bool _seenFever = false;
+  RoundSettlement? _settlement;
+  _Notice? _notice;
+  Timer? _noticeTimer;
+
+  String get _modeName => _mode == GameMode.daily ? 'daily' : 'endless';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -44,28 +102,88 @@ class _GameplayScreenState extends State<GameplayScreen> {
       return;
     }
     _bound = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is GameplayArgs) {
+      _mode = args.mode;
+    }
     final PlayerSave save = services.progress.save;
+    _tutorial = !save.hintSeen && _mode == GameMode.endless;
+    final Strings s = Strings.of(context);
+    final Round round = switch (_mode) {
+      GameMode.daily => Round(
+        random: math.Random(dateSeed(services.progress.today)),
+      ),
+      GameMode.endless when _tutorial => Round(
+        config: tutorialConfig(),
+        scriptedColors: const <ObjectColor>[
+          ObjectColor.red,
+          ObjectColor.blue,
+          ObjectColor.yellow,
+          ObjectColor.blue,
+          ObjectColor.red,
+          ObjectColor.yellow,
+        ],
+      ),
+      GameMode.endless => Round(),
+    };
     final TanglePlayfield game = TanglePlayfield(
+      round: round,
       presentation: resolvePresentation(
         themeId: save.selectedTheme,
         objectSkinId: save.selectedObjectSkin,
         containerId: save.selectedContainer,
         backgroundId: save.selectedBackground,
       ),
+      labels: PlayfieldLabels(
+        perfect: s.perfect,
+        fever: s.fever,
+        dodged: s.dodged,
+        coin: s.coinPlus,
+      ),
     );
+    game.guide = _tutorial;
     game.hud.addListener(_onHud);
     _game = game;
-    services.noteRoundStarted();
+    services.noteRoundStarted(mode: _modeName);
+    if (_tutorial) {
+      _notice = _Notice(icon: Icons.touch_app_rounded, title: s.tutorialTap);
+      _noticeTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) {
+          setState(() => _notice = null);
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _noticeTimer?.cancel();
     final TanglePlayfield? game = _game;
     if (game != null) {
       game.hud.removeListener(_onHud);
       game.hud.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _game?.pauseRound();
+    }
+  }
+
+  void _showNotice(_Notice notice, {double seconds = 3.2}) {
+    _noticeTimer?.cancel();
+    setState(() => _notice = notice);
+    _noticeTimer = Timer(Duration(milliseconds: (seconds * 1000).round()), () {
+      if (mounted) {
+        setState(() => _notice = null);
+      }
+    });
   }
 
   void _onHud() {
@@ -79,7 +197,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
     }
     final RoundSnapshot snapshot = game.hud.value;
     final PlayerProgress progress = services.progress;
-    if (snapshot.score > progress.save.bestScore) {
+    if (_mode == GameMode.endless && snapshot.score > progress.save.bestScore) {
       progress.noteScore(snapshot.score);
     }
     final List<String> completed = progress.observe(game.round);
@@ -89,7 +207,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
           name: AnalyticsEvent.challengeCompleted,
           rewardType: id,
           score: snapshot.score,
-          mode: 'endless',
+          mode: _modeName,
         ),
       );
       services.audio.play(AudioCue.reward);
@@ -97,6 +215,16 @@ class _GameplayScreenState extends State<GameplayScreen> {
     if (snapshot.eventSerial != _seenEvent) {
       _seenEvent = snapshot.eventSerial;
       _playEvent(services, snapshot);
+      _tutorialStep(game);
+    }
+    if (snapshot.fever && !_seenFever) {
+      services.audio.play(AudioCue.fever);
+      services.haptics.fire(HapticCue.heavy);
+    }
+    _seenFever = snapshot.fever;
+    if (snapshot.unlockSerial > _seenUnlock) {
+      _seenUnlock = snapshot.unlockSerial;
+      _announce(services, snapshot);
     }
     if (snapshot.milestonesReached > _seenMilestones) {
       _seenMilestones = snapshot.milestonesReached;
@@ -104,27 +232,120 @@ class _GameplayScreenState extends State<GameplayScreen> {
         AnalyticsEvent(
           name: AnalyticsEvent.comboReached,
           score: snapshot.score,
-          mode: 'endless',
+          mode: _modeName,
         ),
       );
     }
     if (snapshot.isGameOver && !_settled) {
       _settled = true;
-      final RoundSettlement settlement = progress.finish(game.round);
+      if (_tutorial) {
+        progress.markHintSeen();
+        _tutorial = false;
+        game.guide = false;
+      }
+      final RoundSettlement settlement = progress.finish(
+        game.round,
+        mode: _modeName,
+      );
       services.noteRoundFinished(settlement);
+      if (settlement.leveledUp) {
+        services.audio.play(AudioCue.levelUp);
+      }
+      setState(() => _settlement = settlement);
     }
   }
 
-  void _playEvent(TangleServices services, RoundSnapshot snapshot) {
-    final AudioCue? cue = switch (snapshot.lastEvent) {
-      RoundEvent.gameOver => AudioCue.gameOver,
-      RoundEvent.correct when snapshot.lastEventMilestone => AudioCue.combo,
-      RoundEvent.correct => AudioCue.correct,
-      RoundEvent.wrong || RoundEvent.miss => AudioCue.wrong,
-      RoundEvent.none => null,
+  void _tutorialStep(TanglePlayfield game) {
+    if (!_tutorial) {
+      return;
+    }
+    final int sorted = game.round.objectsSorted;
+    if (sorted >= 4 && game.guide) {
+      game.guide = false;
+    }
+    if (sorted >= 6 && !_tipShown) {
+      _tipShown = true;
+      _showNotice(
+        _Notice(
+          icon: Icons.auto_awesome_rounded,
+          title: Strings.of(context).tutorialPerfect,
+        ),
+        seconds: 5,
+      );
+    }
+    if (sorted >= 10) {
+      _services?.progress.markHintSeen();
+      _tutorial = false;
+    }
+  }
+
+  void _announce(TangleServices services, RoundSnapshot snapshot) {
+    final Strings s = Strings.of(context);
+    final _Notice? notice = switch (snapshot.lastUnlock) {
+      RoundUnlock.color => _Notice(
+        icon: Icons.add_circle_rounded,
+        title: s.newColorTitle(ObjectColor.values[snapshot.activeColors - 1]),
+        body: s.newColorBody,
+        color: TangleColors.sorting[snapshot.activeColors - 1],
+      ),
+      RoundUnlock.lane => _Notice(
+        icon: Icons.view_column_rounded,
+        title: s.newLaneTitle,
+        body: s.newLaneBody,
+        color: TangleColors.sky,
+      ),
+      RoundUnlock.kind when snapshot.lastUnlockedKind != null => _Notice(
+        icon: switch (snapshot.lastUnlockedKind!) {
+          ObjectKind.bomb => Icons.dangerous_rounded,
+          ObjectKind.wild => Icons.auto_awesome_rounded,
+          ObjectKind.chameleon => Icons.change_circle_rounded,
+          ObjectKind.coin => Icons.monetization_on_rounded,
+          ObjectKind.normal => Icons.circle,
+        },
+        title: s.kindTitle(snapshot.lastUnlockedKind!),
+        body: s.kindBody(snapshot.lastUnlockedKind!),
+        color: snapshot.lastUnlockedKind == ObjectKind.bomb
+            ? TangleColors.coral
+            : TangleColors.sun,
+      ),
+      _ => null,
     };
-    if (cue != null) {
-      services.audio.play(cue);
+    if (notice == null) {
+      return;
+    }
+    services.audio.play(AudioCue.unlock);
+    services.haptics.fire(HapticCue.milestone);
+    _showNotice(notice, seconds: 3.6);
+  }
+
+  void _playEvent(TangleServices services, RoundSnapshot snapshot) {
+    switch (snapshot.lastEvent) {
+      case RoundEvent.gameOver:
+        services.audio.play(AudioCue.gameOver);
+        services.haptics.fire(HapticCue.heavy);
+      case RoundEvent.correct:
+        if (snapshot.lastEventMilestone) {
+          services.audio.play(AudioCue.combo);
+          services.haptics.fire(HapticCue.milestone);
+        } else if (snapshot.lastEventPerfect) {
+          services.audio.play(AudioCue.perfect);
+          services.haptics.fire(HapticCue.success);
+        } else {
+          final double rate = 1 + math.min(snapshot.combo, 24) * 0.015;
+          services.audio.play(AudioCue.correct, rate: rate);
+          services.haptics.fire(HapticCue.success);
+        }
+      case RoundEvent.wrong || RoundEvent.miss:
+        services.audio.play(AudioCue.wrong);
+        services.haptics.fire(HapticCue.mistake);
+      case RoundEvent.bomb:
+        services.audio.play(AudioCue.bomb);
+        services.haptics.fire(HapticCue.heavy);
+      case RoundEvent.dodged:
+        services.audio.play(AudioCue.button);
+        services.haptics.fire(HapticCue.tap);
+      case RoundEvent.none:
+        break;
     }
   }
 
@@ -137,8 +358,14 @@ class _GameplayScreenState extends State<GameplayScreen> {
     _settled = false;
     _seenEvent = 0;
     _seenMilestones = 0;
+    _seenUnlock = 0;
+    _seenFever = false;
+    setState(() {
+      _settlement = null;
+      _notice = null;
+    });
     game.restart();
-    services.noteRoundStarted();
+    services.noteRoundStarted(mode: _modeName);
   }
 
   void _use(Booster booster) {
@@ -154,6 +381,7 @@ class _GameplayScreenState extends State<GameplayScreen> {
     services.progress.replaceSave(next);
     game.syncHud();
     services.audio.play(AudioCue.reward);
+    services.haptics.fire(HapticCue.milestone);
   }
 
   Future<void> _continue() async {
@@ -188,6 +416,31 @@ class _GameplayScreenState extends State<GameplayScreen> {
     );
   }
 
+  GameOverDetails _details(PlayerProgress progress, RoundSettlement? done) {
+    if (done == null) {
+      return const GameOverDetails();
+    }
+    final List<MissionStatus> missions = progress.missions();
+    final next = progress.nearestChallenge(done.result);
+    return GameOverDetails(
+      newBest: done.newBest,
+      previousBest: done.previousBest,
+      xpGained: done.xpGained,
+      level: progress.level,
+      xpInto: progress.xpIntoLevel,
+      xpNeed: progress.xpForNext,
+      levelRewards: done.levelRewards,
+      challengesDone: done.challengeIds,
+      missionsDone: <MissionDefinition>[
+        for (final int slot in done.missionsCompleted)
+          if (slot < missions.length) missions[slot].definition,
+      ],
+      nextChallengeId: next?.id,
+      nextChallengeProgress: next?.progress ?? 0,
+      title: _mode == GameMode.daily ? Strings.of(context).dailyRun : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final TanglePlayfield? game = _game;
@@ -195,25 +448,30 @@ class _GameplayScreenState extends State<GameplayScreen> {
     if (game == null || services == null) {
       return const ColoredBox(color: TangleColors.ink);
     }
-    final double width = MediaQuery.sizeOf(context).width;
-    final double horizontal = width < 360 ? 20.0 : 32.0;
+    final Strings s = Strings.of(context);
     final PlayerSave save = services.progress.save;
     final bool rewarded =
         ReleaseFlags.realMoneyAndAds && services.ads.offersRewardedPlacements;
+    final int shownBest = _mode == GameMode.daily
+        ? services.progress.dailyRunBest
+        : save.bestScore;
 
     return Scaffold(
-      backgroundColor: TangleColors.ink,
-      body: SafeArea(
-        child: Stack(
-          children: <Widget>[
-            Column(
+      backgroundColor: game.presentation.background,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: ColoredBox(color: game.presentation.background),
+          ),
+          SafeArea(
+            child: Column(
               children: <Widget>[
                 ValueListenableBuilder<RoundSnapshot>(
                   valueListenable: game.hud,
                   builder: (BuildContext context, RoundSnapshot snapshot, _) {
                     return PlayHud(
                       snapshot: snapshot,
-                      bestScore: save.bestScore,
+                      bestScore: shownBest,
                       onPause: snapshot.isGameOver || snapshot.isPaused
                           ? null
                           : () {
@@ -222,117 +480,197 @@ class _GameplayScreenState extends State<GameplayScreen> {
                             },
                       actions: <HudAction>[
                         for (final Booster booster in boosterCatalog)
-                          if (booster.canUse(game.round, save))
+                          if (_charges(booster, save) > 0)
                             HudAction(
-                              label: booster.label,
-                              onPressed: () => _use(booster),
+                              label: booster.id == 'second_chance'
+                                  ? s.secondChance
+                                  : s.slow,
+                              icon: booster.id == 'second_chance'
+                                  ? Icons.favorite_rounded
+                                  : Icons.slow_motion_video_rounded,
+                              count: _charges(booster, save),
+                              onPressed: booster.canUse(game.round, save)
+                                  ? () => _use(booster)
+                                  : null,
                             ),
                       ],
                     );
                   },
                 ),
-                if (!save.hintSeen)
-                  _HintBanner(onDismiss: services.progress.markHintSeen),
                 Expanded(
-                  child: GameWidget<TanglePlayfield>(
-                    game: game,
-                    autofocus: false,
-                  ),
-                ),
-                ValueListenableBuilder<RoundSnapshot>(
-                  valueListenable: game.hud,
-                  builder: (BuildContext context, RoundSnapshot snapshot, _) {
-                    return Visibility(
-                      visible: !snapshot.isGameOver && !snapshot.isPaused,
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          horizontal,
-                          8,
-                          horizontal,
-                          20,
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned.fill(
+                        child: GameWidget<TanglePlayfield>(
+                          game: game,
+                          autofocus: false,
                         ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 420),
-                            child: TanglePrimaryButton(
-                              label: 'Menu',
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                              },
-                            ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        top: 8,
+                        child: IgnorePointer(
+                          ignoring: _notice == null,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 280),
+                            transitionBuilder:
+                                (Widget child, Animation<double> animation) {
+                                  return SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, -0.6),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                            child: _notice == null
+                                ? const SizedBox.shrink()
+                                : _NoticeCard(
+                                    key: ValueKey<_Notice>(_notice!),
+                                    notice: _notice!,
+                                    onDismiss: () {
+                                      _noticeTimer?.cancel();
+                                      setState(() => _notice = null);
+                                    },
+                                    dismissLabel: s.gotIt,
+                                  ),
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ],
             ),
-            ValueListenableBuilder<RoundSnapshot>(
-              valueListenable: game.hud,
-              builder: (BuildContext context, RoundSnapshot snapshot, _) {
-                if (snapshot.isPaused) {
-                  return PausePanel(
-                    onResume: () {
-                      game.resumeRound();
-                    },
-                    onMenu: () {
-                      Navigator.of(context).pop();
-                    },
-                  );
-                }
-                if (!snapshot.isGameOver) {
-                  return const SizedBox.shrink();
-                }
-                final int coins =
-                    services.progress.lastRoundCoins +
-                    services.progress.lastChallengeCoins;
-                return GameOverPanel(
-                  score: snapshot.score,
-                  bestScore: save.bestScore,
-                  coinsEarned: coins,
-                  onPlayAgain: _playAgain,
+          ),
+          ValueListenableBuilder<RoundSnapshot>(
+            valueListenable: game.hud,
+            builder: (BuildContext context, RoundSnapshot snapshot, _) {
+              if (snapshot.isPaused) {
+                return PausePanel(
+                  onResume: () {
+                    game.resumeRound();
+                  },
                   onMenu: () {
                     Navigator.of(context).pop();
                   },
-                  onContinue: rewarded ? () => _continue() : null,
-                  onDoubleCoins: rewarded ? () => _doubleCoins() : null,
                 );
-              },
-            ),
-          ],
-        ),
+              }
+              if (!snapshot.isGameOver) {
+                return const SizedBox.shrink();
+              }
+              final RoundSettlement? done = _settlement;
+              final int coins =
+                  done?.coinsAwarded ??
+                  services.progress.lastRoundCoins +
+                      services.progress.lastChallengeCoins;
+              return GameOverPanel(
+                score: snapshot.score,
+                bestScore: shownBest,
+                coinsEarned: coins,
+                details: _details(services.progress, done),
+                onPlayAgain: _playAgain,
+                onMenu: () {
+                  Navigator.of(context).pop();
+                },
+                onContinue: rewarded ? () => _continue() : null,
+                onDoubleCoins: rewarded ? () => _doubleCoins() : null,
+              );
+            },
+          ),
+        ],
       ),
     );
   }
+
+  int _charges(Booster booster, PlayerSave save) {
+    return booster.id == 'second_chance'
+        ? save.secondChanceCharges
+        : save.slowMotionCharges;
+  }
 }
 
-class _HintBanner extends StatelessWidget {
-  const _HintBanner({required this.onDismiss});
+class _Notice {
+  _Notice({
+    required this.icon,
+    required this.title,
+    this.body,
+    this.color = TangleColors.sun,
+  });
 
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Color color;
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({
+    required this.notice,
+    required this.onDismiss,
+    required this.dismissLabel,
+    super.key,
+  });
+
+  final _Notice notice;
   final VoidCallback onDismiss;
+  final String dismissLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
-      child: Row(
-        children: <Widget>[
-          const Expanded(
-            child: Text(
-              'Tap the color that matches the front object.',
-              style: TextStyle(
-                color: TangleColors.cream,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+    return Material(
+      color: const Color(0xEE141B3A),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: notice.color, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Row(
+          children: <Widget>[
+            Icon(notice.icon, color: notice.color, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    notice.title,
+                    style: const TextStyle(
+                      color: TangleColors.cream,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  if (notice.body != null)
+                    Text(
+                      notice.body!,
+                      style: const TextStyle(
+                        color: TangleColors.mist,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                ],
               ),
             ),
-          ),
-          TextButton(onPressed: onDismiss, child: const Text('Got it')),
-        ],
+            TextButton(
+              onPressed: onDismiss,
+              child: Text(
+                dismissLabel,
+                style: const TextStyle(
+                  color: TangleColors.sun,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

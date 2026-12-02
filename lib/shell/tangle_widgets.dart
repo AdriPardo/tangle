@@ -1,0 +1,573 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tangle/shell/tangle_colors.dart';
+
+/// Switches looping decoration off. Widget tests turn it off so
+/// `pumpAndSettle` can settle; it never changes rules or input.
+abstract final class AmbientMotion {
+  static bool enabled = true;
+}
+
+/// Night gradient with slow floating shapes in the sorting colors.
+class NightBackground extends StatefulWidget {
+  const NightBackground({required this.child, this.shapes = 9, super.key});
+
+  final Widget child;
+  final int shapes;
+
+  @override
+  State<NightBackground> createState() => _NightBackgroundState();
+}
+
+class _NightBackgroundState extends State<NightBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 24),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (AmbientMotion.enabled) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFF1C2452), TangleColors.inkDeep],
+        ),
+      ),
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _FloatingShapes(_controller, widget.shapes),
+                ),
+              ),
+            ),
+          ),
+          widget.child,
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingShapes extends CustomPainter {
+  _FloatingShapes(this.animation, this.count) : super(repaint: animation);
+
+  final Animation<double> animation;
+  final int count;
+  final Paint _paint = Paint();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final math.Random random = math.Random(7);
+    final double t = animation.value;
+    for (var i = 0; i < count; i++) {
+      final Color color = TangleColors.sorting[i % TangleColors.sorting.length];
+      final double baseX = random.nextDouble();
+      final double baseY = random.nextDouble();
+      final double radius = 10 + random.nextDouble() * 26;
+      final double speed = 0.5 + random.nextDouble();
+      final double phase = random.nextDouble() * math.pi * 2;
+      final double y =
+          ((baseY - t * speed * 0.5) % 1.0) * (size.height + 120) - 60;
+      final double x =
+          baseX * size.width + math.sin(t * math.pi * 2 * speed + phase) * 18;
+      _paint.color = color.withValues(alpha: 0.13);
+      final double angle = t * math.pi * 2 * (i.isEven ? 1 : -1) + phase;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(angle);
+      switch (i % 3) {
+        case 0:
+          canvas.drawCircle(Offset.zero, radius, _paint);
+        case 1:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset.zero,
+                width: radius * 1.8,
+                height: radius * 1.8,
+              ),
+              Radius.circular(radius * 0.4),
+            ),
+            _paint,
+          );
+        default:
+          final Path p = Path()
+            ..moveTo(0, -radius)
+            ..lineTo(radius, radius * 0.8)
+            ..lineTo(-radius, radius * 0.8)
+            ..close();
+          canvas.drawPath(p, _paint);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FloatingShapes oldDelegate) => false;
+}
+
+/// The TANGLE word mark, each letter in a sorting color.
+class TangleLogo extends StatefulWidget {
+  const TangleLogo({required this.size, super.key});
+
+  final double size;
+
+  @override
+  State<TangleLogo> createState() => _TangleLogoState();
+}
+
+class _TangleLogoState extends State<TangleLogo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (AmbientMotion.enabled) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const String word = 'TANGLE';
+    return Semantics(
+      label: word,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (BuildContext context, Widget? child) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (var i = 0; i < word.length; i++)
+                  Transform.translate(
+                    offset: Offset(
+                      0,
+                      math.sin((_controller.value * 2 * math.pi) - i * 0.7) *
+                          widget.size *
+                          0.05,
+                    ),
+                    child: Text(
+                      word[i],
+                      style: TextStyle(
+                        fontSize: widget.size,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                        color: TangleColors.sorting[i % 5],
+                        shadows: <Shadow>[
+                          Shadow(
+                            color: Color.lerp(
+                              TangleColors.sorting[i % 5],
+                              const Color(0xFF000000),
+                              0.55,
+                            )!,
+                            offset: Offset(0, widget.size * 0.08),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Rounded surface card.
+class TangleCard extends StatelessWidget {
+  const TangleCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color = TangleColors.surface,
+    this.border,
+    this.onTap,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final Color? border;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget body = Padding(padding: padding, child: child);
+    return Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: border ?? TangleColors.stroke, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+    );
+  }
+}
+
+/// Gold coin with an amount.
+class CoinPill extends StatelessWidget {
+  const CoinPill({required this.coins, super.key});
+
+  final int coins;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
+      decoration: BoxDecoration(
+        color: const Color(0x66000000),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TangleColors.stroke),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const CoinIcon(size: 24),
+          const SizedBox(width: 6),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: coins.toDouble()),
+            duration: const Duration(milliseconds: 500),
+            builder: (BuildContext context, double value, Widget? child) {
+              return Text(
+                '${value.round()}',
+                style: const TextStyle(
+                  color: TangleColors.cream,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CoinIcon extends StatelessWidget {
+  const CoinIcon({this.size = 20, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFFFFE680), Color(0xFFFFB020)],
+        ),
+        border: Border.all(color: const Color(0xFFC98A00), width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Container(
+        width: size * 0.36,
+        height: size * 0.36,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFC98A00), width: 1.5),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded progress bar.
+class ProgressBar extends StatelessWidget {
+  const ProgressBar({
+    required this.value,
+    this.color = TangleColors.mint,
+    this.height = 10,
+    super.key,
+  });
+
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            const ColoredBox(color: Color(0x55000000)),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: value.clamp(0.0, 1.0)),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOutCubic,
+              builder: (BuildContext context, double v, Widget? child) {
+                return FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: v,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(height),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Level number in a star-ish badge, with an XP bar beside it.
+class LevelBar extends StatelessWidget {
+  const LevelBar({
+    required this.level,
+    required this.into,
+    required this.need,
+    required this.label,
+    super.key,
+  });
+
+  final int level;
+  final int into;
+  final int need;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[TangleColors.grape, Color(0xFF7C3FDB)],
+            ),
+            border: Border.all(color: TangleColors.cream, width: 2),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '$level',
+            style: const TextStyle(
+              color: TangleColors.cream,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                label,
+                style: const TextStyle(
+                  color: TangleColors.mist,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              ProgressBar(
+                value: need <= 0 ? 0 : into / need,
+                color: TangleColors.grape,
+                height: 8,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A round icon button used in the HUD and on page bars.
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({
+    required this.icon,
+    required this.onPressed,
+    required this.tooltip,
+    this.size = 46,
+    this.color = TangleColors.surfaceHigh,
+    this.badge,
+    super.key,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final double size;
+  final Color color;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(
+          opacity: onPressed == null ? 0.4 : 1,
+          child: SizedBox(
+            width: size + 6,
+            height: size + 6,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Positioned(
+                  left: 3,
+                  top: 3,
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: TangleColors.stroke, width: 2),
+                      boxShadow: const <BoxShadow>[
+                        BoxShadow(
+                          color: Color(0x55000000),
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      icon,
+                      color: TangleColors.cream,
+                      size: size * 0.5,
+                    ),
+                  ),
+                ),
+                if (badge != null)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TangleColors.sun,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: TangleColors.ink, width: 2),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: const TextStyle(
+                          color: TangleColors.ink,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Section heading on a dark page.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+      child: Text(
+        text.toUpperCase(),
+        style: const TextStyle(
+          color: TangleColors.mist,
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small color swatch strip for theme previews.
+class SwatchStrip extends StatelessWidget {
+  const SwatchStrip({required this.colors, this.size = 44, super.key});
+
+  final List<Color> colors;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Column(
+          children: <Widget>[
+            for (final Color color in colors)
+              Expanded(child: ColoredBox(color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}

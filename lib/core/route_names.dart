@@ -9,4 +9,5 @@ abstract final class RouteNames {
   static const String shop = '/shop';
   static const String collection = '/collection';
   static const String settings = '/settings';
+  static const String missions = '/missions';
 }

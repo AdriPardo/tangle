@@ -4,11 +4,24 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 
 /// Cues the shell can ask for. Music is a separate bus.
-enum AudioCue { correct, wrong, combo, button, reward, gameOver }
+enum AudioCue {
+  correct,
+  wrong,
+  combo,
+  button,
+  reward,
+  gameOver,
+  perfect,
+  bomb,
+  unlock,
+  levelUp,
+  fever,
+}
 
 /// Playback port. Tests use a recorder. Devices use [AssetAudioOutput].
 abstract interface class AudioOutput {
-  Future<void> playEffect(AudioCue cue, double volume);
+  /// Plays [cue]. [rate] above 1 raises the pitch (used for combo streaks).
+  Future<void> playEffect(AudioCue cue, double volume, {double rate = 1});
 
   Future<void> setMusicVolume(double volume);
 }
@@ -17,7 +30,11 @@ class NullAudioOutput implements AudioOutput {
   const NullAudioOutput();
 
   @override
-  Future<void> playEffect(AudioCue cue, double volume) async {}
+  Future<void> playEffect(
+    AudioCue cue,
+    double volume, {
+    double rate = 1,
+  }) async {}
 
   @override
   Future<void> setMusicVolume(double volume) async {}
@@ -27,11 +44,17 @@ class RecordingAudioOutput implements AudioOutput {
   final List<AudioCue> effects = <AudioCue>[];
   final List<double> effectVolumes = <double>[];
   final List<double> musicVolumes = <double>[];
+  final List<double> rates = <double>[];
 
   @override
-  Future<void> playEffect(AudioCue cue, double volume) async {
+  Future<void> playEffect(
+    AudioCue cue,
+    double volume, {
+    double rate = 1,
+  }) async {
     effects.add(cue);
     effectVolumes.add(volume);
+    rates.add(rate);
   }
 
   @override
@@ -42,20 +65,41 @@ class RecordingAudioOutput implements AudioOutput {
 
 /// Original tones in `assets/audio`. A missing backend disables playback
 /// instead of throwing into the round.
+///
+/// Effects rotate through a small pool of players so fast play does not cut
+/// the previous sound off.
 class AssetAudioOutput implements AudioOutput {
+  static const int _poolSize = 5;
+
   AudioPlayer? _music;
-  AudioPlayer? _effect;
+  final List<AudioPlayer> _pool = <AudioPlayer>[];
+  int _next = 0;
   bool _disabled = false;
 
   @override
-  Future<void> playEffect(AudioCue cue, double volume) async {
+  Future<void> playEffect(
+    AudioCue cue,
+    double volume, {
+    double rate = 1,
+  }) async {
     if (_disabled || volume <= 0) {
       return;
     }
     try {
-      final AudioPlayer player = _effect ??= AudioPlayer();
+      if (_pool.length < _poolSize) {
+        final AudioPlayer created = AudioPlayer();
+        await created.setPlayerMode(PlayerMode.lowLatency);
+        _pool.add(created);
+      }
+      final AudioPlayer player = _pool[_next % _pool.length];
+      _next += 1;
       await player.stop();
       await player.setVolume(volume);
+      if (rate != 1) {
+        await player.setPlaybackRate(rate);
+      } else {
+        await player.setPlaybackRate(1);
+      }
       await player.play(AssetSource('audio/${_file(cue)}.wav'));
     } on Object {
       _disabled = true;
@@ -91,6 +135,11 @@ class AssetAudioOutput implements AudioOutput {
       AudioCue.button => 'button',
       AudioCue.reward => 'reward',
       AudioCue.gameOver => 'game_over',
+      AudioCue.perfect => 'perfect',
+      AudioCue.bomb => 'bomb',
+      AudioCue.unlock => 'unlock',
+      AudioCue.levelUp => 'level_up',
+      AudioCue.fever => 'fever',
     };
   }
 }
@@ -114,16 +163,17 @@ class AudioDirector {
   double musicVolume;
   double effectsVolume;
 
-  void play(AudioCue cue) {
+  /// Plays [cue]. A [rate] above 1 raises the pitch.
+  void play(AudioCue cue, {double rate = 1}) {
     if (effectsVolume <= 0) {
       return;
     }
-    unawaited(_play(cue));
+    unawaited(_play(cue, rate));
   }
 
-  Future<void> _play(AudioCue cue) async {
+  Future<void> _play(AudioCue cue, double rate) async {
     try {
-      await output.playEffect(cue, effectsVolume);
+      await output.playEffect(cue, effectsVolume, rate: rate);
     } on Object {
       // The round must not fail because a speaker is missing.
     }
