@@ -436,6 +436,7 @@ class _GameplayScreenState extends State<GameplayScreen>
       return const GameOverDetails();
     }
     final List<MissionStatus> missions = progress.missions();
+    final List<MissionStatus> weekly = progress.weeklyMissions();
     final next = progress.nearestChallenge(done.result);
     return GameOverDetails(
       newBest: done.newBest,
@@ -450,6 +451,11 @@ class _GameplayScreenState extends State<GameplayScreen>
         for (final int slot in done.missionsCompleted)
           if (slot < missions.length) missions[slot].definition,
       ],
+      weeklyDone: <MissionDefinition>[
+        for (final int slot in done.weeklyCompleted)
+          if (slot < weekly.length) weekly[slot].definition,
+      ],
+      achievementsReached: done.achievementsReached,
       nextChallengeId: next?.id,
       nextChallengeProgress: next?.progress ?? 0,
       title: _mode == GameMode.daily ? Strings.of(context).dailyRun : null,

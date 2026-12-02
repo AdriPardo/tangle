@@ -1,15 +1,230 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
+import 'package:tangle/progression/cosmetics.dart';
+import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/services/audio.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
+import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
-/// The data-driven challenge list. Playing stays on the endless route.
+/// Lifetime achievements (tiered) and one-round challenges, in two tabs.
 class ChallengesScreen extends StatelessWidget {
   const ChallengesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return TanglePage(
+      title: s.achievements,
+      child: DefaultTabController(
+        length: 2,
+        child: Column(
+          children: <Widget>[
+            TabBar(
+              indicatorColor: TangleColors.sun,
+              labelColor: TangleColors.cream,
+              unselectedLabelColor: TangleColors.mist,
+              dividerColor: Colors.transparent,
+              labelStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+              tabs: <Widget>[
+                Tab(text: s.achievements),
+                Tab(text: s.roundChallenges),
+              ],
+            ),
+            const Expanded(
+              child: TabBarView(
+                children: <Widget>[_AchievementsTab(), _ChallengesTab()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AchievementsTab extends StatelessWidget {
+  const _AchievementsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final services = TangleScope.watch(context);
+    final PlayerSave save =
+        services?.progress.save ?? const PlayerSave.initial();
+    final List<AchievementStatus> list = achievementStatuses(save);
+    list.sort((AchievementStatus a, AchievementStatus b) {
+      if (a.claimable != b.claimable) {
+        return a.claimable ? -1 : 1;
+      }
+      if (a.maxed != b.maxed) {
+        return a.maxed ? 1 : -1;
+      }
+      return 0;
+    });
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text(
+            s.achievementsSubtitle,
+            style: const TextStyle(
+              color: TangleColors.mist,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        for (final AchievementStatus a in list) ...<Widget>[
+          _AchievementCard(status: a),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}
+
+class _AchievementCard extends StatelessWidget {
+  const _AchievementCard({required this.status});
+
+  final AchievementStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final services = TangleScope.maybeOf(context);
+    final AchievementDefinition def = status.definition;
+    final int shownTier = status.claimed;
+    final int nextTier = (status.claimed + 1).clamp(1, def.tierCount);
+    final String? nextTitle = status.maxed ? null : def.titleAt(nextTier);
+    return TangleCard(
+      padding: const EdgeInsets.all(12),
+      border: status.claimable ? TangleColors.sun : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                status.maxed
+                    ? Icons.workspace_premium_rounded
+                    : Icons.emoji_events_rounded,
+                color: status.maxed ? TangleColors.gold : TangleColors.sun,
+                size: 28,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  shownTier == 0
+                      ? s.achievementName(def)
+                      : '${s.achievementName(def)} ${tierNumeral(shownTier)}',
+                  style: const TextStyle(
+                    color: TangleColors.cream,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              for (var t = 1; t <= def.tierCount; t++)
+                Padding(
+                  padding: const EdgeInsets.only(left: 3),
+                  child: Icon(
+                    t <= status.claimed
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 16,
+                    color: t <= status.claimed
+                        ? TangleColors.sun
+                        : t <= status.reached
+                        ? TangleColors.mint
+                        : TangleColors.mist,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            status.maxed
+                ? s.maxed
+                : '${s.achievementGoal(def, status.nextTarget)} · '
+                      '${tierNumeral(nextTier)}',
+            style: const TextStyle(
+              color: TangleColors.mist,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (nextTitle != null && cosmeticById(nextTitle) != null)
+            Text(
+              '${s.newTitle}: ${s.cosmeticName(cosmeticById(nextTitle)!)}',
+              style: const TextStyle(
+                color: TangleColors.grape,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          if (!status.maxed) ...<Widget>[
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: ProgressBar(
+                    value: (status.value / status.nextTarget).clamp(0.0, 1.0),
+                    color: status.claimable
+                        ? TangleColors.mint
+                        : TangleColors.sky,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${status.value.clamp(0, status.nextTarget)} / ${status.nextTarget}',
+                  style: const TextStyle(
+                    color: TangleColors.mist,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (status.claimable) ...<Widget>[
+            const SizedBox(height: 10),
+            ChunkyButton(
+              label: '${s.claim} +${def.rewardFor(nextTier)}',
+              icon: Icons.redeem_rounded,
+              tone: ButtonTone.mint,
+              height: 44,
+              fontSize: 16,
+              onPressed: services == null
+                  ? null
+                  : () {
+                      final AchievementClaim claim = services.progress
+                          .claimAchievement(def.id);
+                      if (claim.granted) {
+                        services.audio.play(AudioCue.reward);
+                        services.haptics.fire(HapticCue.milestone);
+                      }
+                    },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChallengesTab extends StatelessWidget {
+  const _ChallengesTab();
 
   @override
   Widget build(BuildContext context) {
@@ -19,102 +234,99 @@ class ChallengesScreen extends StatelessWidget {
         const <String>[];
     final Set<String> done = Set<String>.of(completed);
 
-    return TanglePage(
-      title: s.challenges,
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Row(
-              children: <Widget>[
-                Text(
-                  '${done.length} / ${challengeCatalog.length}',
-                  style: const TextStyle(
-                    color: TangleColors.sun,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: Row(
+            children: <Widget>[
+              Text(
+                '${done.length} / ${challengeCatalog.length}',
+                style: const TextStyle(
+                  color: TangleColors.sun,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ProgressBar(
-                    value: done.length / challengeCatalog.length,
-                    color: TangleColors.sun,
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ProgressBar(
+                  value: done.length / challengeCatalog.length,
+                  color: TangleColors.sun,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              itemCount: challengeCatalog.length,
-              separatorBuilder: (BuildContext context, int index) =>
-                  const SizedBox(height: 8),
-              itemBuilder: (BuildContext context, int index) {
-                final ChallengeDefinition challenge = challengeCatalog[index];
-                final bool complete = done.contains(challenge.id);
-                return TangleCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  color: complete
-                      ? const Color(0xFF1D3B45)
-                      : TangleColors.surface,
-                  border: complete ? TangleColors.mint : null,
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        complete
-                            ? Icons.check_circle_rounded
-                            : Icons.emoji_events_outlined,
-                        color: complete ? TangleColors.mint : TangleColors.sun,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          s.challengeTitle(challenge),
-                          style: const TextStyle(
-                            color: TangleColors.cream,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            itemCount: challengeCatalog.length,
+            separatorBuilder: (BuildContext context, int index) =>
+                const SizedBox(height: 8),
+            itemBuilder: (BuildContext context, int index) {
+              final ChallengeDefinition challenge = challengeCatalog[index];
+              final bool complete = done.contains(challenge.id);
+              return TangleCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                color: complete
+                    ? const Color(0xFF1D3B45)
+                    : TangleColors.surface,
+                border: complete ? TangleColors.mint : null,
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      complete
+                          ? Icons.check_circle_rounded
+                          : Icons.emoji_events_outlined,
+                      color: complete ? TangleColors.mint : TangleColors.sun,
+                      size: 28,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        s.challengeTitle(challenge),
+                        style: const TextStyle(
+                          color: TangleColors.cream,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if (complete)
-                        Text(
-                          s.done,
-                          style: const TextStyle(
-                            color: TangleColors.mint,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        )
-                      else
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            const CoinIcon(size: 18),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${challenge.rewardCoins}',
-                              style: const TextStyle(
-                                color: TangleColors.cream,
-                                fontWeight: FontWeight.w900,
-                              ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (complete)
+                      Text(
+                        s.done,
+                        style: const TextStyle(
+                          color: TangleColors.mint,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      )
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const CoinIcon(size: 18),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${challenge.rewardCoins}',
+                            style: const TextStyle(
+                              color: TangleColors.cream,
+                              fontWeight: FontWeight.w900,
                             ),
-                          ],
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

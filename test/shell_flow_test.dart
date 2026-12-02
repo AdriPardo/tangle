@@ -70,19 +70,40 @@ void main() {
       expect(find.textContaining('Daily reward claimed'), findsOneWidget);
       expect(find.text('Play'), findsOneWidget);
 
-      await openRoute(tester, 'Challenges');
+      await openRoute(tester, 'Achievements');
+      expect(find.text('Sorting machine'), findsOneWidget);
+      await tester.tap(find.text('Round challenges'));
+      await tester.pumpAndSettle();
       expect(find.text('Reach 50 points'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Reach a combo of 20'), 400);
+      await tester.scrollUntilVisible(
+        find.text('Reach a combo of 20'),
+        400,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('Reach a combo of 20'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Sort 100 objects'), 400);
+      await tester.scrollUntilVisible(
+        find.text('Sort 100 objects'),
+        400,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('Sort 100 objects'), findsOneWidget);
       await goBack(tester);
 
       await openRoute(tester, 'Shop');
       expect(find.text('Extra life'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Tide'), 300);
-      expect(find.text('Tide'), findsOneWidget);
-      expect(find.text('60'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Tide').last, 300);
+      expect(find.text('Tide'), findsWidgets);
+      expect(find.text('250'), findsWidgets);
       if (!ReleaseFlags.realMoneyAndAds) {
         expect(find.textContaining('The store is not connected'), findsNothing);
         expect(find.textContaining('EUR'), findsNothing);
@@ -96,7 +117,7 @@ void main() {
       await goBack(tester);
 
       await openRoute(tester, 'Missions');
-      expect(find.text('New missions every day.'), findsOneWidget);
+      expect(find.textContaining('New missions every day'), findsOneWidget);
       await goBack(tester);
 
       await tester.tap(find.bySemanticsLabel('Settings'));

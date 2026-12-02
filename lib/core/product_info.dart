@@ -8,7 +8,7 @@ abstract final class ProductInfo {
 
   /// Current local save version. Version 1 is the first field set and migrates
   /// forward. See `PlayerSave`.
-  static const int saveVersion = 3;
+  static const int saveVersion = 4;
 
   /// Logical design frame. Screens use Flutter constraints, not a fixed canvas.
   static const int referenceWidth = 1080;
