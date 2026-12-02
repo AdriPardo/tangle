@@ -91,7 +91,17 @@ Those URLs are in `privacy_url.txt` and `support_url.txt` for `es-ES` and `en-US
 
 The pages in the repo are `docs/privacy/index.html` and `docs/support/index.html`.
 
-Review contact (first name, last name, phone, email) is not in the repo. `fastlane/metadata/review_information/notes.txt` tells the reviewer there is no demo account. Add the four contact files in that folder before you submit for review yourself. The metadata lane does not submit, so it does not require them.
+The metadata lane does not upload review contact or review notes. Apple rejects a review detail that has notes and no `contactFirstName`, and the contact does not belong in the repo. Before you submit, fill the contact and paste these notes in App Store Connect:
+
+```text
+No demo account is required. TANGLE is an offline portrait game. There is no login, no ads, and no in-app purchase in this version.
+
+How to review: open the app, tap Play, and tap the bin that matches the color of the object at the front of the conveyor. A wrong tap or an object that reaches the end costs a life. Pause freezes the belt. Coins buy cosmetic looks only; they do not change the rules.
+
+No se necesita una cuenta de demostración. TANGLE es un juego vertical sin conexión. Esta versión no tiene inicio de sesión, anuncios ni compras dentro de la app.
+
+Para revisar: abre la app, toca Jugar y toca el cubo del mismo color que el objeto de delante. Un error o un objeto que llega al final cuesta una vida. Pausa congela la cinta. Las monedas solo compran estilos.
+```
 
 Regenerate screenshots from the repo root:
 
@@ -141,6 +151,6 @@ Still yours:
 
 1. Run **iOS metadata** with the live privacy and support URLs above. The pages are already hosted.
 2. In App Store Connect, set the price to Free and choose the countries. The metadata lane does not send a price or a territory list. Confirm the Paid Applications agreement is active.
-3. When you are ready to submit for review, check the content-rights box (the icon and the tones in this repo are the ones shipped), add the review contact files, and submit from App Store Connect. Neither workflow submits for you.
+3. When you are ready to submit for review, check the content-rights box (the icon and the tones in this repo are the ones shipped), enter the review contact, paste the notes above, and submit from App Store Connect. Neither workflow submits for you.
 4. Bump `pubspec.yaml` when the version customers see should change (`1.0.0+1` → `1.1.0+1`). The `+` number is not the TestFlight build number; CI replaces the build number.
 5. Google Play stays manual.
