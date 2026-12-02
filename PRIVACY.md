@@ -2,7 +2,7 @@
 
 Last updated: 2 December 2026.
 
-TANGLE (bundle id `com.tangle.game`) is an offline game. This page is the privacy policy for the first App Store release. Host it at a public URL and paste that URL into App Store Connect.
+TANGLE (bundle id `com.tangleapp.game`) is an offline game. This page is the privacy policy for the first App Store release. Host it at a public URL and paste that URL into App Store Connect.
 
 ## Data we collect
 

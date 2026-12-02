@@ -10,7 +10,7 @@ void main() {
     expect(ProductInfo.tagline, 'A simple game. One more round.');
     expect(ProductInfo.saveVersion, 2);
     expect(ProductInfo.companyName, 'Tangle');
-    expect(ProductInfo.applicationId, 'com.tangle.game');
+    expect(ProductInfo.applicationId, 'com.tangleapp.game');
   });
 
   test('first store release keeps real-money and ads off', () {

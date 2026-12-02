@@ -57,7 +57,7 @@ Connect a phone or start an emulator, then:
 flutter run
 ```
 
-The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangle.game`. The company name is Tangle. The version is `1.0.0` (`1.0.0+1` in `pubspec.yaml`).
+The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangleapp.game`. The company name is Tangle. The version is `1.0.0` (`1.0.0+1` in `pubspec.yaml`).
 
 Desktop, web, and a checked-in Flutter SDK are out of scope. Generate those platforms later only if a decision says so.
 
@@ -100,8 +100,8 @@ lib/game          Flame playfield: belt, objects, containers, tap forwarding
 assets/audio      original generated tones
 assets/branding   source app icon; `dart run flutter_launcher_icons` writes the platform sets
 test              rules, save, services, menu, layout, playfield input
-android           applicationId com.tangle.game, portrait
-ios               bundle id com.tangle.game, iPhone only, portrait
+android           applicationId com.tangleapp.game, portrait
+ios               bundle id com.tangleapp.game, iPhone only, portrait
 Documentation
 ```
 
