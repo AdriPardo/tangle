@@ -1,6 +1,7 @@
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/game/presentation.dart';
 import 'package:tangle/game/tangle_playfield.dart';
 import 'package:tangle/progression/boosters.dart';
@@ -197,7 +198,8 @@ class _GameplayScreenState extends State<GameplayScreen> {
     final double width = MediaQuery.sizeOf(context).width;
     final double horizontal = width < 360 ? 20.0 : 32.0;
     final PlayerSave save = services.progress.save;
-    final bool rewarded = services.ads.offersRewardedPlacements;
+    final bool rewarded =
+        ReleaseFlags.realMoneyAndAds && services.ads.offersRewardedPlacements;
 
     return Scaffold(
       backgroundColor: TangleColors.ink,

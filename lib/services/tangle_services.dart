@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/save_store.dart';
 import 'package:tangle/services/ad_gateway.dart';
@@ -104,13 +105,15 @@ class TangleServices {
         ),
       );
     }
-    adSession.considerInterstitial(
-      policy: adPolicy,
-      adsRemoved: progress.save.adsRemoved,
-      record: () {
-        unawaited(ads.showInterstitial());
-      },
-    );
+    if (ReleaseFlags.realMoneyAndAds) {
+      adSession.considerInterstitial(
+        policy: adPolicy,
+        adsRemoved: progress.save.adsRemoved,
+        record: () {
+          unawaited(ads.showInterstitial());
+        },
+      );
+    }
   }
 }
 

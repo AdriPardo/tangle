@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangle/core/product_info.dart';
+import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/rules/round_config.dart';
 
@@ -10,6 +11,16 @@ void main() {
     expect(ProductInfo.saveVersion, 2);
     expect(ProductInfo.companyName, 'Tangle');
     expect(ProductInfo.applicationId, 'com.tangle.game');
+  });
+
+  test('first store release keeps real-money and ads off', () {
+    expect(
+      ReleaseFlags.realMoneyAndAds,
+      isFalse,
+      reason:
+          'Turn ReleaseFlags on only with StoreKit and an ads SDK, '
+          'then update this test.',
+    );
   });
 
   test('reference layout is a portrait 1080 by 1920 frame', () {

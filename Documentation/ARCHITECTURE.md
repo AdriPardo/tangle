@@ -138,11 +138,11 @@ PlayerSave
 
 ## Platform
 
-- Portrait only. Android `android:screenOrientation="portrait"`. iOS `UISupportedInterfaceOrientations` is portrait for iPhone and iPad. Runtime lock is `DeviceOrientation.portraitUp`, so upside-down is off as well.
-- Company name `Tangle`, product name `TANGLE`, version `0.1.0`.
-- Android `applicationId` and iOS bundle id are `com.tangle.game`. That id is a placeholder. Change it before any store upload. The Android namespace matches the same id. The Kotlin package is `com.tangle.game`.
+- Portrait only. Android `android:screenOrientation="portrait"`. iOS `UISupportedInterfaceOrientations` is portrait. The Xcode target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`). The iPad orientation key stays so compatibility mode is portrait too. Runtime lock is `DeviceOrientation.portraitUp`, so upside-down is off as well.
+- Company name `Tangle`, product name `TANGLE`, version `1.0.0`.
+- Android `applicationId` and iOS bundle id are `com.tangle.game`. The Android namespace matches the same id. The Kotlin package is `com.tangle.game`.
 - Offline. The manifest does not add a network permission for the release app. The debug and profile manifests still allow the Flutter tool's observatory.
-- No ads, IAP, or Firebase SDK. Analytics is a local interface.
+- No ads, IAP, or Firebase SDK. Analytics is a local interface. `ReleaseFlags.realMoneyAndAds` is false, so the shell does not show the euro catalog, the disconnected-store notice, interstitial copy, or rewarded-ad buttons, and it does not call the interstitial gateway. Coin cosmetics stay.
 
 ## Dependencies
 
@@ -160,7 +160,7 @@ Not added: `google_mobile_ads`, `in_app_purchase`, Firebase, Hive, sqflite, shar
 
 ## Tests
 
-- Product name, tagline, save version, company, and the placeholder application id.
+- Product name, tagline, save version, company, and the application id.
 - Reference height is greater than reference width, and the constants are 1080 and 1920. Target frame rate is 60.
 - Route names are `/` (bootstrap), `/menu`, and `/play`.
 - Default round config is +10 points and 3 lives, with a readable crossing time.

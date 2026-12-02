@@ -17,7 +17,7 @@ abstract final class ProductInfo {
   /// Commercial frame-rate target. Flutter follows the display refresh rate.
   static const int targetFrameRate = 60;
 
-  /// Store id placeholder. Replace it before TestFlight or Play upload.
+  /// Android application id and iOS bundle id.
   static const String applicationId = 'com.tangle.game';
 
   static const String companyName = 'Tangle';
