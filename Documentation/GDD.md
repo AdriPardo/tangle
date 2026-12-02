@@ -1,6 +1,6 @@
 # TANGLE — Game Design Document
 
-**Status:** Phase 1 is playable. A round sorts colors at constant speed: +10 for a correct container, one life for a wrong color or a missed object, game over at zero lives. Combos, the difficulty ramp, personal best, and pause are specified below and are not in this build.
+**Status:** Phases 2, 3, and 4 are in this build, plus the offline seams of phase 5. A round scores with combo multipliers, spends a life on a wrong color or a missed object, raises belt speed and tightens the spawn gap on a data schedule, pauses, and keeps a personal best. Coins, challenges, a daily reward, and cosmetics persist in a local JSON file. Analytics, ad policy, and the store catalog are interfaces and data. No ad SDK, purchase SDK, or Firebase is installed. Store upload is still manual.
 **Tagline:** A simple game. One more round.
 **Platforms:** iOS and Android, portrait, one-handed touch.
 **Engine:** Flutter for screens, navigation, and the platform shell. Flame for the playfield. Offline. No backend.
@@ -46,21 +46,19 @@ Initial values, all data-driven later (not hard-coded in controllers):
 | Combo of 10 | score multiplier x3 |
 | Combo of 20 | score multiplier x4 |
 
-Score math lives outside the view. Extra combo milestones must be addable without rewriting the rule object.
-
-Phase 1 applies only the flat +10. The multipliers in the table are Phase 2 and are not applied yet.
+Score math lives on `Round` and `ComboTable`. Extra milestones are added on `RoundConfig`. They do not need a new rule class. A correct sort awards `pointsPerCorrect` (10) times the multiplier for the combo after that sort, so the fifth correct in a row is already x2.
 
 ## 6. Lives and combos
 
 - The player starts with 3 lives.
-- Each mistake spends one life. Phase 1 treats a wrong color and an object that reaches the end unsorted as mistakes, and it does not track a combo. When combos exist, a mistake will also reset the combo.
+- Each mistake spends one life. A wrong color and an object that reaches the end unsorted are both mistakes. Either one resets the combo to 0.
 - Consecutive correct sorts raise the combo.
 - Combo steps produce visible, audible feedback and apply the multiplier.
 - Feedback never delays the next input.
 
 ## 7. Difficulty
 
-Difficulty rises during an endless round, but not by pushing every knob at once. Phase 1 keeps every knob constant: one belt speed and one spawn interval, all three colors active, color matching only. Later phases move the knobs from data. Available knobs:
+Difficulty rises during an endless round, but not by pushing every knob at once. `RoundConfig.difficultySteps` lists a time and the knobs that change at that time. A step that sets only belt speed leaves the spawn interval alone, and the reverse. The default schedule alternates those two families and never changes the color count. Opening values stay 0.25 belt lengths per second and a 1.6 second spawn gap. Available knobs:
 
 - Conveyor speed
 - Spawn interval
@@ -80,7 +78,7 @@ The object model must be able to grow into:
 - Objects that punish a specific action
 - Bonus objects
 
-None of these ship in the first playable. The first playable is color matching only.
+None of these are implemented. `FutureObjectHook` names them so a later object can carry the tag. `Round` does not read it. The playable round is color matching only.
 
 ## 9. Modes
 
@@ -151,7 +149,7 @@ Screens:
 9. Collection
 10. Settings
 
-Phase 0 shipped Bootstrap, Main Menu, and a Gameplay route. Phase 1 keeps that route and shows the round, the HUD, and game over on it. Pause, results, and the meta screens come with the phases that need them. They are not all separate scenes; Pause, Game Over, and Results are states inside the gameplay flow. Phase 1 implements playing and game over only.
+Bootstrap, Main Menu, and Gameplay are routes. Pause and the game-over / results panel are overlays on `/play`. That one panel shows the score, the best score, the coins earned, and the actions. Challenges, Shop, Collection, and Settings are their own routes from the menu. A one-line hint ("Tap the color that matches the front object.") shows until the player dismisses it. The flag is `hintSeen` on the save.
 
 ### Gameplay HUD
 
@@ -167,21 +165,19 @@ Music, correct, wrong, combo, button, reward, game over. Music and effects have 
 
 ## 12. Business model
 
-Free to play. Possible income, only after the core loop is fun:
+Free to play. The catalog and the placement rules are in the build. No ad or purchase SDK is linked, and normal play does not show a fake ad.
 
-- Rewarded ads the player chooses to watch
-- Interstitials between rounds only, frequency capped, never at cold start, never back to back
-- A non-consumable remove-ads purchase (about 3.99 EUR) that removes interstitials and keeps rewarded ads optional
-- Coin packs (about 0.99 / 2.99 / 4.99 EUR)
-- Cosmetic themes (about 1.99–3.99 EUR)
+- Rewarded ads are opt-in. The local gateway completes one only when a debug or test double says so.
+- Interstitials are allowed only between rounds, behind a frequency cap, never during a round, never at cold start, and never back to back.
+- Remove ads is a non-consumable at 3.99 EUR. It removes interstitials and keeps rewarded ads optional.
+- Coin packs are 0.99 / 2.99 / 4.99 EUR.
+- Store cosmetic themes are 1.99 to 3.99 EUR. Coin-priced looks are a separate offline shop.
 
-No subscriptions in the MVP. Prices and products are data. `adsRemoved` in the local save is a display flag only. The store remains the source of truth and must be able to restore purchases.
-
-Rewarded uses under consideration: continue once, double coins, extra daily reward. The reward is granted only after the ad SDK reports completion.
+No subscriptions. Prices live on `storeCatalog`. `adsRemoved` in the save is a local presentation flag. The store has to restore it later. Continue once, double coins, and an extra daily reward are granted only when the gateway reports completion.
 
 ## 13. Analytics hypotheses
 
-Events to support later, behind an interface the rules do not call directly:
+Events, behind `Analytics`. `lib/rules` does not import it. Debug builds log them. Release builds use a no-op until a vendor is chosen:
 
 `session_started`, `game_started`, `game_finished`, `combo_reached`, `challenge_completed`, `reward_claimed`, `ad_impression`, `ad_reward_completed`, `purchase_completed`.
 

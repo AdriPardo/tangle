@@ -19,7 +19,7 @@ Future<void> applyShellChrome() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  return SystemChrome.setPreferredOrientations(
-    const <DeviceOrientation>[DeviceOrientation.portraitUp],
-  );
+  return SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+    DeviceOrientation.portraitUp,
+  ]);
 }

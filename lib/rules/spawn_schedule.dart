@@ -1,18 +1,35 @@
-/// Fixed-interval spawn clock.
+/// Spawn clock. The opening object is placed by the round itself.
 ///
-/// The opening object is placed by the round itself. This clock then comes due
-/// at [interval], [interval] * 2, and so on. [elapsed] and [nextDue] are the
-/// whole schedule: nothing here changes speed or interval over time.
+/// After that, spawns come due at [interval], then again after each gap.
+/// [retarget] changes the gap when a difficulty step says so. Time already
+/// waited still counts toward the new gap.
 class SpawnSchedule {
-  SpawnSchedule({required this.interval}) : nextDue = interval;
+  SpawnSchedule({required double interval})
+    : interval = interval,
+      nextDue = interval;
 
-  final double interval;
+  double interval;
   double elapsed = 0;
   double nextDue;
 
-  void reset() {
+  void reset({double? interval}) {
+    if (interval != null) {
+      this.interval = interval;
+    }
     elapsed = 0;
-    nextDue = interval;
+    nextDue = this.interval;
+  }
+
+  /// Changes the gap between spawns without discarding time already waited.
+  void retarget(double nextInterval) {
+    if (nextInterval <= 0 || nextInterval == interval) {
+      return;
+    }
+    nextDue = nextDue - interval + nextInterval;
+    interval = nextInterval;
+    if (nextDue < elapsed) {
+      nextDue = elapsed;
+    }
   }
 
   /// How many spawns fall due after moving the clock forward by [dt] seconds.

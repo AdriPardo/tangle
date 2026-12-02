@@ -4,15 +4,16 @@ import 'package:tangle/shell/tangle_colors.dart';
 
 /// Dark ink theme with one coral primary action.
 ThemeData tangleTheme() {
-  final ColorScheme scheme = ColorScheme.fromSeed(
-    seedColor: TangleColors.coral,
-    brightness: Brightness.dark,
-  ).copyWith(
-    primary: TangleColors.coral,
-    onPrimary: TangleColors.ink,
-    surface: TangleColors.ink,
-    onSurface: TangleColors.cream,
-  );
+  final ColorScheme scheme =
+      ColorScheme.fromSeed(
+        seedColor: TangleColors.coral,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: TangleColors.coral,
+        onPrimary: TangleColors.ink,
+        surface: TangleColors.ink,
+        onSurface: TangleColors.cream,
+      );
 
   return ThemeData(
     colorScheme: scheme,

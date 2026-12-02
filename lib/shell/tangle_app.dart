@@ -1,28 +1,64 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/product_info.dart';
 import 'package:tangle/core/route_names.dart';
+import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/bootstrap_screen.dart';
+import 'package:tangle/shell/challenges_screen.dart';
+import 'package:tangle/shell/collection_screen.dart';
 import 'package:tangle/shell/gameplay_screen.dart';
 import 'package:tangle/shell/main_menu_screen.dart';
+import 'package:tangle/shell/settings_screen.dart';
+import 'package:tangle/shell/shop_screen.dart';
+import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_theme.dart';
 
 /// Root widget. Bootstrap is the initial route.
-class TangleApp extends StatelessWidget {
-  const TangleApp({super.key});
+class TangleApp extends StatefulWidget {
+  const TangleApp({super.key, this.services});
+
+  /// When set, the app uses this graph instead of opening a platform save.
+  final TangleServices? services;
+
+  @override
+  State<TangleApp> createState() => _TangleAppState();
+}
+
+class _TangleAppState extends State<TangleApp> {
+  late final TangleServices _services = widget.services ?? TangleServices();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.services == null) {
+      unawaited(_services.attachPlatformSave());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: ProductInfo.name,
-      debugShowCheckedModeBanner: false,
-      theme: tangleTheme(),
-      initialRoute: RouteNames.bootstrap,
-      routes: <String, WidgetBuilder>{
-        RouteNames.bootstrap: (BuildContext context) => const BootstrapScreen(),
-        RouteNames.mainMenu: (BuildContext context) => const MainMenuScreen(),
-        RouteNames.gameplay: (BuildContext context) => const GameplayScreen(),
-      },
+    return TangleScope(
+      services: _services,
+      child: MaterialApp(
+        title: ProductInfo.name,
+        debugShowCheckedModeBanner: false,
+        theme: tangleTheme(),
+        initialRoute: RouteNames.bootstrap,
+        routes: <String, WidgetBuilder>{
+          RouteNames.bootstrap: (BuildContext context) =>
+              const BootstrapScreen(),
+          RouteNames.mainMenu: (BuildContext context) => const MainMenuScreen(),
+          RouteNames.gameplay: (BuildContext context) => const GameplayScreen(),
+          RouteNames.challenges: (BuildContext context) =>
+              const ChallengesScreen(),
+          RouteNames.shop: (BuildContext context) => const ShopScreen(),
+          RouteNames.collection: (BuildContext context) =>
+              const CollectionScreen(),
+          RouteNames.settings: (BuildContext context) => const SettingsScreen(),
+        },
+      ),
     );
   }
 }

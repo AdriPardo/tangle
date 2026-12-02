@@ -39,9 +39,6 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: TangleColors.ink,
-      child: SizedBox.expand(),
-    );
+    return const ColoredBox(color: TangleColors.ink, child: SizedBox.expand());
   }
 }

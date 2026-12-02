@@ -1,0 +1,331 @@
+import 'dart:convert';
+
+import 'package:tangle/core/product_info.dart';
+import 'package:tangle/progression/cosmetics.dart';
+
+/// Versioned local profile.
+///
+/// Version 1 stored the original field set. Version 2 adds audio levels, the
+/// first-run hint, booster charges, the daily index, and the container and
+/// background selections. Missing version-2 fields migrate to defaults.
+///
+/// [adsRemoved] is a local presentation flag. The store is the source of truth
+/// and a later restore must overwrite it. This build does not contact a store.
+class PlayerSave {
+  const PlayerSave({
+    required this.saveVersion,
+    required this.coins,
+    required this.bestScore,
+    required this.totalGames,
+    required this.totalPoints,
+    required this.unlockedCosmetics,
+    required this.completedChallenges,
+    required this.selectedTheme,
+    required this.selectedObjectSkin,
+    required this.selectedContainer,
+    required this.selectedBackground,
+    required this.adsRemoved,
+    required this.lastDailyRewardDate,
+    required this.dailyRewardIndex,
+    required this.musicVolume,
+    required this.effectsVolume,
+    required this.hintSeen,
+    required this.secondChanceCharges,
+    required this.slowMotionCharges,
+    this.migrated = false,
+  });
+
+  const PlayerSave.initial()
+    : saveVersion = ProductInfo.saveVersion,
+      coins = 0,
+      bestScore = 0,
+      totalGames = 0,
+      totalPoints = 0,
+      unlockedCosmetics = defaultUnlockedCosmetics,
+      completedChallenges = const <String>[],
+      selectedTheme = CosmeticIds.themeInk,
+      selectedObjectSkin = CosmeticIds.skinClassic,
+      selectedContainer = CosmeticIds.containerClassic,
+      selectedBackground = CosmeticIds.backgroundInk,
+      adsRemoved = false,
+      lastDailyRewardDate = null,
+      dailyRewardIndex = 0,
+      musicVolume = 0.7,
+      effectsVolume = 1,
+      hintSeen = false,
+      secondChanceCharges = 1,
+      slowMotionCharges = 1,
+      migrated = false;
+
+  final int saveVersion;
+  final int coins;
+  final int bestScore;
+  final int totalGames;
+  final int totalPoints;
+  final List<String> unlockedCosmetics;
+  final List<String> completedChallenges;
+  final String selectedTheme;
+  final String selectedObjectSkin;
+  final String selectedContainer;
+  final String selectedBackground;
+  final bool adsRemoved;
+  final String? lastDailyRewardDate;
+  final int dailyRewardIndex;
+  final double musicVolume;
+  final double effectsVolume;
+  final bool hintSeen;
+  final int secondChanceCharges;
+  final int slowMotionCharges;
+
+  /// True when [decode] lifted an older [saveVersion]. Not written to disk.
+  final bool migrated;
+
+  bool owns(String id) => unlockedCosmetics.contains(id);
+
+  PlayerSave copyWith({
+    int? coins,
+    int? bestScore,
+    int? totalGames,
+    int? totalPoints,
+    List<String>? unlockedCosmetics,
+    List<String>? completedChallenges,
+    String? selectedTheme,
+    String? selectedObjectSkin,
+    String? selectedContainer,
+    String? selectedBackground,
+    bool? adsRemoved,
+    String? lastDailyRewardDate,
+    bool clearDailyRewardDate = false,
+    int? dailyRewardIndex,
+    double? musicVolume,
+    double? effectsVolume,
+    bool? hintSeen,
+    int? secondChanceCharges,
+    int? slowMotionCharges,
+  }) {
+    return PlayerSave(
+      saveVersion: ProductInfo.saveVersion,
+      coins: coins ?? this.coins,
+      bestScore: bestScore ?? this.bestScore,
+      totalGames: totalGames ?? this.totalGames,
+      totalPoints: totalPoints ?? this.totalPoints,
+      unlockedCosmetics: unlockedCosmetics ?? this.unlockedCosmetics,
+      completedChallenges: completedChallenges ?? this.completedChallenges,
+      selectedTheme: selectedTheme ?? this.selectedTheme,
+      selectedObjectSkin: selectedObjectSkin ?? this.selectedObjectSkin,
+      selectedContainer: selectedContainer ?? this.selectedContainer,
+      selectedBackground: selectedBackground ?? this.selectedBackground,
+      adsRemoved: adsRemoved ?? this.adsRemoved,
+      lastDailyRewardDate: clearDailyRewardDate
+          ? null
+          : (lastDailyRewardDate ?? this.lastDailyRewardDate),
+      dailyRewardIndex: dailyRewardIndex ?? this.dailyRewardIndex,
+      musicVolume: musicVolume ?? this.musicVolume,
+      effectsVolume: effectsVolume ?? this.effectsVolume,
+      hintSeen: hintSeen ?? this.hintSeen,
+      secondChanceCharges: secondChanceCharges ?? this.secondChanceCharges,
+      slowMotionCharges: slowMotionCharges ?? this.slowMotionCharges,
+    );
+  }
+
+  Map<String, Object?> toJson() {
+    return <String, Object?>{
+      'saveVersion': saveVersion,
+      'coins': coins,
+      'bestScore': bestScore,
+      'totalGames': totalGames,
+      'totalPoints': totalPoints,
+      'unlockedCosmetics': unlockedCosmetics,
+      'completedChallenges': completedChallenges,
+      'selectedTheme': selectedTheme,
+      'selectedObjectSkin': selectedObjectSkin,
+      'selectedContainer': selectedContainer,
+      'selectedBackground': selectedBackground,
+      'adsRemoved': adsRemoved,
+      'lastDailyRewardDate': lastDailyRewardDate,
+      'dailyRewardIndex': dailyRewardIndex,
+      'musicVolume': musicVolume,
+      'effectsVolume': effectsVolume,
+      'hintSeen': hintSeen,
+      'secondChanceCharges': secondChanceCharges,
+      'slowMotionCharges': slowMotionCharges,
+    };
+  }
+
+  String encode() => jsonEncode(toJson());
+
+  static PlayerSave decode(String raw) {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      rethrow;
+    }
+    if (decoded is! Map) {
+      throw const FormatException('save root must be an object');
+    }
+    return fromJson(Map<String, Object?>.from(decoded));
+  }
+
+  static PlayerSave fromJson(Map<String, Object?> json) {
+    if (!json.containsKey('saveVersion') || json['saveVersion'] is! int) {
+      throw const FormatException('saveVersion');
+    }
+    final int version = json['saveVersion']! as int;
+    if (version > ProductInfo.saveVersion) {
+      throw FormatException('saveVersion $version is newer than this build');
+    }
+    final bool migrated = version < ProductInfo.saveVersion;
+    final List<String> unlocked = _unionUnlocked(
+      _stringList(json, 'unlockedCosmetics'),
+    );
+    return PlayerSave(
+      saveVersion: ProductInfo.saveVersion,
+      coins: _nonNegativeInt(json, 'coins'),
+      bestScore: _nonNegativeInt(json, 'bestScore'),
+      totalGames: _nonNegativeInt(json, 'totalGames'),
+      totalPoints: _nonNegativeInt(json, 'totalPoints'),
+      unlockedCosmetics: unlocked,
+      completedChallenges: _stringList(json, 'completedChallenges'),
+      selectedTheme: _ownedSelection(
+        json['selectedTheme'],
+        unlocked,
+        CosmeticIds.themeInk,
+        CosmeticSlot.theme,
+      ),
+      selectedObjectSkin: _ownedSelection(
+        json['selectedObjectSkin'],
+        unlocked,
+        CosmeticIds.skinClassic,
+        CosmeticSlot.objectSkin,
+      ),
+      selectedContainer: _ownedSelection(
+        json['selectedContainer'],
+        unlocked,
+        CosmeticIds.containerClassic,
+        CosmeticSlot.container,
+      ),
+      selectedBackground: _ownedSelection(
+        json['selectedBackground'],
+        unlocked,
+        CosmeticIds.backgroundInk,
+        CosmeticSlot.background,
+      ),
+      adsRemoved: _bool(json, 'adsRemoved'),
+      lastDailyRewardDate: _date(json['lastDailyRewardDate']),
+      dailyRewardIndex: _nonNegativeInt(json, 'dailyRewardIndex'),
+      musicVolume: _volume(json, 'musicVolume', fallback: 0.7),
+      effectsVolume: _volume(json, 'effectsVolume', fallback: 1),
+      hintSeen: _bool(json, 'hintSeen'),
+      secondChanceCharges: _nonNegativeInt(
+        json,
+        'secondChanceCharges',
+        fallback: 1,
+      ),
+      slowMotionCharges: _nonNegativeInt(
+        json,
+        'slowMotionCharges',
+        fallback: 1,
+      ),
+      migrated: migrated,
+    );
+  }
+}
+
+List<String> _unionUnlocked(List<String> parsed) {
+  final List<String> unlocked = List<String>.of(defaultUnlockedCosmetics);
+  for (final String id in parsed) {
+    if (!unlocked.contains(id)) {
+      unlocked.add(id);
+    }
+  }
+  return List<String>.unmodifiable(unlocked);
+}
+
+String _ownedSelection(
+  Object? raw,
+  List<String> unlocked,
+  String fallback,
+  CosmeticSlot slot,
+) {
+  if (raw is! String) {
+    return fallback;
+  }
+  final Cosmetic? cosmetic = cosmeticById(raw);
+  if (cosmetic == null || cosmetic.slot != slot || !unlocked.contains(raw)) {
+    return fallback;
+  }
+  return raw;
+}
+
+int _nonNegativeInt(Map<String, Object?> json, String key, {int fallback = 0}) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return fallback;
+  }
+  final Object? value = json[key];
+  if (value is! int) {
+    throw FormatException(key);
+  }
+  return value < 0 ? 0 : value;
+}
+
+bool _bool(Map<String, Object?> json, String key) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return false;
+  }
+  final Object? value = json[key];
+  if (value is! bool) {
+    throw FormatException(key);
+  }
+  return value;
+}
+
+double _volume(
+  Map<String, Object?> json,
+  String key, {
+  required double fallback,
+}) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return fallback;
+  }
+  final Object? value = json[key];
+  if (value is! num) {
+    throw FormatException(key);
+  }
+  final double volume = value.toDouble();
+  if (volume < 0) {
+    return 0;
+  }
+  if (volume > 1) {
+    return 1;
+  }
+  return volume;
+}
+
+String? _date(Object? value) {
+  if (value == null) {
+    return null;
+  }
+  if (value is! String || value.length != 10) {
+    throw const FormatException('lastDailyRewardDate');
+  }
+  return value;
+}
+
+List<String> _stringList(Map<String, Object?> json, String key) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return const <String>[];
+  }
+  final Object? value = json[key];
+  if (value is! List) {
+    throw FormatException(key);
+  }
+  final List<String> items = <String>[];
+  for (final Object? entry in value) {
+    if (entry is! String) {
+      throw FormatException(key);
+    }
+    items.add(entry);
+  }
+  return List<String>.unmodifiable(items);
+}
