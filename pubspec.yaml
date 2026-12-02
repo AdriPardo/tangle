@@ -23,6 +23,18 @@ dev_dependencies:
     sdk: flutter
   # Analyzer rule set used by `flutter analyze`. Not a runtime dependency.
   flutter_lints: ^6.0.0
+  # Writes the iOS AppIcon set and the Android mipmaps from the source art.
+  # Not a runtime dependency. Regenerate with `dart run flutter_launcher_icons`.
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/branding/app_icon.png
+  min_sdk_android: 24
+  remove_alpha_ios: true
+  # Navy field of the source art. Used only if an iOS icon still has alpha.
+  background_color_ios: "#06142c"
 
 flutter:
   uses-material-design: true

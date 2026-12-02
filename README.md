@@ -47,7 +47,7 @@ flutter doctor
 flutter pub get
 ```
 
-Flame resolves from pub. The lockfile pins Flame **1.38.2**. `material_ui` is the Material library the Flutter 3.50 template uses. `package:flutter/material.dart` is deprecated in that SDK. `flutter_lints` is a dev dependency so `flutter analyze` has a rule set. `path_provider` locates the save file. `audioplayers` plays the original tones in `assets/audio`. There is no ads, IAP, or Firebase package.
+Flame resolves from pub. The lockfile pins Flame **1.38.2**. `material_ui` is the Material library the Flutter 3.50 template uses. `package:flutter/material.dart` is deprecated in that SDK. `flutter_lints` is a dev dependency so `flutter analyze` has a rule set. `path_provider` locates the save file. `audioplayers` plays the original tones in `assets/audio`. `flutter_launcher_icons` is a dev dependency that writes the iOS and Android icons from `assets/branding/app_icon.png`. There is no ads, IAP, or Firebase package.
 
 ## Run
 
@@ -98,6 +98,7 @@ lib/services      analytics, ad policy, store catalog, audio (no vendor SDK)
 lib/shell         bootstrap, menu, HUD, pause, results, meta screens
 lib/game          Flame playfield: belt, objects, containers, tap forwarding
 assets/audio      original generated tones
+assets/branding   source app icon; `dart run flutter_launcher_icons` writes the platform sets
 test              rules, save, services, menu, layout, playfield input
 android           applicationId com.tangle.game, portrait
 ios               bundle id com.tangle.game, iPhone only, portrait
