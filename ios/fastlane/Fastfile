@@ -2,6 +2,7 @@ default_platform(:ios)
 
 require "base64"
 require "fileutils"
+require "open3"
 require "openssl"
 require "securerandom"
 require "shellwords"
@@ -76,6 +77,73 @@ end
 
 PROFILE_NAME = "TANGLE App Store"
 
+# macOS security cannot import an OpenSSL 3 PKCS12 (AES and a SHA-256 MAC).
+# Rewrite it as a legacy p12 before import. The password stays in the environment.
+def openssl3
+  candidates = []
+  if system("command -v brew >/dev/null 2>&1")
+    prefix = `brew --prefix openssl@3 2>/dev/null`.strip
+    candidates << File.join(prefix, "bin/openssl") unless prefix.empty?
+  end
+  candidates.concat([
+    "/opt/homebrew/opt/openssl@3/bin/openssl",
+    "/usr/local/opt/openssl@3/bin/openssl"
+  ])
+  which = `command -v openssl 2>/dev/null`.strip
+  candidates << which unless which.empty?
+  path = candidates.find { |item| File.executable?(item) && openssl3?(item) }
+  if path.nil?
+    UI.user_error!("OpenSSL 3 was not found. Homebrew openssl@3 is required on the runner.")
+  end
+  path
+end
+
+def openssl3?(path)
+  `#{path.shellescape} version 2>/dev/null`.include?("OpenSSL 3")
+end
+
+def legacy_p12(source_path, dest_path)
+  openssl = openssl3
+  pem_path = "#{dest_path}.pem"
+  File.chmod(0o600, source_path)
+  begin
+    # A pipe drops the certificate: pkcs12 -nodes prints bag headers that
+    # pkcs12 -export cannot read from stdin. The PEM stays in RUNNER_TEMP.
+    output, status = Open3.capture2e(
+      openssl, "pkcs12", "-in", source_path, "-nodes",
+      "-passin", "env:IOS_DISTRIBUTION_P12_PASSWORD",
+      "-out", pem_path
+    )
+    unless status.success?
+      UI.user_error!("Could not read the p12. #{output.strip}")
+    end
+    File.chmod(0o600, pem_path)
+    output, status = Open3.capture2e(
+      openssl, "pkcs12", "-export", "-legacy", "-macalg", "sha1",
+      "-keypbe", "PBE-SHA1-3DES", "-certpbe", "PBE-SHA1-3DES",
+      "-in", pem_path, "-out", dest_path,
+      "-passout", "env:IOS_DISTRIBUTION_P12_PASSWORD"
+    )
+    unless status.success? && File.file?(dest_path) && File.size(dest_path) > 64
+      UI.user_error!("Could not rewrite the p12 for macOS. #{output.strip}")
+    end
+    File.chmod(0o600, dest_path)
+  ensure
+    FileUtils.rm_f(pem_path)
+  end
+end
+
+def require_distribution_identity(keychain_name)
+  keychain = FastlaneCore::Helper.keychain_path(keychain_name)
+  output, status = Open3.capture2e(
+    "security", "find-identity", "-v", "-p", "codesigning", keychain
+  )
+  unless status.success? && output.include?("Apple Distribution")
+    UI.user_error!("No Apple Distribution identity in the CI keychain after import.")
+  end
+  UI.message("Apple Distribution identity is in the CI keychain.")
+end
+
 # One Apple Distribution identity, imported from a secret. Never asks Xcode
 # to create an Apple Development certificate.
 def install_distribution_signing(api_key)
@@ -90,28 +158,34 @@ def install_distribution_signing(api_key)
   FileUtils.rm_rf(work)
   FileUtils.mkdir_p(work)
   p12_path = File.join(work, "distribution.p12")
+  legacy_path = File.join(work, "distribution-legacy.p12")
   File.binwrite(p12_path, p12)
   File.chmod(0o600, p12_path)
 
   keychain_name = "tangle-ci"
   keychain_password = SecureRandom.hex(24)
-  create_keychain(
-    name: keychain_name,
-    password: keychain_password,
-    default_keychain: true,
-    unlock: true,
-    timeout: 3600,
-    lock_when_sleeps: false,
-    add_to_search_list: true
-  )
-  import_certificate(
-    certificate_path: p12_path,
-    certificate_password: p12_password,
-    keychain_name: keychain_name,
-    keychain_password: keychain_password,
-    log_output: false
-  )
-  FileUtils.rm_f(p12_path)
+  begin
+    legacy_p12(p12_path, legacy_path)
+    create_keychain(
+      name: keychain_name,
+      password: keychain_password,
+      default_keychain: true,
+      unlock: true,
+      timeout: 3600,
+      lock_when_sleeps: false,
+      add_to_search_list: true
+    )
+    import_certificate(
+      certificate_path: legacy_path,
+      certificate_password: p12_password,
+      keychain_name: keychain_name,
+      keychain_password: keychain_password,
+      log_output: false
+    )
+    require_distribution_identity(keychain_name)
+  ensure
+    FileUtils.rm_f([p12_path, legacy_path])
+  end
 
   get_provisioning_profile(
     api_key: api_key,
@@ -254,11 +328,14 @@ platform :ios do
     end
 
     p12_path = File.join(work, "distribution.p12")
+    modern_path = File.join(work, "distribution-modern.p12")
     key = OpenSSL::PKey.read(File.binread(key_path))
     certificate = OpenSSL::X509::Certificate.new(File.binread(cer))
     pkcs12 = OpenSSL::PKCS12.create(password, "distribution", key, certificate)
-    File.binwrite(p12_path, pkcs12.to_der)
-    File.chmod(0o600, p12_path)
+    File.binwrite(modern_path, pkcs12.to_der)
+    File.chmod(0o600, modern_path)
+    legacy_p12(modern_path, p12_path)
+    FileUtils.rm_f(modern_path)
 
     enc_path = File.join(published, "distribution.p12.enc")
     sh(
