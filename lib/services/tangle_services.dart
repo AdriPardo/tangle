@@ -12,6 +12,7 @@ import 'package:tangle/services/ad_policy.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/services/rewards.dart';
 
 /// The shell's handles for save, audio, analytics, and the ad/store seams.
@@ -27,8 +28,10 @@ class TangleServices {
     AdPolicy? adPolicy,
     RewardService? rewards,
     AdSession? adSession,
+    HapticDirector? haptics,
     bool trackSession = true,
   }) : progress = progress ?? PlayerProgress(),
+       haptics = haptics ?? HapticDirector(),
        analytics = analytics ?? createAnalytics(),
        audio = audio ?? AudioDirector(),
        adPolicy = adPolicy ?? const AdPolicy(),
@@ -56,6 +59,7 @@ class TangleServices {
   final Analytics analytics;
   AdGateway ads;
   final AudioDirector audio;
+  final HapticDirector haptics;
   StoreGateway store;
   final AdPolicy adPolicy;
   final RewardService rewards;
@@ -73,12 +77,14 @@ class TangleServices {
       music: progress.save.musicVolume,
       effects: progress.save.effectsVolume,
     );
+    haptics.enabled = progress.save.hapticsOn;
   }
 
-  void noteRoundStarted() {
+  void noteRoundStarted({String mode = 'endless'}) {
     adSession.noteRoundStarted();
+    progress.noteRoundStart();
     analytics.track(
-      const AnalyticsEvent(name: AnalyticsEvent.gameStarted, mode: 'endless'),
+      AnalyticsEvent(name: AnalyticsEvent.gameStarted, mode: mode),
     );
   }
 

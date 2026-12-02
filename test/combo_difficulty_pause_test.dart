@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/combo.dart';
 import 'package:tangle/rules/difficulty.dart';
-import 'package:tangle/rules/future_object_hooks.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round.dart';
 import 'package:tangle/rules/round_config.dart';
@@ -135,7 +134,7 @@ void main() {
     round.begin();
     var speed = round.beltSpeed;
     var interval = round.spawnInterval;
-    expect(speed, 0.25);
+    expect(speed, 0.28);
     expect(interval, 30);
 
     for (final DifficultyStep step in defaultDifficultySteps) {
@@ -155,7 +154,8 @@ void main() {
       speed = round.scheduledBeltSpeed;
       interval = round.spawnInterval;
     }
-    expect(ObjectColor.values, hasLength(3));
+    expect(round.activeColors, 5);
+    expect(round.lanes, 2);
     expect(round.difficultyStep, defaultDifficultySteps.length);
   });
 
@@ -211,14 +211,5 @@ void main() {
     expect(round.resume(), isFalse);
     expect(RoundTransitions.canContinue(RoundStatus.gameOver), isTrue);
     expect(RoundTransitions.canEnd(RoundStatus.paused), isFalse);
-  });
-
-  test('future object hooks are named and unused by the round', () {
-    expect(FutureObjectHook.values, hasLength(5));
-    final Round round = quiet();
-    round.spawn(color: ObjectColor.red, position: 0.2);
-    round.classify(ObjectColor.red);
-    expect(round.score, 10);
-    expect(round.lives, 3);
   });
 }

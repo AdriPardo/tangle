@@ -1,0 +1,239 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flame/game.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tangle/game/tangle_playfield.dart';
+import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/rules/belt_object.dart';
+import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/services/tangle_services.dart';
+import 'package:tangle/shell/tangle_app.dart';
+import 'package:tangle/shell/tangle_theme.dart';
+
+/// Phone-size previews of the main screens, for design review.
+/// Off unless UI_PREVIEW=1.
+///
+/// ```bash
+/// UI_PREVIEW=1 flutter test test/ui_preview_test.dart
+/// ```
+void main() {
+  final String? out = Platform.environment['UI_PREVIEW_DIR'];
+  final bool on = Platform.environment['UI_PREVIEW'] == '1';
+  final String dir = out ?? 'build/ui_preview';
+  final String lang = Platform.environment['UI_PREVIEW_LANG'] ?? 'es';
+
+  Future<void> fonts(WidgetTester tester) async {
+    final String root = Platform.environment['FLUTTER_ROOT']!;
+    final String base = '$root/bin/cache/artifacts/material_fonts';
+    await tester.runAsync(() async {
+      for (final String name in <String>[
+        'Roboto-Regular.ttf',
+        'Roboto-Medium.ttf',
+        'Roboto-Bold.ttf',
+        'Roboto-Black.ttf',
+      ]) {
+        final Uint8List bytes = File('$base/$name').readAsBytesSync();
+        await ui.loadFontFromList(bytes, fontFamily: 'Roboto');
+        await ui.loadFontFromList(bytes, fontFamily: 'Ahem');
+      }
+      await ui.loadFontFromList(
+        File('$base/MaterialIcons-Regular.otf').readAsBytesSync(),
+        fontFamily: 'MaterialIcons',
+      );
+    });
+  }
+
+  Future<TangleServices> boot(WidgetTester tester, {PlayerSave? save}) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final TangleServices services = TangleServices(
+      progress: PlayerProgress(initial: save),
+      trackSession: false,
+    );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        child: TangleApp(
+          services: services,
+          theme: tangleTheme(fontFamily: 'Roboto'),
+          locale: Locale(lang),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    return services;
+  }
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    final RenderRepaintBoundary boundary = tester
+        .renderObject<RenderRepaintBoundary>(
+          find.byType(RepaintBoundary).first,
+        );
+    final ui.Image image = (await tester.runAsync(
+      () => boundary.toImage(pixelRatio: 2),
+    ))!;
+    final ByteData? data = await tester.runAsync<ByteData?>(
+      () => image.toByteData(format: ui.ImageByteFormat.png),
+    );
+    image.dispose();
+    final File file = File('$dir/${lang}_$name.png');
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(data!.buffer.asUint8List());
+  }
+
+  TanglePlayfield playfield(WidgetTester tester) {
+    return tester
+        .widget<GameWidget<TanglePlayfield>>(
+          find.byType(GameWidget<TanglePlayfield>),
+        )
+        .game!;
+  }
+
+  /// Plays the round forward perfectly without rendering, sorting each lead
+  /// object late (in the perfect zone) and letting bombs pass.
+  void autoplay(TanglePlayfield game, double seconds) {
+    var pointer = 1000;
+    for (double t = 0; t < seconds; t += 0.02) {
+      game.update(0.02);
+      final BeltObject? lead = game.round.lead;
+      if (lead != null &&
+          lead.kind != ObjectKind.bomb &&
+          lead.position > 0.74) {
+        game.pressContainer(pointer, lead.color);
+        game.releasePointer(pointer);
+        pointer += 1;
+      }
+    }
+  }
+
+  const PlayerSave veteran = PlayerSave(
+    saveVersion: 3,
+    coins: 640,
+    bestScore: 2380,
+    totalGames: 24,
+    totalPoints: 22000,
+    unlockedCosmetics: <String>[
+      'theme.ink',
+      'skin.classic',
+      'container.classic',
+      'background.ink',
+      'theme.tide',
+      'theme.noir',
+    ],
+    completedChallenges: <String>[
+      'score.50',
+      'score.100',
+      'combo.5',
+      'games.1',
+    ],
+    selectedTheme: 'theme.ink',
+    selectedObjectSkin: 'skin.classic',
+    selectedContainer: 'container.classic',
+    selectedBackground: 'background.ink',
+    adsRemoved: false,
+    lastDailyRewardDate: null,
+    dailyRewardIndex: 0,
+    musicVolume: 0.7,
+    effectsVolume: 1,
+    hintSeen: true,
+    secondChanceCharges: 2,
+    slowMotionCharges: 1,
+    xp: 520,
+    bestCombo: 34,
+    levelRewardsClaimed: 5,
+  );
+
+  testWidgets('menu', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await shot(tester, '01_menu');
+  });
+
+  testWidgets('first round with tutorial', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester);
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await shot(tester, '02_tutorial');
+  });
+
+  testWidgets('late round with two belts and five colors', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final TanglePlayfield game = playfield(tester);
+    autoplay(game, 62);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await shot(tester, '03_second_belt');
+    autoplay(game, 100);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await shot(tester, '04_five_colors');
+  });
+
+  testWidgets('results', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final TanglePlayfield game = playfield(tester);
+    autoplay(game, 70);
+    for (var i = 0; i < 3; i++) {
+      game.round.objects.clear();
+      game.round.spawn(color: ObjectColor.red, position: 0.3);
+      game.pressContainer(9000 + i, ObjectColor.blue);
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await shot(tester, '05_results');
+  });
+
+  testWidgets('pause', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Pausa' : 'Pause'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await shot(tester, '06_pause');
+  });
+
+  testWidgets('shop and missions', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran);
+    await tester.tap(find.text(lang == 'es' ? 'Tienda' : 'Shop'));
+    await tester.pumpAndSettle();
+    await shot(tester, '07_shop');
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Atrás' : 'Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(lang == 'es' ? 'Misiones' : 'Missions'));
+    await tester.pumpAndSettle();
+    await shot(tester, '08_missions');
+  });
+}

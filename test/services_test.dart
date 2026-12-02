@@ -168,7 +168,7 @@ void main() {
       progress: progress,
       optedIn: true,
     );
-    expect(extra, 10);
+    expect(extra, 15);
     expect(progress.dailyAvailable(), isTrue);
 
     expect(

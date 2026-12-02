@@ -1,69 +1,275 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/services/audio.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 
-/// The coral action used by the shell.
-class TanglePrimaryButton extends StatelessWidget {
-  const TanglePrimaryButton({
+/// Color pair of a chunky button: the face and the darker lip under it.
+class ButtonTone {
+  const ButtonTone(this.face, this.lip, this.text);
+
+  final Color face;
+  final Color lip;
+  final Color text;
+
+  static const ButtonTone sun = ButtonTone(
+    TangleColors.sun,
+    TangleColors.sunDeep,
+    TangleColors.ink,
+  );
+  static const ButtonTone mint = ButtonTone(
+    TangleColors.mint,
+    TangleColors.mintDeep,
+    TangleColors.ink,
+  );
+  static const ButtonTone sky = ButtonTone(
+    TangleColors.sky,
+    TangleColors.skyDeep,
+    TangleColors.cream,
+  );
+  static const ButtonTone coral = ButtonTone(
+    TangleColors.coral,
+    Color(0xFFC93556),
+    TangleColors.cream,
+  );
+  static const ButtonTone night = ButtonTone(
+    TangleColors.surfaceHigh,
+    Color(0xFF1A2250),
+    TangleColors.cream,
+  );
+}
+
+/// A raised, rounded casual-game button. It sinks into its lip when pressed,
+/// plays the button cue, and gives a light tap of haptics.
+class ChunkyButton extends StatefulWidget {
+  const ChunkyButton({
     required this.label,
     required this.onPressed,
+    this.icon,
+    this.tone = ButtonTone.sun,
+    this.height = 60,
+    this.fontSize = 20,
+    this.expand = true,
+    this.badge,
     super.key,
   });
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final ButtonTone tone;
+  final double height;
+  final double fontSize;
+  final bool expand;
+
+  /// A small count shown in a red dot at the top right, or null.
+  final int? badge;
+
+  @override
+  State<ChunkyButton> createState() => _ChunkyButtonState();
+}
+
+class _ChunkyButtonState extends State<ChunkyButton> {
+  bool _down = false;
+
+  static const double _lip = 6;
+
+  void _set(bool down) {
+    if (_down != down && mounted) {
+      setState(() => _down = down);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: () => _press(context, onPressed),
-        child: Text(label),
+    final bool enabled = widget.onPressed != null;
+    final ButtonTone tone = widget.tone;
+    final double offset = _down ? _lip - 2 : 0;
+    final Widget content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        if (widget.icon != null) ...<Widget>[
+          Icon(widget.icon, color: tone.text, size: widget.fontSize + 4),
+          if (widget.label.isNotEmpty) const SizedBox(width: 8),
+        ],
+        if (widget.label.isNotEmpty)
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tone.text,
+                fontSize: widget.fontSize,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+      ],
+    );
+    final Widget button = Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _set(true) : null,
+        onTapCancel: enabled ? () => _set(false) : null,
+        onTapUp: enabled ? (_) => _set(false) : null,
+        onTap: enabled ? () => _press(context, widget.onPressed!) : null,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: SizedBox(
+            height: widget.height + _lip,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Positioned.fill(
+                  top: _lip,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: tone.lip,
+                      borderRadius: BorderRadius.circular(widget.height * 0.36),
+                      boxShadow: const <BoxShadow>[
+                        BoxShadow(
+                          color: Color(0x55000000),
+                          blurRadius: 10,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 60),
+                  left: 0,
+                  right: 0,
+                  top: offset,
+                  height: widget.height,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(widget.height * 0.36),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Color.lerp(tone.face, const Color(0xFFFFFFFF), 0.18)!,
+                          tone.face,
+                        ],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Center(child: content),
+                    ),
+                  ),
+                ),
+                if (widget.badge != null && widget.badge! > 0)
+                  Positioned(
+                    right: -4,
+                    top: -6 + offset,
+                    child: CountBadge(count: widget.badge!),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!widget.expand) {
+      return button;
+    }
+    return SizedBox(width: double.infinity, child: button);
+  }
+}
+
+/// Red count dot.
+class CountBadge extends StatelessWidget {
+  const CountBadge({required this.count, super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: TangleColors.coral,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: TangleColors.cream, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          color: TangleColors.cream,
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+        ),
       ),
     );
   }
 }
 
-/// A cream outline action. Used for secondary routes and pause.
-class TangleSecondaryButton extends StatelessWidget {
-  const TangleSecondaryButton({
+/// The big sunny action used by the shell.
+class TanglePrimaryButton extends StatelessWidget {
+  const TanglePrimaryButton({
     required this.label,
     required this.onPressed,
+    this.icon,
     super.key,
   });
 
   final String label;
   final VoidCallback onPressed;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: () => _press(context, onPressed),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: TangleColors.cream,
-          side: const BorderSide(color: TangleColors.mist, width: 1.5),
-          minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
-        ),
-        child: Text(label),
-      ),
+    return ChunkyButton(
+      label: label,
+      icon: icon,
+      onPressed: onPressed,
+      height: 64,
+      fontSize: 22,
+    );
+  }
+}
+
+/// A quieter night-blue action. Used for secondary routes and pause.
+class TangleSecondaryButton extends StatelessWidget {
+  const TangleSecondaryButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChunkyButton(
+      label: label,
+      icon: icon,
+      onPressed: onPressed,
+      tone: ButtonTone.night,
+      height: 52,
+      fontSize: 17,
     );
   }
 }
 
 void _press(BuildContext context, VoidCallback onPressed) {
-  TangleScope.maybeOf(context)?.audio.play(AudioCue.button);
+  final services = TangleScope.maybeOf(context);
+  services?.audio.play(AudioCue.button);
+  services?.haptics.fire(HapticCue.tap);
   onPressed();
 }

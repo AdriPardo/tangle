@@ -11,6 +11,10 @@ enum ChallengeKind {
   scoreWithin,
   scoreWithMistakes,
   gamesPlayed,
+  perfectSorts,
+  bombsDodged,
+  fevers,
+  surviveSeconds,
 }
 
 class ChallengeDefinition {
@@ -264,6 +268,55 @@ const List<ChallengeDefinition> challengeCatalog = <ChallengeDefinition>[
     target: 15,
     rewardCoins: 30,
   ),
+  ChallengeDefinition(
+    id: 'perfect.10',
+    title: 'Make 10 perfect sorts in one round',
+    kind: ChallengeKind.perfectSorts,
+    target: 10,
+    rewardCoins: 20,
+  ),
+  ChallengeDefinition(
+    id: 'perfect.30',
+    title: 'Make 30 perfect sorts in one round',
+    kind: ChallengeKind.perfectSorts,
+    target: 30,
+    rewardCoins: 40,
+  ),
+  ChallengeDefinition(
+    id: 'bombs.3',
+    title: 'Let 3 bombs pass in one round',
+    kind: ChallengeKind.bombsDodged,
+    target: 3,
+    rewardCoins: 25,
+  ),
+  ChallengeDefinition(
+    id: 'fever.1',
+    title: 'Reach fever',
+    kind: ChallengeKind.fevers,
+    target: 1,
+    rewardCoins: 20,
+  ),
+  ChallengeDefinition(
+    id: 'fever.3',
+    title: 'Reach fever 3 times in one round',
+    kind: ChallengeKind.fevers,
+    target: 3,
+    rewardCoins: 45,
+  ),
+  ChallengeDefinition(
+    id: 'survive.60',
+    title: 'Reach the second belt',
+    kind: ChallengeKind.surviveSeconds,
+    target: 60,
+    rewardCoins: 25,
+  ),
+  ChallengeDefinition(
+    id: 'survive.150',
+    title: 'Reach the fifth color',
+    kind: ChallengeKind.surviveSeconds,
+    target: 150,
+    rewardCoins: 50,
+  ),
 ];
 
 ChallengeDefinition? challengeById(String id) {
@@ -293,6 +346,10 @@ bool challengeMet(
       result.score >= challenge.target &&
           result.mistakes <= (challenge.maxMistakes ?? 0),
     ChallengeKind.gamesPlayed => totalGames >= challenge.target,
+    ChallengeKind.perfectSorts => result.perfectSorts >= challenge.target,
+    ChallengeKind.bombsDodged => result.bombsDodged >= challenge.target,
+    ChallengeKind.fevers => result.feversReached >= challenge.target,
+    ChallengeKind.surviveSeconds => result.durationSeconds >= challenge.target,
   };
 }
 

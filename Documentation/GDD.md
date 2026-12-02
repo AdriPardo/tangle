@@ -58,27 +58,36 @@ Score math lives on `Round` and `ComboTable`. Extra milestones are added on `Rou
 
 ## 7. Difficulty
 
-Difficulty rises during an endless round, but not by pushing every knob at once. `RoundConfig.difficultySteps` lists a time and the knobs that change at that time. A step that sets only belt speed leaves the spawn interval alone, and the reverse. The default schedule alternates those two families and never changes the color count. Opening values stay 0.25 belt lengths per second and a 1.6 second spawn gap. Available knobs:
+Difficulty rises during an endless round, and something new shows up every 15 to 30 seconds so the round keeps changing. `RoundConfig.difficultySteps` lists a time and the one thing that changes then. A step can set belt speed, the spawn gap, the number of active colors, the number of belts, or unlock a special object. The default schedule never changes two of them at once. Opening values are 0.28 belt lengths per second and a 1.4 second spawn gap.
 
-- Conveyor speed
-- Spawn interval
-- Time left to react
-- How many colors are active
-- Rule complexity (reserved for later objects)
+| Time | What changes |
+|---:|---|
+| 8 s / 16 s | Faster belt, then a tighter gap |
+| 25 s | Wild objects |
+| 38 s | Fourth color (green) and its container |
+| 60 s | A second belt, 30% faster than the first |
+| 78 s | Bombs |
+| 105 s | Coin objects |
+| 125 s | Chameleons |
+| 150 s | Fifth color (purple) |
+| 170 s to 300 s | Speed and gap tighten in turns |
+
+A new color always adds a container on the right, and the next object uses it. Each novelty shows a short banner with one line of rules. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
+
+With two belts, the lead object is the one closest to the end as a fraction of its belt, across both belts. An object on the faster right belt can overtake one on the left, so the player has to watch both.
 
 Difficulty steps are data, so tuning does not require a code change.
 
-## 8. Future object rules
+## 8. Objects and scoring extras
 
-The object model must be able to grow into:
+Every color also carries a symbol (circle, square, triangle, plus, star) on the object and on its container, so the game stays readable without color vision.
 
-- Special shapes
-- Objects that change color
-- Objects that need two conditions
-- Objects that punish a specific action
-- Bonus objects
-
-None of these are implemented. `FutureObjectHook` names them so a later object can carry the tag. `Round` does not read it. The playable round is color matching only.
+- **Wild:** any container is correct and it scores double.
+- **Bomb:** do not tap it. Letting it leave the belt is worth 5 points and keeps the combo. Tapping it costs a life.
+- **Chameleon:** switches to another color at 45% of the belt. A dot shows the color it will become.
+- **Coin:** a normal object that also gives one coin.
+- **Perfect:** a correct sort in the last 32% of the belt (the brighter zone) adds 5 base points before the multiplier.
+- **Fever:** every 15 correct in a row starts 6 seconds of double points. Any mistake ends it.
 
 ## 9. Modes
 
@@ -92,6 +101,10 @@ The main mode and the MVP:
 - Running score
 - Personal best
 - Game over when lives hit zero
+
+### Daily run
+
+The same endless round for everyone on a given date: the random seed comes from the local date. It keeps its own best for the day and does not touch the endless personal best.
 
 ### Challenges
 
@@ -123,14 +136,24 @@ Cosmetics never change speed, score, or lives.
 
 ### Daily rewards
 
-A configurable sequence. The claim uses the device's local date and handles the day changing. Skipping a claim never blocks play.
+A seven-day streak calendar (15, 20, 25, 35, 45, 60, 120 coins). Claiming on consecutive local days walks the calendar; missing a day starts again from day 1. Day 7 also grants one charge of each booster. Skipping a claim never blocks play.
+
+### Daily missions
+
+Three missions a day, one from each difficulty tier, picked from the local date so they are the same on every device. Some count across every round of the day (rounds played, objects sorted, perfect sorts, bombs let through, objects of one color), others keep the best round (score, combo, seconds survived). A finished mission is claimed by hand for coins and 25 XP.
+
+### Levels
+
+Each finished round gives XP (10, plus score / 40, plus half the objects sorted). Level `n` to `n + 1` costs `60 + 30 × (n − 1)` XP. Each level pays coins, every second level a Slow Motion charge, every fourth an Extra Life charge, and some levels unlock looks (Noir at 3, Lagoon at 6, Star objects at 8, Solar at 10). Noir, Lagoon, and Solar stay in the store catalog for a later paid release, but while real money is off they are level rewards, so nothing in the game is a dead end.
 
 ### Boosters
 
 Two boosters, implemented behind a shared interface so more can be added:
 
-- **Second Chance** — restore one life, once per round
-- **Slow Motion** — temporarily reduce gameplay speed
+- **Second Chance** (shown as Extra Life) — restore one life, once per round. 80 coins in the shop
+- **Slow Motion** — temporarily reduce gameplay speed. 50 coins in the shop
+
+Boosters also come from levels and the day-7 daily reward.
 
 ## 11. Presentation
 
@@ -149,7 +172,13 @@ Screens:
 9. Collection
 10. Settings
 
-Bootstrap, Main Menu, and Gameplay are routes. Pause and the game-over / results panel are overlays on `/play`. That one panel shows the score, the best score, the coins earned, and the actions. Challenges, Shop, Collection, and Settings are their own routes from the menu. A one-line hint ("Tap the color that matches the front object.") shows until the player dismisses it. The flag is `hintSeen` on the save.
+Bootstrap, Main Menu, and Gameplay are routes. Pause and the results panel are overlays on `/play`. There is no Menu button during play: leaving goes through Pause, so a stray thumb cannot end a round. The game pauses itself when the app goes to the background.
+
+The results panel counts the score up, celebrates a new best, says "only N points from your best" when the player was close, and lists coins, XP, level-ups, finished challenges, finished missions, and the progress of the nearest unfinished challenge. Play again is the biggest button.
+
+Challenges, Missions, Shop, Collection (shown as Looks), and Settings are their own routes from the menu. The menu shows level and XP, coins, the daily calendar, the missions tile, and the daily run tile. The first-round tutorial flag is `hintSeen` on the save. Settings can reset it.
+
+All player-facing text is in Spanish and English (`lib/shell/strings.dart`), following the device language.
 
 ### Gameplay HUD
 
@@ -159,9 +188,13 @@ Score, personal best, lives, combo, pause, the conveyor, and the containers. The
 
 Spawn, travel, correct sort, wrong sort, lost life, combo step, game over, rewards. Animation never blocks input.
 
-### Audio
+### Look
 
-Music, correct, wrong, combo, button, reward, game over. Music and effects have separate volume controls.
+Night-blue field with a gradient, chunky raised buttons, floating shapes in the menu, and a word mark in the five sorting colors. Objects have a shadow, a highlight, and their color symbol. Containers are raised and squash when an object lands. A correct sort flies the object into its container with a burst of particles and a floating score. The lead object has a pulsing ring.
+
+### Audio and haptics
+
+Music, correct (pitch rises with the combo), perfect, wrong, bomb, combo, fever, unlock, level up, button, reward, game over. Effects rotate through a pool of players so fast play does not cut sounds off. Music and effects have separate volume controls. Vibration: a light tap on a correct sort, medium on a milestone, heavy on a mistake, and an on/off switch in Settings.
 
 ## 12. Business model
 

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/shell/shell_chrome.dart';
 import 'package:tangle/shell/tangle_colors.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
 /// Applies portrait chrome, then opens the main menu.
 ///
@@ -39,6 +40,9 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(color: TangleColors.ink, child: SizedBox.expand());
+    return const ColoredBox(
+      color: TangleColors.inkDeep,
+      child: Center(child: TangleLogo(size: 56)),
+    );
   }
 }

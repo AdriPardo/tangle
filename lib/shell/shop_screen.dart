@@ -6,71 +6,121 @@ import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/shop.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
+import 'package:tangle/services/haptics.dart';
+import 'package:tangle/shell/cosmetic_tile.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
+import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_scope.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
-/// Coin cosmetics. The euro catalog is included only when
+/// Boosters and looks for coins. The euro catalog is included only when
 /// [ReleaseFlags.realMoneyAndAds] is on.
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
     final services = TangleScope.watch(context);
-    final save = services?.progress.save ?? const PlayerSave.initial();
-    final List<Cosmetic> forCoins = <Cosmetic>[
-      for (final Cosmetic cosmetic in cosmeticCatalog)
-        if (cosmetic.soldForCoins) cosmetic,
-    ];
+    final PlayerSave save =
+        services?.progress.save ?? const PlayerSave.initial();
+
+    Widget boosterRow(BoosterItem item) {
+      final int price = boosterPrice(item);
+      final bool life = item == BoosterItem.secondChance;
+      final int have = life ? save.secondChanceCharges : save.slowMotionCharges;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TangleCard(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: TangleColors.sky,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  life
+                      ? Icons.favorite_rounded
+                      : Icons.slow_motion_video_rounded,
+                  color: TangleColors.cream,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      life ? s.secondChance : s.slow,
+                      style: const TextStyle(
+                        color: TangleColors.cream,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '${life ? s.secondChanceDetail : s.slowDetail} ${s.youHave(have)}.',
+                      style: const TextStyle(
+                        color: TangleColors.mist,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _PriceButton(
+                label: '$price',
+                enabled: save.coins >= price && services != null,
+                onPressed: () {
+                  if (services?.progress.buyBoosterCharge(item) ?? false) {
+                    services?.audio.play(AudioCue.reward);
+                    services?.haptics.fire(HapticCue.success);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return TanglePage(
-      title: 'Shop',
+      title: s.shop,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: <Widget>[
-          Text(
-            'Coins ${save.coins}',
-            style: const TextStyle(
-              color: TangleColors.cream,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Looks only. Nothing here changes score, speed, or lives.',
-            style: TextStyle(color: TangleColors.mist, fontSize: 14),
-          ),
-          const SizedBox(height: 16),
-          for (final Cosmetic cosmetic in forCoins) ...<Widget>[
-            _CoinRow(
-              cosmetic: cosmetic,
-              owned: save.owns(cosmetic.id),
-              onBuy: services == null
-                  ? null
-                  : () {
-                      final ShopResult result = buyCosmetic(save, cosmetic.id);
-                      if (!result.purchased) {
-                        return;
-                      }
-                      services.progress.replaceSave(result.save);
-                      services.audio.play(AudioCue.reward);
-                    },
-            ),
-            const SizedBox(height: 8),
+          SectionTitle(s.boosters),
+          boosterRow(BoosterItem.secondChance),
+          boosterRow(BoosterItem.slowMotion),
+          for (final CosmeticSlot slot in CosmeticSlot.values) ...<Widget>[
+            SectionTitle(slotTitle(s, slot)),
+            for (final Cosmetic cosmetic in cosmeticCatalog)
+              if (cosmetic.slot == slot && !cosmetic.ownedByDefault)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: CosmeticTile(
+                    cosmetic: cosmetic,
+                    action: _action(context, s, save, cosmetic),
+                  ),
+                ),
           ],
-          if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
-            const SizedBox(height: 16),
-            const Text(
-              'Store',
-              style: TextStyle(
-                color: TangleColors.cream,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+            child: Text(
+              s.shopNote,
+              style: const TextStyle(color: TangleColors.mist, fontSize: 13),
             ),
-            const SizedBox(height: 8),
+          ),
+          if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
+            SectionTitle(s.store),
             const Text(
               'The store is not connected. Prices are catalog data. '
               'Remove-ads is a local flag until the store restores it. '
@@ -98,67 +148,79 @@ class ShopScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _action(
+    BuildContext context,
+    Strings s,
+    PlayerSave save,
+    Cosmetic cosmetic,
+  ) {
+    final services = TangleScope.maybeOf(context);
+    if (save.owns(cosmetic.id)) {
+      return Text(
+        s.owned,
+        style: const TextStyle(
+          color: TangleColors.mint,
+          fontWeight: FontWeight.w900,
+        ),
+      );
+    }
+    final int? price = cosmetic.coinPrice;
+    if (price == null) {
+      final int? level = cosmetic.unlockLevel;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.lock_rounded, color: TangleColors.grape, size: 18),
+          const SizedBox(width: 4),
+          Text(
+            level == null ? s.store : s.unlockAtLevel(level),
+            style: const TextStyle(
+              color: TangleColors.grape,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      );
+    }
+    return _PriceButton(
+      label: '$price',
+      enabled: save.coins >= price && services != null,
+      onPressed: () {
+        final ShopResult result = buyCosmetic(save, cosmetic.id);
+        if (!result.purchased || services == null) {
+          return;
+        }
+        services.progress.replaceSave(selectCosmetic(result.save, cosmetic.id));
+        services.audio.play(AudioCue.reward);
+        services.haptics.fire(HapticCue.success);
+      },
+    );
+  }
 }
 
-class _CoinRow extends StatelessWidget {
-  const _CoinRow({
-    required this.cosmetic,
-    required this.owned,
-    required this.onBuy,
+class _PriceButton extends StatelessWidget {
+  const _PriceButton({
+    required this.label,
+    required this.enabled,
+    required this.onPressed,
   });
 
-  final Cosmetic cosmetic;
-  final bool owned;
-  final VoidCallback? onBuy;
+  final String label;
+  final bool enabled;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFF243140),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    cosmetic.name,
-                    style: const TextStyle(
-                      color: TangleColors.cream,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    cosmetic.detail,
-                    style: const TextStyle(
-                      color: TangleColors.mist,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (owned)
-              const Text(
-                'Owned',
-                style: TextStyle(
-                  color: TangleColors.coral,
-                  fontWeight: FontWeight.w800,
-                ),
-              )
-            else
-              TextButton(
-                onPressed: onBuy,
-                child: Text('Buy ${cosmetic.coinPrice}'),
-              ),
-          ],
-        ),
+    return SizedBox(
+      width: 96,
+      child: ChunkyButton(
+        label: label,
+        icon: Icons.monetization_on_rounded,
+        tone: ButtonTone.sun,
+        height: 40,
+        fontSize: 14,
+        onPressed: enabled ? onPressed : null,
       ),
     );
   }

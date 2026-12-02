@@ -6,9 +6,13 @@ abstract final class CosmeticIds {
   static const String themeNoir = 'theme.noir';
   static const String themeLagoon = 'theme.lagoon';
   static const String themeSolar = 'theme.solar';
+  static const String themeCandy = 'theme.candy';
+  static const String themeNeon = 'theme.neon';
   static const String skinClassic = 'skin.classic';
   static const String skinRound = 'skin.round';
   static const String skinDiamond = 'skin.diamond';
+  static const String skinHexagon = 'skin.hexagon';
+  static const String skinStar = 'skin.star';
   static const String containerClassic = 'container.classic';
   static const String containerSlim = 'container.slim';
   static const String backgroundInk = 'background.ink';
@@ -27,6 +31,7 @@ class Cosmetic {
     required this.detail,
     this.coinPrice,
     this.ownedByDefault = false,
+    this.unlockLevel,
   });
 
   final String id;
@@ -35,6 +40,9 @@ class Cosmetic {
   final String detail;
   final int? coinPrice;
   final bool ownedByDefault;
+
+  /// Player level that grants this look for free, or null.
+  final int? unlockLevel;
 
   bool get soldForCoins => coinPrice != null;
 }
@@ -53,32 +61,49 @@ const List<Cosmetic> cosmeticCatalog = <Cosmetic>[
     slot: CosmeticSlot.theme,
     name: 'Tide',
     detail: 'A cooler field. Sorting colors stay the same.',
-    coinPrice: 40,
+    coinPrice: 60,
   ),
   Cosmetic(
     id: CosmeticIds.themeEmber,
     slot: CosmeticSlot.theme,
     name: 'Ember',
     detail: 'A warmer field. Sorting colors stay the same.',
-    coinPrice: 60,
+    coinPrice: 90,
   ),
   Cosmetic(
     id: CosmeticIds.themeNoir,
     slot: CosmeticSlot.theme,
     name: 'Noir',
-    detail: 'Store theme.',
+    detail: 'Level reward.',
+    unlockLevel: 3,
   ),
   Cosmetic(
     id: CosmeticIds.themeLagoon,
     slot: CosmeticSlot.theme,
     name: 'Lagoon',
-    detail: 'Store theme.',
+    detail: 'Level reward.',
+    unlockLevel: 6,
   ),
   Cosmetic(
     id: CosmeticIds.themeSolar,
     slot: CosmeticSlot.theme,
     name: 'Solar',
-    detail: 'Store theme.',
+    detail: 'Level reward.',
+    unlockLevel: 10,
+  ),
+  Cosmetic(
+    id: CosmeticIds.themeCandy,
+    slot: CosmeticSlot.theme,
+    name: 'Candy',
+    detail: 'A sweet purple field.',
+    coinPrice: 150,
+  ),
+  Cosmetic(
+    id: CosmeticIds.themeNeon,
+    slot: CosmeticSlot.theme,
+    name: 'Neon',
+    detail: 'Night field with glowing rails.',
+    coinPrice: 250,
   ),
   Cosmetic(
     id: CosmeticIds.skinClassic,
@@ -92,14 +117,28 @@ const List<Cosmetic> cosmeticCatalog = <Cosmetic>[
     slot: CosmeticSlot.objectSkin,
     name: 'Round',
     detail: 'Circular objects.',
-    coinPrice: 20,
+    coinPrice: 40,
   ),
   Cosmetic(
     id: CosmeticIds.skinDiamond,
     slot: CosmeticSlot.objectSkin,
     name: 'Diamond',
     detail: 'Diamond objects.',
-    coinPrice: 30,
+    coinPrice: 60,
+  ),
+  Cosmetic(
+    id: CosmeticIds.skinHexagon,
+    slot: CosmeticSlot.objectSkin,
+    name: 'Hexagon',
+    detail: 'Six-sided objects.',
+    coinPrice: 80,
+  ),
+  Cosmetic(
+    id: CosmeticIds.skinStar,
+    slot: CosmeticSlot.objectSkin,
+    name: 'Star',
+    detail: 'Star-shaped objects.',
+    unlockLevel: 8,
   ),
   Cosmetic(
     id: CosmeticIds.containerClassic,
@@ -113,7 +152,7 @@ const List<Cosmetic> cosmeticCatalog = <Cosmetic>[
     slot: CosmeticSlot.container,
     name: 'Slim bin',
     detail: 'A thinner rim. The hit target does not change.',
-    coinPrice: 20,
+    coinPrice: 40,
   ),
   Cosmetic(
     id: CosmeticIds.backgroundInk,
@@ -127,14 +166,14 @@ const List<Cosmetic> cosmeticCatalog = <Cosmetic>[
     slot: CosmeticSlot.background,
     name: 'Stripes',
     detail: 'Extra belt stripes.',
-    coinPrice: 15,
+    coinPrice: 30,
   ),
   Cosmetic(
     id: CosmeticIds.backgroundDots,
     slot: CosmeticSlot.background,
     name: 'Dots',
     detail: 'A dotted belt.',
-    coinPrice: 15,
+    coinPrice: 30,
   ),
 ];
 

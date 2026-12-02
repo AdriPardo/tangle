@@ -1,0 +1,154 @@
+import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/rules/round_result.dart';
+
+/// What a daily mission counts.
+///
+/// "Total" kinds add up across every round of the day. "Best" kinds keep the
+/// best single round of the day.
+enum MissionKind {
+  playRounds,
+  sortTotal,
+  scoreBest,
+  comboBest,
+  perfectTotal,
+  dodgeTotal,
+  sortColorTotal,
+  surviveBest,
+  coinsTotal,
+}
+
+class MissionDefinition {
+  const MissionDefinition({
+    required this.kind,
+    required this.target,
+    required this.rewardCoins,
+    this.color,
+  });
+
+  final MissionKind kind;
+  final int target;
+  final int rewardCoins;
+
+  /// The color for [MissionKind.sortColorTotal].
+  final ObjectColor? color;
+
+  bool get keepsBest =>
+      kind == MissionKind.scoreBest ||
+      kind == MissionKind.comboBest ||
+      kind == MissionKind.surviveBest;
+
+  /// This round's contribution, before it is summed or compared.
+  int measure(RoundResult result) {
+    return switch (kind) {
+      MissionKind.playRounds => 1,
+      MissionKind.sortTotal => result.objectsSorted,
+      MissionKind.scoreBest => result.score,
+      MissionKind.comboBest => result.bestCombo,
+      MissionKind.perfectTotal => result.perfectSorts,
+      MissionKind.dodgeTotal => result.bombsDodged,
+      MissionKind.sortColorTotal =>
+        color != null && color!.index < result.sortedByColor.length
+            ? result.sortedByColor[color!.index]
+            : 0,
+      MissionKind.surviveBest => result.durationSeconds.floor(),
+      MissionKind.coinsTotal => result.coinsCollected,
+    };
+  }
+
+  int advance(int progress, RoundResult result) {
+    final int value = measure(result);
+    final int next = keepsBest
+        ? (value > progress ? value : progress)
+        : progress + value;
+    return next > target ? target : next;
+  }
+}
+
+/// Pool the daily three are drawn from. Each slot draws from its own tier,
+/// so a day always has one easy, one medium, and one harder mission.
+const List<List<MissionDefinition>> missionTiers = <List<MissionDefinition>>[
+  <MissionDefinition>[
+    MissionDefinition(kind: MissionKind.playRounds, target: 3, rewardCoins: 20),
+    MissionDefinition(kind: MissionKind.sortTotal, target: 40, rewardCoins: 20),
+    MissionDefinition(
+      kind: MissionKind.sortColorTotal,
+      target: 15,
+      rewardCoins: 20,
+      color: ObjectColor.red,
+    ),
+    MissionDefinition(
+      kind: MissionKind.sortColorTotal,
+      target: 15,
+      rewardCoins: 20,
+      color: ObjectColor.blue,
+    ),
+    MissionDefinition(
+      kind: MissionKind.sortColorTotal,
+      target: 15,
+      rewardCoins: 20,
+      color: ObjectColor.yellow,
+    ),
+  ],
+  <MissionDefinition>[
+    MissionDefinition(
+      kind: MissionKind.scoreBest,
+      target: 400,
+      rewardCoins: 30,
+    ),
+    MissionDefinition(kind: MissionKind.comboBest, target: 12, rewardCoins: 30),
+    MissionDefinition(
+      kind: MissionKind.perfectTotal,
+      target: 10,
+      rewardCoins: 30,
+    ),
+    MissionDefinition(
+      kind: MissionKind.surviveBest,
+      target: 45,
+      rewardCoins: 30,
+    ),
+    MissionDefinition(kind: MissionKind.playRounds, target: 5, rewardCoins: 30),
+  ],
+  <MissionDefinition>[
+    MissionDefinition(
+      kind: MissionKind.scoreBest,
+      target: 1200,
+      rewardCoins: 45,
+    ),
+    MissionDefinition(kind: MissionKind.comboBest, target: 25, rewardCoins: 45),
+    MissionDefinition(kind: MissionKind.dodgeTotal, target: 3, rewardCoins: 45),
+    MissionDefinition(
+      kind: MissionKind.surviveBest,
+      target: 90,
+      rewardCoins: 45,
+    ),
+    MissionDefinition(
+      kind: MissionKind.sortColorTotal,
+      target: 10,
+      rewardCoins: 45,
+      color: ObjectColor.green,
+    ),
+    MissionDefinition(kind: MissionKind.coinsTotal, target: 2, rewardCoins: 45),
+  ],
+];
+
+/// Experience for each claimed mission.
+const int missionXp = 25;
+
+/// A stable number for a `YYYY-MM-DD` date. Same date, same number, on every
+/// device, so the daily missions and the daily run match for everyone.
+int dateSeed(String date) {
+  var hash = 17;
+  for (final int unit in date.codeUnits) {
+    hash = (hash * 31 + unit) & 0x3fffffff;
+  }
+  return hash;
+}
+
+/// The three missions of [date].
+List<MissionDefinition> missionsFor(String date) {
+  final int seed = dateSeed(date);
+  return <MissionDefinition>[
+    for (var tier = 0; tier < missionTiers.length; tier++)
+      missionTiers[tier][(seed ~/ (tier * 7 + 1)) % missionTiers[tier].length],
+  ];
+}

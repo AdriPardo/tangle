@@ -7,7 +7,9 @@ import 'package:tangle/progression/cosmetics.dart';
 ///
 /// Version 1 stored the original field set. Version 2 adds audio levels, the
 /// first-run hint, booster charges, the daily index, and the container and
-/// background selections. Missing version-2 fields migrate to defaults.
+/// background selections. Version 3 adds experience, the daily streak, daily
+/// missions, the daily run, haptics, and the best combo. Missing fields
+/// migrate to defaults.
 ///
 /// [adsRemoved] is a local presentation flag. The store is the source of truth
 /// and a later restore must overwrite it. This build does not contact a store.
@@ -32,6 +34,16 @@ class PlayerSave {
     required this.hintSeen,
     required this.secondChanceCharges,
     required this.slowMotionCharges,
+    this.xp = 0,
+    this.dailyStreak = 0,
+    this.missionsDate,
+    this.missionProgress = const <int>[],
+    this.missionClaimed = const <bool>[],
+    this.dailyRunDate,
+    this.dailyRunBest = 0,
+    this.hapticsOn = true,
+    this.bestCombo = 0,
+    this.levelRewardsClaimed = 1,
     this.migrated = false,
   });
 
@@ -55,6 +67,16 @@ class PlayerSave {
       hintSeen = false,
       secondChanceCharges = 1,
       slowMotionCharges = 1,
+      xp = 0,
+      dailyStreak = 0,
+      missionsDate = null,
+      missionProgress = const <int>[],
+      missionClaimed = const <bool>[],
+      dailyRunDate = null,
+      dailyRunBest = 0,
+      hapticsOn = true,
+      bestCombo = 0,
+      levelRewardsClaimed = 1,
       migrated = false;
 
   final int saveVersion;
@@ -76,6 +98,28 @@ class PlayerSave {
   final bool hintSeen;
   final int secondChanceCharges;
   final int slowMotionCharges;
+
+  /// Lifetime experience. The player level is derived from it.
+  final int xp;
+
+  /// Consecutive local days with a claimed daily reward, ending on
+  /// [lastDailyRewardDate].
+  final int dailyStreak;
+
+  /// Local date the three daily missions belong to, and their state.
+  final String? missionsDate;
+  final List<int> missionProgress;
+  final List<bool> missionClaimed;
+
+  /// Local date and best score of the daily run.
+  final String? dailyRunDate;
+  final int dailyRunBest;
+
+  final bool hapticsOn;
+  final int bestCombo;
+
+  /// Highest level whose reward has been granted. Level 1 has none.
+  final int levelRewardsClaimed;
 
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
@@ -102,6 +146,16 @@ class PlayerSave {
     bool? hintSeen,
     int? secondChanceCharges,
     int? slowMotionCharges,
+    int? xp,
+    int? dailyStreak,
+    String? missionsDate,
+    List<int>? missionProgress,
+    List<bool>? missionClaimed,
+    String? dailyRunDate,
+    int? dailyRunBest,
+    bool? hapticsOn,
+    int? bestCombo,
+    int? levelRewardsClaimed,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -125,6 +179,16 @@ class PlayerSave {
       hintSeen: hintSeen ?? this.hintSeen,
       secondChanceCharges: secondChanceCharges ?? this.secondChanceCharges,
       slowMotionCharges: slowMotionCharges ?? this.slowMotionCharges,
+      xp: xp ?? this.xp,
+      dailyStreak: dailyStreak ?? this.dailyStreak,
+      missionsDate: missionsDate ?? this.missionsDate,
+      missionProgress: missionProgress ?? this.missionProgress,
+      missionClaimed: missionClaimed ?? this.missionClaimed,
+      dailyRunDate: dailyRunDate ?? this.dailyRunDate,
+      dailyRunBest: dailyRunBest ?? this.dailyRunBest,
+      hapticsOn: hapticsOn ?? this.hapticsOn,
+      bestCombo: bestCombo ?? this.bestCombo,
+      levelRewardsClaimed: levelRewardsClaimed ?? this.levelRewardsClaimed,
     );
   }
 
@@ -149,6 +213,16 @@ class PlayerSave {
       'hintSeen': hintSeen,
       'secondChanceCharges': secondChanceCharges,
       'slowMotionCharges': slowMotionCharges,
+      'xp': xp,
+      'dailyStreak': dailyStreak,
+      'missionsDate': missionsDate,
+      'missionProgress': missionProgress,
+      'missionClaimed': missionClaimed,
+      'dailyRunDate': dailyRunDate,
+      'dailyRunBest': dailyRunBest,
+      'hapticsOn': hapticsOn,
+      'bestCombo': bestCombo,
+      'levelRewardsClaimed': levelRewardsClaimed,
     };
   }
 
@@ -225,6 +299,22 @@ class PlayerSave {
       slowMotionCharges: _nonNegativeInt(
         json,
         'slowMotionCharges',
+        fallback: 1,
+      ),
+      xp: _nonNegativeInt(json, 'xp'),
+      dailyStreak: _nonNegativeInt(json, 'dailyStreak'),
+      missionsDate: _optionalDate(json['missionsDate'], 'missionsDate'),
+      missionProgress: _intList(json, 'missionProgress'),
+      missionClaimed: _boolList(json, 'missionClaimed'),
+      dailyRunDate: _optionalDate(json['dailyRunDate'], 'dailyRunDate'),
+      dailyRunBest: _nonNegativeInt(json, 'dailyRunBest'),
+      hapticsOn: !json.containsKey('hapticsOn') || json['hapticsOn'] == null
+          ? true
+          : _bool(json, 'hapticsOn'),
+      bestCombo: _nonNegativeInt(json, 'bestCombo'),
+      levelRewardsClaimed: _nonNegativeInt(
+        json,
+        'levelRewardsClaimed',
         fallback: 1,
       ),
       migrated: migrated,
@@ -310,6 +400,44 @@ String? _date(Object? value) {
     throw const FormatException('lastDailyRewardDate');
   }
   return value;
+}
+
+String? _optionalDate(Object? value, String key) {
+  if (value == null) {
+    return null;
+  }
+  if (value is! String || value.length != 10) {
+    throw FormatException(key);
+  }
+  return value;
+}
+
+List<int> _intList(Map<String, Object?> json, String key) {
+  final Object? value = json[key];
+  if (value == null) {
+    return const <int>[];
+  }
+  if (value is! List) {
+    throw FormatException(key);
+  }
+  return List<int>.unmodifiable(<int>[
+    for (final Object? entry in value)
+      if (entry is int) (entry < 0 ? 0 : entry) else throw FormatException(key),
+  ]);
+}
+
+List<bool> _boolList(Map<String, Object?> json, String key) {
+  final Object? value = json[key];
+  if (value == null) {
+    return const <bool>[];
+  }
+  if (value is! List) {
+    throw FormatException(key);
+  }
+  return List<bool>.unmodifiable(<bool>[
+    for (final Object? entry in value)
+      if (entry is bool) entry else throw FormatException(key),
+  ]);
 }
 
 List<String> _stringList(Map<String, Object?> json, String key) {

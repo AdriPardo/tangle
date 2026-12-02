@@ -10,20 +10,25 @@ import 'package:tangle/shell/challenges_screen.dart';
 import 'package:tangle/shell/collection_screen.dart';
 import 'package:tangle/shell/gameplay_screen.dart';
 import 'package:tangle/shell/main_menu_screen.dart';
+import 'package:tangle/shell/missions_screen.dart';
 import 'package:tangle/shell/settings_screen.dart';
 import 'package:tangle/shell/shop_screen.dart';
+import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_theme.dart';
 
 /// Root widget. Bootstrap is the initial route.
 class TangleApp extends StatefulWidget {
-  const TangleApp({super.key, this.services, this.theme});
+  const TangleApp({super.key, this.services, this.theme, this.locale});
 
   /// When set, the app uses this graph instead of opening a platform save.
   final TangleServices? services;
 
   /// Store screenshots pass a theme whose font is loaded in the test binding.
   final ThemeData? theme;
+
+  /// Forces a language. Null follows the device.
+  final Locale? locale;
 
   @override
   State<TangleApp> createState() => _TangleAppState();
@@ -48,6 +53,13 @@ class _TangleAppState extends State<TangleApp> {
         title: ProductInfo.name,
         debugShowCheckedModeBanner: false,
         theme: widget.theme ?? tangleTheme(),
+        locale: widget.locale,
+        supportedLocales: Strings.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          FallbackMaterialLocalizationsDelegate(),
+          FallbackWidgetsLocalizationsDelegate(),
+          FallbackCupertinoLocalizationsDelegate(),
+        ],
         initialRoute: RouteNames.bootstrap,
         routes: <String, WidgetBuilder>{
           RouteNames.bootstrap: (BuildContext context) =>
@@ -60,6 +72,7 @@ class _TangleAppState extends State<TangleApp> {
           RouteNames.collection: (BuildContext context) =>
               const CollectionScreen(),
           RouteNames.settings: (BuildContext context) => const SettingsScreen(),
+          RouteNames.missions: (BuildContext context) => const MissionsScreen(),
         },
       ),
     );

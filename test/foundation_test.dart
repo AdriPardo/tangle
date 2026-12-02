@@ -8,7 +8,7 @@ void main() {
   test('product identity matches the specification', () {
     expect(ProductInfo.name, 'TANGLE');
     expect(ProductInfo.tagline, 'A simple game. One more round.');
-    expect(ProductInfo.saveVersion, 2);
+    expect(ProductInfo.saveVersion, 3);
     expect(ProductInfo.companyName, 'Tangle');
     expect(ProductInfo.applicationId, 'com.tangleapp.game');
   });
