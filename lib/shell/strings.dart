@@ -244,6 +244,16 @@ class Strings {
   String get music => _t('Music', 'Música');
   String get effects => _t('Effects', 'Efectos');
   String get vibration => _t('Vibration', 'Vibración');
+  String get statsSharing =>
+      _t('Share anonymous stats', 'Compartir estadísticas anónimas');
+  String get consentTitle =>
+      _t('Help improve Tangle?', '¿Nos ayudas a mejorar Tangle?');
+  String get consentBody => _t(
+    'Share anonymous game stats, like how long rounds last. No name, no ads, no tracking. You can change it in Settings.',
+    'Comparte estadísticas anónimas del juego, como cuánto duran las rondas. Sin nombre, sin anuncios y sin rastreo. Puedes cambiarlo en Ajustes.',
+  );
+  String get consentYes => _t('Yes, share', 'Sí, compartir');
+  String get consentNo => _t('No, thanks', 'No, gracias');
   String get replayTutorial =>
       _t('Show the tutorial again', 'Ver el tutorial otra vez');
   String get tutorialReset => _t(

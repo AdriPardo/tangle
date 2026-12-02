@@ -1,6 +1,6 @@
 # TANGLE — Architecture
 
-The playable round, the local save, and the meta screens live in this tree. Domain rules stay in pure Dart. Flame draws the belt and forwards taps. The shell shows the HUD, pause, results, and the menu screens. Analytics, ads, and the store are interfaces. No vendor SDK is linked.
+The playable round, the local save, and the meta screens live in this tree. Domain rules stay in pure Dart. Flame draws the belt and forwards taps. The shell shows the HUD, pause, results, and the menu screens. Analytics, ads, and the store are interfaces. The only vendor SDK is Firebase Analytics, which sends nothing until the player says yes (see `docs/firebase-setup.md`).
 
 The Unity 6.3 project that landed on `master` in pull request 1 has been replaced. The current engine is Flutter for the app shell and Flame for the playfield. There is no second engine tree in this repository.
 
@@ -83,7 +83,7 @@ There is no `GameManager`, `ScoreManager`, or `SpawnController`. The responsibil
 | Progression | `PlayerProgress` grants coins, cosmetics, and daily rewards |
 | Persistence | `PlayerSave` and `SaveRepository` |
 | Monetization | `AdPolicy`, `AdGateway`, `storeCatalog`, `StoreGateway` |
-| Analytics | `Analytics`, `DebugAnalytics`, `NoOpAnalytics` |
+| Analytics | `Analytics`, `DebugAnalytics`, `NoOpAnalytics`, `ConsentedAnalytics`, `AnalyticsSink` (`FirebaseAnalyticsSink`) |
 
 Rules that stay in force:
 
@@ -142,7 +142,7 @@ PlayerSave
 - Company name `Tangle`, product name `TANGLE`, version `1.0.0`.
 - Android `applicationId` and iOS bundle id are `com.tangleapp.game`. The Android namespace matches the same id. The Kotlin package is `com.tangleapp.game`.
 - Offline. The manifest does not add a network permission for the release app. The debug and profile manifests still allow the Flutter tool's observatory.
-- No ads, IAP, or Firebase SDK. Analytics is a local interface. `ReleaseFlags.realMoneyAndAds` is false, so the shell does not show the euro catalog, the disconnected-store notice, interstitial copy, or rewarded-ad buttons, and it does not call the interstitial gateway. Coin cosmetics stay.
+- No ads or IAP SDK. Firebase Analytics is linked behind `ConsentedAnalytics`: it starts only when `FirebaseConfig` has keys for the platform and the player answered yes, and it never reads the advertising identifier. `ReleaseFlags.realMoneyAndAds` is false, so the shell does not show the euro catalog, the disconnected-store notice, interstitial copy, or rewarded-ad buttons, and it does not call the interstitial gateway. Coin cosmetics stay.
 
 ## Dependencies
 

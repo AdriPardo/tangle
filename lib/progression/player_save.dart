@@ -3,6 +3,23 @@ import 'dart:convert';
 import 'package:tangle/core/product_info.dart';
 import 'package:tangle/progression/cosmetics.dart';
 
+/// Answer to the first-launch question about anonymous usage statistics.
+enum AnalyticsConsent {
+  unasked,
+  granted,
+  denied;
+
+  /// Unknown or missing values read as [unasked], so the question shows again.
+  static AnalyticsConsent parse(Object? raw) {
+    for (final AnalyticsConsent value in values) {
+      if (value.name == raw) {
+        return value;
+      }
+    }
+    return unasked;
+  }
+}
+
 /// Versioned local profile.
 ///
 /// Version 1 stored the original field set. Version 2 adds audio levels, the
@@ -44,6 +61,7 @@ class PlayerSave {
     this.hapticsOn = true,
     this.bestCombo = 0,
     this.levelRewardsClaimed = 1,
+    this.analyticsConsent = AnalyticsConsent.unasked,
     this.migrated = false,
   });
 
@@ -77,6 +95,7 @@ class PlayerSave {
       hapticsOn = true,
       bestCombo = 0,
       levelRewardsClaimed = 1,
+      analyticsConsent = AnalyticsConsent.unasked,
       migrated = false;
 
   final int saveVersion;
@@ -121,6 +140,10 @@ class PlayerSave {
   /// Highest level whose reward has been granted. Level 1 has none.
   final int levelRewardsClaimed;
 
+  /// Whether the player allowed anonymous usage statistics. Nothing is sent
+  /// while this is [AnalyticsConsent.unasked] or [AnalyticsConsent.denied].
+  final AnalyticsConsent analyticsConsent;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -156,6 +179,7 @@ class PlayerSave {
     bool? hapticsOn,
     int? bestCombo,
     int? levelRewardsClaimed,
+    AnalyticsConsent? analyticsConsent,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -189,6 +213,7 @@ class PlayerSave {
       hapticsOn: hapticsOn ?? this.hapticsOn,
       bestCombo: bestCombo ?? this.bestCombo,
       levelRewardsClaimed: levelRewardsClaimed ?? this.levelRewardsClaimed,
+      analyticsConsent: analyticsConsent ?? this.analyticsConsent,
     );
   }
 
@@ -223,6 +248,7 @@ class PlayerSave {
       'hapticsOn': hapticsOn,
       'bestCombo': bestCombo,
       'levelRewardsClaimed': levelRewardsClaimed,
+      'analyticsConsent': analyticsConsent.name,
     };
   }
 
@@ -317,6 +343,7 @@ class PlayerSave {
         'levelRewardsClaimed',
         fallback: 1,
       ),
+      analyticsConsent: AnalyticsConsent.parse(json['analyticsConsent']),
       migrated: migrated,
     );
   }

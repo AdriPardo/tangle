@@ -19,6 +19,8 @@ dependencies:
   path_provider: ^2.1.5
   # Short original tones. Playback is skipped when the test isolate has no audio backend.
   audioplayers: ^6.5.0
+  firebase_core: ^5.2.0
+  firebase_analytics: ^13.1.0
 
 dev_dependencies:
   flutter_test:

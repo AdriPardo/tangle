@@ -11,6 +11,8 @@ import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/services/analytics.dart';
+import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_theme.dart';
@@ -48,13 +50,18 @@ void main() {
     });
   }
 
-  Future<TangleServices> boot(WidgetTester tester, {PlayerSave? save}) async {
+  Future<TangleServices> boot(
+    WidgetTester tester, {
+    PlayerSave? save,
+    Analytics? analytics,
+  }) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final TangleServices services = TangleServices(
       progress: PlayerProgress(initial: save),
+      analytics: analytics,
       trackSession: false,
     );
     await tester.pumpWidget(
@@ -158,6 +165,13 @@ void main() {
     await shot(tester, '01_menu');
   });
 
+  testWidgets('first-launch stats question', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, analytics: ConsentedAnalytics(sink: _PreviewSink()));
+    await shot(tester, '09_consent');
+  });
+
   testWidgets('first round with tutorial', (tester) async {
     if (!on) return;
     await fonts(tester);
@@ -236,4 +250,15 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '08_missions');
   });
+}
+
+class _PreviewSink implements AnalyticsSink {
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> setEnabled(bool enabled) async {}
+
+  @override
+  Future<void> send(String name, Map<String, Object> parameters) async {}
 }

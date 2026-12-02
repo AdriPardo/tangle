@@ -196,6 +196,16 @@ class PlayerProgress extends ChangeNotifier {
     return true;
   }
 
+  void setAnalyticsConsent(bool granted) {
+    save = save.copyWith(
+      analyticsConsent: granted
+          ? AnalyticsConsent.granted
+          : AnalyticsConsent.denied,
+    );
+    _persist();
+    notifyListeners();
+  }
+
   void setHaptics(bool on) {
     save = save.copyWith(hapticsOn: on);
     _persist();

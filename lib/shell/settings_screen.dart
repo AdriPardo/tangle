@@ -118,6 +118,24 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (services != null && services.analyticsAvailable)
+                  Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.insights_rounded,
+                        color: TangleColors.sun,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(s.statsSharing, style: label)),
+                      Switch(
+                        value:
+                            save.analyticsConsent == AnalyticsConsent.granted,
+                        onChanged: (bool on) {
+                          services.setAnalyticsConsent(on);
+                        },
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

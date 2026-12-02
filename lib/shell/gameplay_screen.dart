@@ -239,8 +239,7 @@ class _GameplayScreenState extends State<GameplayScreen>
     if (snapshot.isGameOver && !_settled) {
       _settled = true;
       if (_tutorial) {
-        progress.markHintSeen();
-        _tutorial = false;
+        _finishTutorial(services);
         game.guide = false;
       }
       final RoundSettlement settlement = progress.finish(
@@ -274,9 +273,19 @@ class _GameplayScreenState extends State<GameplayScreen>
       );
     }
     if (sorted >= 10) {
-      _services?.progress.markHintSeen();
-      _tutorial = false;
+      final TangleServices? services = _services;
+      if (services != null) {
+        _finishTutorial(services);
+      }
     }
+  }
+
+  void _finishTutorial(TangleServices services) {
+    services.progress.markHintSeen();
+    _tutorial = false;
+    services.analytics.track(
+      const AnalyticsEvent(name: AnalyticsEvent.tutorialCompleted),
+    );
   }
 
   void _announce(TangleServices services, RoundSnapshot snapshot) {

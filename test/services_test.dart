@@ -361,7 +361,27 @@ void main() {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec.contains('google_mobile_ads'), isFalse);
     expect(pubspec.contains('in_app_purchase'), isFalse);
-    expect(pubspec.contains('firebase'), isFalse);
+    // Firebase is the one analytics SDK, and only these two files import it.
+    const Set<String> firebaseFiles = <String>{
+      'lib/core/firebase_config.dart',
+      'lib/services/firebase_analytics_sink.dart',
+    };
+    for (final FileSystemEntity entity in Directory(
+      'lib',
+    ).listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) {
+        continue;
+      }
+      final String path = entity.path.replaceAll(r'\', '/');
+      if (firebaseFiles.contains(path)) {
+        continue;
+      }
+      expect(
+        entity.readAsStringSync().contains('package:firebase_'),
+        isFalse,
+        reason: path,
+      );
+    }
     for (final FileSystemEntity entity in Directory('lib/rules').listSync()) {
       if (entity is! File || !entity.path.endsWith('.dart')) {
         continue;

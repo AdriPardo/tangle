@@ -92,6 +92,8 @@ platform :ios do
     build_number = [previous + 1, run_number].max
     UI.message("TestFlight build number #{build_number} (previous #{previous}, run #{run_number})")
 
+    # Links FirebaseAnalyticsCore, which never reads the advertising identifier.
+    ENV["FIREBASE_ANALYTICS_WITHOUT_ADID"] = "true"
     Dir.chdir(repo_root) do
       sh(
         "flutter",
