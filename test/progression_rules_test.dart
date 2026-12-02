@@ -291,4 +291,17 @@ void main() {
       expect(PlayerSave.decode(save.encode()).bestScore, 300);
     });
   });
+
+  test('each in-round explanation shows only the first time, across saves', () {
+    final PlayerProgress progress = PlayerProgress();
+    expect(progress.firstTimeTip('kind_bomb'), isTrue);
+    expect(progress.firstTimeTip('kind_bomb'), isFalse);
+    expect(progress.firstTimeTip('kind_wild'), isTrue);
+
+    final PlayerSave reloaded = PlayerSave.decode(progress.save.encode());
+    expect(reloaded.seenTips, <String>['kind_bomb', 'kind_wild']);
+    final PlayerProgress later = PlayerProgress(initial: reloaded);
+    expect(later.firstTimeTip('kind_bomb'), isFalse);
+    expect(later.firstTimeTip('kind_coin'), isTrue);
+  });
 }

@@ -145,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
                 ? null
                 : () {
                     services.progress.replaceSave(
-                      save.copyWith(hintSeen: false),
+                      save.copyWith(hintSeen: false, seenTips: <String>[]),
                     );
                     ScaffoldMessenger.maybeOf(
                       context,

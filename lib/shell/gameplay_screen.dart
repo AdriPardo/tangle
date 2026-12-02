@@ -335,7 +335,7 @@ class _GameplayScreenState extends State<GameplayScreen>
           return;
         }
         setState(() => _splash = null);
-        if (firstExtraBelt) {
+        if (firstExtraBelt && services.progress.firstTimeTip('belts')) {
           // The tip waits for the splash so the two do not overlap.
           _showNotice(
             _Notice(
@@ -368,6 +368,11 @@ class _GameplayScreenState extends State<GameplayScreen>
       _ => null,
     };
     if (notice == null) {
+      return;
+    }
+    // Each special object is explained once, ever.
+    final ObjectKind? kind = snapshot.lastUnlockedKind;
+    if (kind != null && !services.progress.firstTimeTip('kind_${kind.name}')) {
       return;
     }
     services.audio.play(AudioCue.unlock);
