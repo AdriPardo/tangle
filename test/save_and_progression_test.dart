@@ -296,6 +296,8 @@ void main() {
       difficultySteps: <DifficultyStep>[],
       slowMotionFactor: 0.5,
       slowMotionSeconds: 1,
+      speedGrowth: 0,
+      gapGrowth: 0,
     );
     final Round round = Round(config: config);
     PlayerSave save = const PlayerSave.initial().copyWith(

@@ -54,6 +54,7 @@ RoundConfig tutorialConfig() {
           spawnInterval: step.spawnInterval,
           colors: step.colors,
           lanes: step.lanes,
+          wave: step.wave,
           unlock: step.unlock,
         ),
     ],
@@ -84,6 +85,9 @@ class _GameplayScreenState extends State<GameplayScreen>
   RoundSettlement? _settlement;
   _Notice? _notice;
   Timer? _noticeTimer;
+  _Splash? _splash;
+  int _splashSerial = 0;
+  Timer? _splashTimer;
 
   String get _modeName => _mode == GameMode.daily ? 'daily' : 'endless';
 
@@ -161,6 +165,7 @@ class _GameplayScreenState extends State<GameplayScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
+    _splashTimer?.cancel();
     final TanglePlayfield? game = _game;
     if (game != null) {
       game.hud.removeListener(_onHud);
@@ -292,19 +297,60 @@ class _GameplayScreenState extends State<GameplayScreen>
 
   void _announce(TangleServices services, RoundSnapshot snapshot) {
     final Strings s = Strings.of(context);
-    final _Notice? notice = switch (snapshot.lastUnlock) {
-      RoundUnlock.color => _Notice(
-        icon: Icons.add_circle_rounded,
-        title: s.newColorTitle(ObjectColor.values[snapshot.activeColors - 1]),
-        body: s.newColorBody,
+    final _Splash? splash = switch (snapshot.lastUnlock) {
+      RoundUnlock.color => _Splash(
+        headline: s.splashNewColor,
+        title: s
+            .colorName(ObjectColor.values[snapshot.activeColors - 1])
+            .toUpperCase(),
         color: TangleColors.sorting[snapshot.activeColors - 1],
+        icon: Icons.add_rounded,
       ),
-      RoundUnlock.lane => _Notice(
-        icon: Icons.view_column_rounded,
-        title: s.newLaneTitle,
-        body: s.newLaneBody,
+      RoundUnlock.lane => _Splash(
+        headline: s.splashNewBelt,
+        title: s.beltCount(snapshot.lanes).toUpperCase(),
         color: TangleColors.sky,
+        icon: Icons.view_column_rounded,
       ),
+      RoundUnlock.wave => _Splash(
+        headline: s.splashWave,
+        title: s.waveCount(_game?.round.wave ?? 2).toUpperCase(),
+        color: TangleColors.sun,
+        icon: Icons.dynamic_feed_rounded,
+      ),
+      _ => null,
+    };
+    if (splash != null) {
+      services.audio.play(AudioCue.unlock);
+      services.haptics.fire(HapticCue.milestone);
+      _splashTimer?.cancel();
+      setState(() {
+        _splash = splash;
+        _splashSerial += 1;
+      });
+      final bool firstExtraBelt =
+          snapshot.lastUnlock == RoundUnlock.lane && snapshot.lanes == 2;
+      _splashTimer = Timer(const Duration(milliseconds: 2400), () {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _splash = null);
+        if (firstExtraBelt) {
+          // The tip waits for the splash so the two do not overlap.
+          _showNotice(
+            _Notice(
+              icon: Icons.view_column_rounded,
+              title: s.beltCount(2),
+              body: s.newBeltHint,
+              color: TangleColors.sky,
+            ),
+            seconds: 4.5,
+          );
+        }
+      });
+      return;
+    }
+    final _Notice? notice = switch (snapshot.lastUnlock) {
       RoundUnlock.kind when snapshot.lastUnlockedKind != null => _Notice(
         icon: switch (snapshot.lastUnlockedKind!) {
           ObjectKind.bomb => Icons.dangerous_rounded,
@@ -371,9 +417,11 @@ class _GameplayScreenState extends State<GameplayScreen>
     _seenMilestones = 0;
     _seenUnlock = 0;
     _seenFever = false;
+    _splashTimer?.cancel();
     setState(() {
       _settlement = null;
       _notice = null;
+      _splash = null;
     });
     game.restart(
       pace: _mode == GameMode.endless
@@ -521,6 +569,17 @@ class _GameplayScreenState extends State<GameplayScreen>
                           autofocus: false,
                         ),
                       ),
+                      if (_splash != null)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Center(
+                              child: _SplashView(
+                                key: ValueKey<int>(_splashSerial),
+                                splash: _splash!,
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         left: 12,
                         right: 12,
@@ -606,6 +665,119 @@ class _GameplayScreenState extends State<GameplayScreen>
     return booster.id == 'second_chance'
         ? save.secondChanceCharges
         : save.slowMotionCharges;
+  }
+}
+
+/// Big centered announcement for a new color, belt, or wave.
+class _Splash {
+  const _Splash({
+    required this.headline,
+    required this.title,
+    required this.color,
+    required this.icon,
+  });
+
+  final String headline;
+  final String title;
+  final Color color;
+  final IconData icon;
+}
+
+class _SplashView extends StatefulWidget {
+  const _SplashView({required this.splash, super.key});
+
+  final _Splash splash;
+
+  @override
+  State<_SplashView> createState() => _SplashViewState();
+}
+
+class _SplashViewState extends State<_SplashView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..forward();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _Splash splash = widget.splash;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (BuildContext context, Widget? child) {
+        final double t = _controller.value;
+        final double scale = t < 0.18
+            ? Curves.easeOutBack.transform(t / 0.18)
+            : 1 + 0.03 * math.sin((t - 0.18) * 18);
+        final double opacity = t < 0.8 ? 1 : (1 - (t - 0.8) / 0.2);
+        return Opacity(
+          opacity: opacity.clamp(0.0, 1.0),
+          child: Transform.scale(scale: scale, child: child),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(28, 22, 28, 24),
+        decoration: BoxDecoration(
+          color: const Color(0xF0141B3A),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: splash.color, width: 4),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: splash.color.withValues(alpha: 0.55),
+              blurRadius: 40,
+              spreadRadius: 4,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              splash.headline,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              width: 92,
+              height: 92,
+              decoration: BoxDecoration(
+                color: splash.color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 5),
+              ),
+              child: Icon(splash.icon, color: Colors.white, size: 54),
+            ),
+            const SizedBox(height: 14),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                splash.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: splash.color,
+                  fontSize: 40,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

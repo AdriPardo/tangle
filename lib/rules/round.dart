@@ -39,7 +39,7 @@ class Round {
          spawnInterval: config.spawnInterval,
          steps: config.difficultySteps,
          colors: config.openingColors.clamp(2, ObjectColor.values.length),
-         lanes: config.openingLanes.clamp(1, 2),
+         lanes: config.openingLanes.clamp(1, maxLanes),
        ),
        _pace = AdaptivePace(config.pace),
        score = 0,
@@ -112,7 +112,8 @@ class Round {
 
   /// Speed of lane 0 right now, including slow motion.
   double get beltSpeed {
-    final double scheduled = _difficulty.beltSpeed * _pace.speedFactor;
+    final double scheduled =
+        _difficulty.beltSpeed * speedMultiplier * _pace.speedFactor;
     if (!slowMotionActive) {
       return scheduled;
     }
@@ -125,8 +126,23 @@ class Round {
   /// Scheduled speed, before the slow-motion factor.
   double get scheduledBeltSpeed => _difficulty.beltSpeed;
 
+  /// How much faster than the opening the belts run now, from the endless
+  /// speed growth alone. 1 at the start, 2 after 200 s of schedule.
+  double get speedMultiplier => 1 + config.speedGrowth * _pace.clock;
+
   /// Gap between spawns right now, including any relief after a mistake.
-  double get spawnInterval => _difficulty.spawnInterval * _pace.gapFactor;
+  double get spawnInterval {
+    final double grown =
+        _difficulty.spawnInterval / (1 + config.gapGrowth * _pace.clock);
+    final double floor = min(
+      config.minSpawnInterval,
+      _difficulty.spawnInterval,
+    );
+    return max(floor, grown) * _pace.gapFactor;
+  }
+
+  /// Most objects that can arrive together, one per belt.
+  int get wave => min(_difficulty.wave, lanes);
 
   /// How many colors (and containers) are active.
   int get activeColors => _difficulty.colors;
@@ -397,7 +413,7 @@ class Round {
     }
     final int due = _schedule.advance(dt);
     for (var i = 0; i < due; i++) {
-      spawn();
+      _spawnWave();
     }
   }
 
@@ -496,6 +512,10 @@ class Round {
         lastUnlock = RoundUnlock.lane;
         lastUnlockedKind = null;
         unlockSerial += 1;
+      } else if (step.wave != null) {
+        lastUnlock = RoundUnlock.wave;
+        lastUnlockedKind = null;
+        unlockSerial += 1;
       } else if (step.unlock != null) {
         lastUnlock = RoundUnlock.kind;
         lastUnlockedKind = step.unlock;
@@ -565,10 +585,28 @@ class Round {
     if (lanes <= 1) {
       return 0;
     }
-    // Lean toward switching so the second belt is busy, but not strictly.
-    final int lane = _random.nextDouble() < 0.65 ? 1 - _lastLane : _lastLane;
+    // Lean toward switching so every belt is busy, but not strictly.
+    var lane = _random.nextInt(lanes);
+    if (lane == _lastLane && _random.nextDouble() < 0.65) {
+      lane = (lane + 1 + _random.nextInt(lanes - 1)) % lanes;
+    }
     _lastLane = lane;
     return lane;
+  }
+
+  /// One spawn, or a wave of several on different belts at the same moment.
+  void _spawnWave() {
+    final int most = wave;
+    if (most <= 1 || _random.nextDouble() >= config.waveChance) {
+      spawn();
+      return;
+    }
+    final int count = 2 + _random.nextInt(most - 1);
+    final List<int> free = List<int>.generate(lanes, (int i) => i)
+      ..shuffle(_random);
+    for (var i = 0; i < count && i < free.length; i++) {
+      spawn(lane: free[i]);
+    }
   }
 
   ObjectKind _nextKind() {

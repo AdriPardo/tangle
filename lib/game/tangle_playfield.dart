@@ -602,7 +602,7 @@ class _Conveyor extends Component with HasGameReference<TanglePlayfield> {
   _Conveyor() : super(priority: 0);
 
   static const double _period = 30;
-  final List<double> _offsets = <double>[0, 0];
+  final List<double> _offsets = <double>[0, 0, 0, 0];
   final Paint _zone = Paint()..color = const Color(0x14FFFFFF);
   final Paint _inner = Paint()..color = const Color(0x33000000);
 
