@@ -197,8 +197,9 @@ def public_https_url(name, fallback_file = nil)
 end
 
 # Apple rejects a new locale when the current store name is already taken.
-# Rename the locales that already exist, and create version 1.0.0 if the
-# app has no editable version yet. deliver then adds the remaining locales.
+# The name lives on App Info, not on the version. Version localizations only
+# carry description, keywords, and the other per-version fields deliver writes.
+# Create version 1.0.0 when the app has no editable version yet.
 def prepare_store_version
   app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
   UI.user_error!("App Store Connect has no app #{BUNDLE_ID}.") unless app
@@ -213,22 +214,34 @@ def prepare_store_version
   UI.user_error!("Could not find an editable App Store version.") unless version
   UI.message("Editing App Store version #{version.version_string}.")
 
-  version.get_app_store_version_localizations.each do |localization|
-    rename_localization(localization)
-  end
-
-  info = app.fetch_edit_app_info
-  return unless info
-
-  info.get_app_info_localizations.each do |localization|
-    rename_localization(localization)
-  end
+  editable = app.fetch_edit_app_info
+  info = editable || app.fetch_live_app_info
+  UI.user_error!("App Store Connect has no editable or live App Info for #{BUNDLE_ID}.") unless info
+  claim_store_names(info, create_missing: !editable.nil?)
 end
 
-def rename_localization(localization)
-  name = STORE_NAMES[localization.locale]
-  return if name.nil? || localization.name == name
+# Reads and writes the store name on App Info localizations only.
+def claim_store_names(info, create_missing:)
+  by_locale = info.get_app_info_localizations.to_h { |localization| [localization.locale, localization] }
 
-  UI.message("Setting #{localization.locale} store name to #{name}")
-  localization.update(attributes: { name: name })
+  STORE_NAMES.each do |locale, name|
+    localization = by_locale[locale]
+    if localization.nil?
+      unless create_missing
+        UI.important("No editable App Info, so #{locale} was not created.")
+        next
+      end
+      UI.message("Adding #{locale} app info with store name #{name}")
+      info.create_app_info_localization(attributes: { locale: locale, name: name })
+      next
+    end
+
+    unless localization.respond_to?(:name)
+      UI.user_error!("#{localization.class} has no store name. Use App Info.")
+    end
+    next if localization.name == name
+
+    UI.message("Setting #{locale} store name to #{name}")
+    localization.update(attributes: { name: name })
+  end
 end
