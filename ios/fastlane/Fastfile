@@ -118,8 +118,6 @@ def install_distribution_signing(api_key)
     app_identifier: BUNDLE_ID,
     team_id: TEAM_ID,
     platform: "ios",
-    adhoc: false,
-    development: false,
     skip_install: false,
     provisioning_name: PROFILE_NAME,
     ignore_profiles_with_different_name: true,
