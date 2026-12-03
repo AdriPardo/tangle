@@ -157,6 +157,11 @@ class SettingsScreen extends StatelessWidget {
                 const Icon(Icons.school_rounded, color: TangleColors.mint),
                 const SizedBox(width: 10),
                 Expanded(child: Text(s.replayTutorial, style: label)),
+                const Icon(
+                  Icons.replay_rounded,
+                  color: TangleColors.mist,
+                  size: 22,
+                ),
               ],
             ),
           ),

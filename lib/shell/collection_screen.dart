@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/shop.dart';
-import 'package:tangle/services/audio.dart';
 import 'package:tangle/shell/cosmetic_tile.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
@@ -63,7 +62,6 @@ class CollectionScreen extends StatelessWidget {
                               return;
                             }
                             services.progress.replaceSave(next);
-                            services.audio.play(AudioCue.button);
                           },
                     action: Text(
                       isSelected(cosmetic) ? s.selected : s.equip,

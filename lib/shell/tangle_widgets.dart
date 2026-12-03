@@ -2,12 +2,108 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/services/audio.dart';
+import 'package:tangle/services/haptics.dart';
 import 'package:tangle/shell/tangle_colors.dart';
+import 'package:tangle/shell/tangle_scope.dart';
 
 /// Switches looping decoration off. Widget tests turn it off so
 /// `pumpAndSettle` can settle; it never changes rules or input.
 abstract final class AmbientMotion {
   static bool enabled = true;
+
+  /// True when looping decoration may run here: not in tests, and not when
+  /// the player asked the system to reduce motion.
+  static bool allowed(BuildContext context) {
+    return enabled && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+  }
+}
+
+/// The light click every tappable control gives: the button sound and a
+/// selection tick.
+void tapFeedback(BuildContext context) {
+  final services = TangleScope.maybeOf(context);
+  services?.audio.play(AudioCue.button);
+  services?.haptics.fire(HapticCue.tap);
+}
+
+/// Shrinks its child a little while a finger is down, then calls [onTap]
+/// with the tap sound and haptic. The whole box is the touch target.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    required this.child,
+    required this.onTap,
+    this.scale = 0.95,
+    this.feedback = true,
+    super.key,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final double scale;
+
+  /// Plays [tapFeedback] before [onTap].
+  final bool feedback;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down && mounted) {
+      setState(() => _down = down);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final VoidCallback? onTap = widget.onTap;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: onTap == null ? null : (_) => _set(true),
+      onTapUp: onTap == null ? null : (_) => _set(false),
+      onTapCancel: onTap == null ? null : () => _set(false),
+      onTap: onTap == null
+          ? null
+          : () {
+              if (widget.feedback) {
+                tapFeedback(context);
+              }
+              onTap();
+            },
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Starts or stops a looping decoration.
+void _syncMotion(
+  AnimationController controller,
+  bool on, {
+  bool reverse = false,
+}) {
+  if (on && !controller.isAnimating) {
+    controller.repeat(reverse: reverse);
+  } else if (!on && controller.isAnimating) {
+    controller.stop();
+  }
+}
+
+/// Public twin of [_syncMotion] for other looping decorations in the shell.
+void syncAmbientMotion(
+  AnimationController controller,
+  BuildContext context, {
+  bool reverse = false,
+}) {
+  _syncMotion(controller, AmbientMotion.allowed(context), reverse: reverse);
 }
 
 /// Night gradient with slow floating shapes in the sorting colors.
@@ -31,9 +127,12 @@ class _NightBackgroundState extends State<NightBackground>
   @override
   void initState() {
     super.initState();
-    if (AmbientMotion.enabled) {
-      _controller.repeat();
-    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion(_controller, AmbientMotion.allowed(context));
   }
 
   @override
@@ -148,9 +247,12 @@ class _TangleLogoState extends State<TangleLogo>
   @override
   void initState() {
     super.initState();
-    if (AmbientMotion.enabled) {
-      _controller.repeat();
-    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion(_controller, AmbientMotion.allowed(context));
   }
 
   @override
@@ -235,14 +337,21 @@ class TangleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget body = Padding(padding: padding, child: child);
-    return Material(
+    final Widget card = Material(
       color: color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: border ?? TangleColors.stroke, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+      child: body,
+    );
+    if (onTap == null) {
+      return card;
+    }
+    return Semantics(
+      button: true,
+      child: Pressable(scale: 0.97, onTap: onTap, child: card),
     );
   }
 }
@@ -255,6 +364,10 @@ class CoinPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(label: '$coins', excludeSemantics: true, child: _pill());
+  }
+
+  Widget _pill() {
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
       decoration: BoxDecoration(
@@ -457,24 +570,28 @@ class RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Small icons still get a 48 point touch target around them.
+    final double box = math.max(48, size + 6);
+    final double inset = (box - size) / 2;
     return Semantics(
       button: true,
+      enabled: onPressed != null,
       label: tooltip,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: Pressable(
         onTap: onPressed,
-        behavior: HitTestBehavior.opaque,
+        scale: 0.9,
         child: Opacity(
           opacity: onPressed == null ? 0.4 : 1,
           child: SizedBox(
-            width: size + 6,
-            height: size + 6,
+            width: box,
+            height: box,
             child: Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
                 Positioned(
-                  left: 3,
-                  top: 3,
+                  left: inset,
+                  top: inset - 1,
                   child: Container(
                     width: size,
                     height: size,
@@ -498,8 +615,8 @@ class RoundIconButton extends StatelessWidget {
                 ),
                 if (badge != null)
                   Positioned(
-                    right: -2,
-                    bottom: -2,
+                    right: inset - 5,
+                    bottom: inset - 5,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -573,6 +690,87 @@ class SwatchStrip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Fades and slides its child in once, after [delay]. Used to stagger the
+/// result screen so rewards land one after another instead of all at once.
+class Reveal extends StatefulWidget {
+  const Reveal({
+    required this.child,
+    this.delay = Duration.zero,
+    this.duration = const Duration(milliseconds: 320),
+    this.offset = 24,
+    this.pop = false,
+    super.key,
+  });
+
+  final Widget child;
+  final Duration delay;
+  final Duration duration;
+
+  /// Vertical slide distance in logical pixels.
+  final double offset;
+
+  /// Also scales up from 0.85 with a little overshoot.
+  final bool pop;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.delay + widget.duration,
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: Interval(
+      widget.delay.inMicroseconds /
+          math.max(1, (widget.delay + widget.duration).inMicroseconds),
+      1,
+      curve: widget.pop ? Curves.easeOutBack : Curves.easeOutCubic,
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller.isAnimating || _controller.isCompleted) {
+      return;
+    }
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (BuildContext context, Widget? child) {
+        final double v = _t.value;
+        return Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1 - v) * widget.offset),
+            child: widget.pop
+                ? Transform.scale(scale: 0.85 + 0.15 * v, child: child)
+                : child,
+          ),
+        );
+      },
+      child: widget.child,
     );
   }
 }

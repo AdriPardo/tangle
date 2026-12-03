@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/release_flags.dart';
@@ -208,12 +210,23 @@ class ShopScreen extends StatelessWidget {
   ) {
     final services = TangleScope.maybeOf(context);
     if (save.owns(cosmetic.id)) {
-      return Text(
-        s.owned,
-        style: const TextStyle(
-          color: TangleColors.mint,
-          fontWeight: FontWeight.w900,
-        ),
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(
+            Icons.check_circle_rounded,
+            color: TangleColors.mint,
+            size: 18,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            s.owned,
+            style: const TextStyle(
+              color: TangleColors.mint,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
       );
     }
     final int? price = cosmetic.coinPrice;
@@ -260,7 +273,10 @@ class ShopScreen extends StatelessWidget {
   }
 }
 
-class _PriceButton extends StatelessWidget {
+/// Coin price on a buy button. When the player cannot afford it, the
+/// button stays tappable but looks muted, shakes, and says how many coins
+/// are missing, instead of silently doing nothing.
+class _PriceButton extends StatefulWidget {
   const _PriceButton({
     required this.label,
     required this.enabled,
@@ -272,16 +288,68 @@ class _PriceButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  State<_PriceButton> createState() => _PriceButtonState();
+}
+
+class _PriceButtonState extends State<_PriceButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  void _refuse() {
+    final services = TangleScope.maybeOf(context);
+    if (services == null) {
+      return;
+    }
+    final int price = int.tryParse(widget.label) ?? 0;
+    final int missing = price - services.progress.save.coins;
+    services.haptics.fire(HapticCue.mistake);
+    _shake.forward(from: 0);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Row(
+          children: <Widget>[
+            const CoinIcon(size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Text(Strings.of(context).notEnoughCoins(missing))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 96,
-      child: ChunkyButton(
-        label: label,
-        icon: Icons.monetization_on_rounded,
-        tone: ButtonTone.sun,
-        height: 40,
-        fontSize: 14,
-        onPressed: enabled ? onPressed : null,
+    return AnimatedBuilder(
+      animation: _shake,
+      builder: (BuildContext context, Widget? child) {
+        final double t = _shake.value;
+        final double dx = math.sin(t * math.pi * 6) * 6 * (1 - t);
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+      child: SizedBox(
+        width: 100,
+        child: ChunkyButton(
+          label: widget.label,
+          leading: const CoinIcon(size: 18),
+          tone: widget.enabled ? ButtonTone.sun : ButtonTone.night,
+          height: 40,
+          fontSize: 15,
+          onPressed: widget.enabled ? widget.onPressed : _refuse,
+        ),
       ),
     );
   }

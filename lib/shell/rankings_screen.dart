@@ -123,14 +123,6 @@ class _RankingsScreenState extends State<RankingsScreen> {
             TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              dividerColor: Colors.transparent,
-              indicatorColor: TangleColors.sun,
-              labelColor: TangleColors.cream,
-              unselectedLabelColor: TangleColors.mist,
-              labelStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
               tabs: <Widget>[
                 Tab(text: s.leagueTab),
                 Tab(text: s.weekTab),
@@ -203,9 +195,7 @@ class _LoaderState<T> extends State<_Loader<T>>
       future: _future,
       builder: (BuildContext context, AsyncSnapshot<T?> snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(
-            child: CircularProgressIndicator(color: TangleColors.sun),
-          );
+          return const _SkeletonList();
         }
         final T? value = snapshot.data;
         if (value == null) {
@@ -488,8 +478,14 @@ class _BoardTab extends StatelessWidget {
             Expanded(
               child: board.top.isEmpty
                   ? ListView(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
                       children: <Widget>[
+                        const Icon(
+                          Icons.leaderboard_rounded,
+                          color: TangleColors.surfaceHigh,
+                          size: 72,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           s.boardEmpty,
                           textAlign: TextAlign.center,
@@ -497,6 +493,7 @@ class _BoardTab extends StatelessWidget {
                             color: TangleColors.mist,
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
+                            height: 1.35,
                           ),
                         ),
                       ],
@@ -549,17 +546,47 @@ class _Row extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 40,
-            child: medal != null
-                ? Icon(Icons.emoji_events_rounded, color: medal, size: 24)
-                : Text(
-                    '${entry.rank}',
-                    style: const TextStyle(
-                      color: TangleColors.mist,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
+            width: 44,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: medal != null
+                  ? Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: medal,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Color.lerp(
+                            medal,
+                            const Color(0xFF000000),
+                            0.3,
+                          )!,
+                          width: 2,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${entry.rank}',
+                        style: const TextStyle(
+                          color: TangleColors.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        '${entry.rank}',
+                        style: const TextStyle(
+                          color: TangleColors.mist,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
-                  ),
+            ),
           ),
           Expanded(
             child: Text(
@@ -582,6 +609,98 @@ class _Row extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Grey placeholder rows that pulse while a board loads, so the page keeps
+/// its shape instead of flashing a spinner.
+class _SkeletonList extends StatefulWidget {
+  const _SkeletonList();
+
+  @override
+  State<_SkeletonList> createState() => _SkeletonListState();
+}
+
+class _SkeletonListState extends State<_SkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncAmbientMotion(_controller, context, reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: Strings.of(context).loading,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (BuildContext context, Widget? child) {
+          return Opacity(
+            opacity: 0.45 + 0.35 * _controller.value,
+            child: child,
+          );
+        },
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          children: <Widget>[
+            for (var i = 0; i < 8; i++) ...<Widget>[
+              Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: TangleColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 24,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: TangleColors.surfaceHigh,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Container(
+                      width: 90.0 + (i * 37) % 70,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: TangleColors.surfaceHigh,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      width: 48,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: TangleColors.surfaceHigh,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+          ],
+        ),
       ),
     );
   }

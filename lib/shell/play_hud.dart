@@ -94,16 +94,16 @@ class PlayHud extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 40,
+            height: 48,
             child: Row(
               children: <Widget>[
                 Expanded(child: _ComboMeter(snapshot: snapshot)),
                 for (final HudAction action in actions) ...<Widget>[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 2),
                   RoundIconButton(
                     icon: action.icon,
                     tooltip: action.label,
-                    size: 34,
+                    size: 38,
                     color: TangleColors.sky,
                     badge: '${action.count}',
                     onPressed: action.onPressed,

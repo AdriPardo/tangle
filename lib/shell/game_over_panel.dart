@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/progression/achievements.dart';
@@ -89,265 +91,288 @@ class GameOverPanel extends StatelessWidget {
         gap > 0 &&
         gap <= (details.previousBest * 0.25).ceil();
 
-    return Material(
-      color: const Color(0xF00B1028),
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(
-              children: <Widget>[
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Text(
-                          details.title ?? s.gameOver,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: TangleColors.mist,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Center(
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween<double>(
-                              begin: 0,
-                              end: score.toDouble(),
-                            ),
-                            duration: Duration(
-                              milliseconds: score == 0 ? 1 : 900,
-                            ),
-                            curve: Curves.easeOutCubic,
-                            builder:
-                                (
-                                  BuildContext context,
-                                  double v,
-                                  Widget? child,
-                                ) {
-                                  return Text(
-                                    '${v.round()}',
-                                    style: TextStyle(
-                                      color: details.newBest
-                                          ? TangleColors.sun
-                                          : TangleColors.cream,
-                                      fontSize: scoreSize,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.05,
-                                      shadows: const <Shadow>[
-                                        Shadow(
-                                          color: Color(0x88000000),
-                                          offset: Offset(0, 5),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        if (details.newBest)
-                          const _NewBestBadge()
-                        else if (close)
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      builder: (BuildContext context, double t, Widget? child) {
+        return Opacity(opacity: t, child: child);
+      },
+      child: Material(
+        color: const Color(0xF00B1028),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                children: <Widget>[
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _stagger(<Widget>[
                           Text(
-                            s.toBest(gap),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: TangleColors.sun,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          )
-                        else
-                          Text(
-                            s.best(bestScore),
+                            details.title ?? s.gameOver,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: TangleColors.mist,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
                             ),
                           ),
-                        if (details.livesLostLine != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              details.livesLostLine!,
+                          const SizedBox(height: 6),
+                          Center(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                begin: 0,
+                                end: score.toDouble(),
+                              ),
+                              duration: Duration(
+                                milliseconds: score == 0 ? 1 : 900,
+                              ),
+                              curve: Curves.easeOutCubic,
+                              builder:
+                                  (
+                                    BuildContext context,
+                                    double v,
+                                    Widget? child,
+                                  ) {
+                                    return Text(
+                                      '${v.round()}',
+                                      style: TextStyle(
+                                        color: details.newBest
+                                            ? TangleColors.sun
+                                            : TangleColors.cream,
+                                        fontSize: scoreSize,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.05,
+                                        shadows: const <Shadow>[
+                                          Shadow(
+                                            color: Color(0x88000000),
+                                            offset: Offset(0, 5),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          if (details.newBest)
+                            const _NewBestBadge()
+                          else if (close)
+                            Text(
+                              s.toBest(gap),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: TangleColors.sun,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            )
+                          else
+                            Text(
+                              s.best(bestScore),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: TangleColors.mist,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: _Chip(
-                                leading: const CoinIcon(size: 24),
-                                label: s.coinsEarned,
-                                value: '+$coinsEarned',
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _Chip(
-                                leading: const Icon(
-                                  Icons.star_rounded,
-                                  color: TangleColors.grape,
-                                  size: 26,
+                          if (details.livesLostLine != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                details.livesLostLine!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: TangleColors.mist,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                label: s.xpEarned,
-                                value: '+${details.xpGained}',
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TangleCard(
-                          padding: const EdgeInsets.all(12),
-                          child: LevelBar(
-                            level: details.level,
-                            into: details.xpInto,
-                            need: details.xpNeed,
-                            label: s.xpLabel(details.xpInto, details.xpNeed),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _Chip(
+                                  leading: const CoinIcon(size: 24),
+                                  label: s.coinsEarned,
+                                  value: '+$coinsEarned',
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _Chip(
+                                  leading: const Icon(
+                                    Icons.star_rounded,
+                                    color: TangleColors.grape,
+                                    size: 26,
+                                  ),
+                                  label: s.xpEarned,
+                                  value: '+${details.xpGained}',
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        for (final LevelReward reward in details.levelRewards)
-                          _Banner(
-                            icon: Icons.military_tech_rounded,
-                            color: TangleColors.grape,
-                            title: s.levelUp(reward.level),
-                            body: <String>[
-                              '+${reward.coins}',
-                              if (reward.secondChance + reward.slowMotion > 0)
-                                s.boostersAdded,
-                              for (final String id in reward.cosmetics)
-                                '${s.unlockedLook}: ${cosmeticById(id) == null ? id : s.cosmeticName(cosmeticById(id)!)}',
-                            ].join(' · '),
-                          ),
-                        for (final String id in details.challengesDone)
-                          if (challengeById(id) != null)
-                            _Banner(
-                              icon: Icons.emoji_events_rounded,
-                              color: TangleColors.sun,
-                              title: s.challengeDone,
-                              body:
-                                  '${s.challengeTitle(challengeById(id)!)} · +${challengeById(id)!.rewardCoins}',
-                            ),
-                        for (final MissionDefinition mission
-                            in details.missionsDone)
-                          _Banner(
-                            icon: Icons.checklist_rounded,
-                            color: TangleColors.mint,
-                            title: s.missionDone,
-                            body: s.missionTitle(mission),
-                          ),
-                        for (final MissionDefinition mission
-                            in details.weeklyDone)
-                          _Banner(
-                            icon: Icons.date_range_rounded,
-                            color: TangleColors.grape,
-                            title: s.weeklyDone,
-                            body: s.missionTitle(mission),
-                          ),
-                        for (final ({String id, int tier}) reached
-                            in details.achievementsReached)
-                          if (achievementById(reached.id) != null)
-                            _Banner(
-                              icon: Icons.workspace_premium_rounded,
-                              color: TangleColors.gold,
-                              title: s.achievementReady,
-                              body:
-                                  '${s.achievementName(achievementById(reached.id)!)} ${tierNumeral(reached.tier)}',
-                            ),
-                        if (details.nextChallengeId != null &&
-                            challengeById(details.nextChallengeId!) !=
-                                null) ...<Widget>[
                           const SizedBox(height: 12),
                           TangleCard(
                             padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  s.nextChallenge,
-                                  style: const TextStyle(
-                                    color: TangleColors.mist,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  s.challengeTitle(
-                                    challengeById(details.nextChallengeId!)!,
-                                  ),
-                                  style: const TextStyle(
-                                    color: TangleColors.cream,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                ProgressBar(
-                                  value: details.nextChallengeProgress,
-                                  color: TangleColors.sun,
-                                ),
-                              ],
+                            child: LevelBar(
+                              level: details.level,
+                              into: details.xpInto,
+                              need: details.xpNeed,
+                              label: s.xpLabel(details.xpInto, details.xpNeed),
                             ),
                           ),
-                        ],
-                      ],
+                          for (final LevelReward reward in details.levelRewards)
+                            _Banner(
+                              icon: Icons.military_tech_rounded,
+                              color: TangleColors.grape,
+                              title: s.levelUp(reward.level),
+                              body: <String>[
+                                '+${reward.coins}',
+                                if (reward.secondChance + reward.slowMotion > 0)
+                                  s.boostersAdded,
+                                for (final String id in reward.cosmetics)
+                                  '${s.unlockedLook}: ${cosmeticById(id) == null ? id : s.cosmeticName(cosmeticById(id)!)}',
+                              ].join(' · '),
+                            ),
+                          for (final String id in details.challengesDone)
+                            if (challengeById(id) != null)
+                              _Banner(
+                                icon: Icons.emoji_events_rounded,
+                                color: TangleColors.sun,
+                                title: s.challengeDone,
+                                body:
+                                    '${s.challengeTitle(challengeById(id)!)} · +${challengeById(id)!.rewardCoins}',
+                              ),
+                          for (final MissionDefinition mission
+                              in details.missionsDone)
+                            _Banner(
+                              icon: Icons.checklist_rounded,
+                              color: TangleColors.mint,
+                              title: s.missionDone,
+                              body: s.missionTitle(mission),
+                            ),
+                          for (final MissionDefinition mission
+                              in details.weeklyDone)
+                            _Banner(
+                              icon: Icons.date_range_rounded,
+                              color: TangleColors.grape,
+                              title: s.weeklyDone,
+                              body: s.missionTitle(mission),
+                            ),
+                          for (final ({String id, int tier}) reached
+                              in details.achievementsReached)
+                            if (achievementById(reached.id) != null)
+                              _Banner(
+                                icon: Icons.workspace_premium_rounded,
+                                color: TangleColors.gold,
+                                title: s.achievementReady,
+                                body:
+                                    '${s.achievementName(achievementById(reached.id)!)} ${tierNumeral(reached.tier)}',
+                              ),
+                          if (details.nextChallengeId != null &&
+                              challengeById(details.nextChallengeId!) !=
+                                  null) ...<Widget>[
+                            const SizedBox(height: 12),
+                            TangleCard(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    s.nextChallenge,
+                                    style: const TextStyle(
+                                      color: TangleColors.mist,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    s.challengeTitle(
+                                      challengeById(details.nextChallengeId!)!,
+                                    ),
+                                    style: const TextStyle(
+                                      color: TangleColors.cream,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ProgressBar(
+                                    value: details.nextChallengeProgress,
+                                    color: TangleColors.sun,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ]),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      if (onContinue != null) ...<Widget>[
-                        TangleSecondaryButton(
-                          label: s.continueLabel,
-                          onPressed: onContinue!,
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (onDoubleCoins != null) ...<Widget>[
-                        TangleSecondaryButton(
-                          label: s.doubleCoins,
-                          onPressed: onDoubleCoins!,
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      TanglePrimaryButton(
-                        label: s.playAgain,
-                        icon: Icons.replay_rounded,
-                        onPressed: onPlayAgain,
+                  Reveal(
+                    delay: const Duration(milliseconds: 250),
+                    offset: 40,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          if (onContinue != null) ...<Widget>[
+                            TangleSecondaryButton(
+                              label: s.continueLabel,
+                              onPressed: onContinue!,
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          if (onDoubleCoins != null) ...<Widget>[
+                            TangleSecondaryButton(
+                              label: s.doubleCoins,
+                              onPressed: onDoubleCoins!,
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          TanglePrimaryButton(
+                            label: s.playAgain,
+                            icon: Icons.replay_rounded,
+                            onPressed: onPlayAgain,
+                          ),
+                          const SizedBox(height: 10),
+                          TangleSecondaryButton(
+                            label: s.menu,
+                            icon: Icons.home_rounded,
+                            onPressed: onMenu,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      TangleSecondaryButton(
-                        label: s.menu,
-                        icon: Icons.home_rounded,
-                        onPressed: onMenu,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// Lands the result lines one after another, quickly enough that a
+  /// player tapping "Play again" right away is never kept waiting.
+  static List<Widget> _stagger(List<Widget> children) {
+    return <Widget>[
+      for (var i = 0; i < children.length; i++)
+        Reveal(
+          delay: Duration(milliseconds: math.min(i, 10) * 70),
+          child: children[i],
+        ),
+    ];
   }
 }
 

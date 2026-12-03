@@ -33,6 +33,45 @@ Future<bool> showRankingsConsentDialog(BuildContext context) async {
   return join == true;
 }
 
+const ButtonTone _appleTone = ButtonTone(
+  Color(0xFFFFFFFF),
+  Color(0xFFB9C2E6),
+  Color(0xFF000000),
+);
+
+const ButtonTone _googleTone = ButtonTone(
+  Color(0xFF131314),
+  Color(0xFF000000),
+  Color(0xFFE3E3E3),
+);
+
+/// A round white badge with the G, drawn here since no logo is bundled.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFFFFF),
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFF4285F4),
+          fontSize: 16,
+          fontWeight: FontWeight.w900,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
 /// Player name, Google and Apple sign-in, sign out, and account deletion.
 class AccountCard extends StatelessWidget {
   const AccountCard({required this.services, super.key});
@@ -162,17 +201,22 @@ class AccountCard extends StatelessWidget {
           if (!account.linked)
             for (final AccountProvider provider in missing) ...<Widget>[
               const SizedBox(height: 10),
+              // Apple and Google ask for their own button styles: Apple's
+              // white button on dark screens, Google's dark one with the G.
               ChunkyButton(
                 label: provider == AccountProvider.apple
                     ? s.signInApple
                     : s.signInGoogle,
                 icon: provider == AccountProvider.apple
                     ? Icons.apple_rounded
-                    : Icons.g_mobiledata_rounded,
+                    : null,
+                leading: provider == AccountProvider.google
+                    ? const _GoogleMark()
+                    : null,
                 tone: provider == AccountProvider.apple
-                    ? ButtonTone.night
-                    : ButtonTone.sky,
-                height: 48,
+                    ? _appleTone
+                    : _googleTone,
+                height: 50,
                 fontSize: 16,
                 onPressed: () => unawaited(_signIn(context, provider)),
               ),
