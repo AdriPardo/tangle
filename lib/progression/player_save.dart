@@ -95,6 +95,7 @@ class PlayerSave {
     this.weeklyProgress = const <int>[],
     this.weeklyClaimed = const <bool>[],
     this.dealDate,
+    this.leagueInviteDate,
     this.migrated = false,
   });
 
@@ -142,6 +143,7 @@ class PlayerSave {
       weeklyProgress = const <int>[],
       weeklyClaimed = const <bool>[],
       dealDate = null,
+      leagueInviteDate = null,
       migrated = false;
 
   final int saveVersion;
@@ -229,6 +231,9 @@ class PlayerSave {
   /// Local date the daily shop deal was bought, so it sells once a day.
   final String? dealDate;
 
+  /// Local date the results screen last invited the player to the leagues.
+  final String? leagueInviteDate;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -278,6 +283,7 @@ class PlayerSave {
     List<int>? weeklyProgress,
     List<bool>? weeklyClaimed,
     String? dealDate,
+    String? leagueInviteDate,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -325,6 +331,7 @@ class PlayerSave {
       weeklyProgress: weeklyProgress ?? this.weeklyProgress,
       weeklyClaimed: weeklyClaimed ?? this.weeklyClaimed,
       dealDate: dealDate ?? this.dealDate,
+      leagueInviteDate: leagueInviteDate ?? this.leagueInviteDate,
     );
   }
 
@@ -373,6 +380,7 @@ class PlayerSave {
       'weeklyProgress': weeklyProgress,
       'weeklyClaimed': weeklyClaimed,
       'dealDate': dealDate,
+      'leagueInviteDate': leagueInviteDate,
     };
   }
 
@@ -486,6 +494,10 @@ class PlayerSave {
       weeklyProgress: _intList(json, 'weeklyProgress'),
       weeklyClaimed: _boolList(json, 'weeklyClaimed'),
       dealDate: _optionalDate(json['dealDate'], 'dealDate'),
+      leagueInviteDate: _optionalDate(
+        json['leagueInviteDate'],
+        'leagueInviteDate',
+      ),
       migrated: migrated,
     );
   }

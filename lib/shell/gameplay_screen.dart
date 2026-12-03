@@ -753,7 +753,7 @@ class _GameplayScreenState extends State<GameplayScreen>
                   },
                   onContinue: rewarded ? () => _continue() : null,
                   onDoubleCoins: rewarded ? () => _doubleCoins() : null,
-                  onJoinLeague: _leagueInvite && services.leagueInvitePending
+                  onJoinLeague: _leagueInvite && services.leagueInviteAllowed
                       ? () {
                           Navigator.of(context)
                               .pushReplacementNamed(RouteNames.rankings);
