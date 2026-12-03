@@ -74,9 +74,9 @@ void main() {
       expect(find.text('Sorting machine'), findsOneWidget);
       await tester.tap(find.text('Round challenges'));
       await tester.pumpAndSettle();
-      expect(find.text('Reach 50 points'), findsOneWidget);
+      expect(find.text('Reach 2000 points'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Reach a combo of 20'),
+        find.text('Reach a combo of 100'),
         400,
         scrollable: find
             .descendant(
@@ -85,9 +85,9 @@ void main() {
             )
             .first,
       );
-      expect(find.text('Reach a combo of 20'), findsOneWidget);
+      expect(find.text('Reach a combo of 100'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Sort 100 objects'),
+        find.text('Sort 100 objects in one round'),
         400,
         scrollable: find
             .descendant(
@@ -96,7 +96,7 @@ void main() {
             )
             .first,
       );
-      expect(find.text('Sort 100 objects'), findsOneWidget);
+      expect(find.text('Sort 100 objects in one round'), findsOneWidget);
       await goBack(tester);
 
       await openRoute(tester, 'Shop');

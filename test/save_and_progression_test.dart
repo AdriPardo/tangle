@@ -142,10 +142,9 @@ void main() {
       round.classify(ObjectColor.red);
     }
     expect(round.score, 60);
-    final List<String> live = progress.observe(round);
-    expect(live, containsAll(<String>['combo.5', 'score.50']));
+    // Round challenges are hard now: a 60-point start completes none.
     expect(progress.observe(round), isEmpty);
-    expect(progress.save.coins, 10);
+    expect(progress.save.coins, 0);
 
     round.spawn(color: ObjectColor.red, position: 0.2);
     round.classify(ObjectColor.blue);
@@ -158,41 +157,43 @@ void main() {
     final RoundSettlement settlement = progress.finish(round);
     expect(settlement.roundCoins, progress.economy.coinsForRound(60));
     expect(settlement.challengeIds, contains('games.1'));
-    expect(settlement.challengeIds, isNot(contains('combo.5')));
     expect(
-      progress.save.completedChallenges.where((String id) => id == 'combo.5'),
+      progress.save.completedChallenges.where((String id) => id == 'games.1'),
       hasLength(1),
     );
     expect(progress.save.totalGames, 1);
-    expect(progress.save.coins, 21);
+    final int coins =
+        progress.economy.coinsForRound(60) +
+        challengeById('games.1')!.rewardCoins;
+    expect(progress.save.coins, coins);
     expect(progress.observe(round), isEmpty);
-    expect(progress.save.coins, 21);
+    expect(progress.save.coins, coins);
   });
 
   test(
     'the evaluator reads a round result and ignores how it was produced',
     () {
       const RoundResult result = RoundResult(
-        score: 1000,
-        bestCombo: 20,
-        bestCleanStreak: 20,
+        score: 25000,
+        bestCombo: 30,
+        bestCleanStreak: 30,
         mistakes: 0,
         objectsSorted: 100,
-        durationSeconds: 50,
+        durationSeconds: 150,
         difficultyStep: 2,
-        scoreMarks: <ScoreMark>[ScoreMark(score: 1000, elapsedSeconds: 50)],
+        scoreMarks: <ScoreMark>[ScoreMark(score: 3000, elapsedSeconds: 50)],
         gameOver: true,
       );
       expect(
-        challengeMet(challengeById('score.500')!, result, totalGames: 0),
+        challengeMet(challengeById('score.20000')!, result, totalGames: 0),
         isTrue,
       );
       expect(
-        challengeMet(challengeById('combo.20')!, result, totalGames: 0),
+        challengeMet(challengeById('combo.25')!, result, totalGames: 0),
         isTrue,
       );
       expect(
-        challengeMet(challengeById('clean.20')!, result, totalGames: 0),
+        challengeMet(challengeById('clean.30')!, result, totalGames: 0),
         isTrue,
       );
       expect(
@@ -200,7 +201,7 @@ void main() {
         isTrue,
       );
       expect(
-        challengeMet(challengeById('timed.1000')!, result, totalGames: 0),
+        challengeMet(challengeById('timed.3000')!, result, totalGames: 0),
         isTrue,
       );
       expect(

@@ -51,6 +51,8 @@ abstract final class CosmeticIds {
   static const String titleNightOwl = 'title.night_owl';
   static const String titleFan = 'title.fan';
   static const String titleBigBoss = 'title.big_boss';
+  static const String themeObsidian = 'theme.obsidian';
+  static const String themePrism = 'theme.prism';
 }
 
 /// Where a look goes. [title] is a player title shown on the menu; it never
@@ -458,6 +460,22 @@ const List<Cosmetic> cosmeticCatalog = <Cosmetic>[
     name: 'Big boss',
     detail: 'A title for coins.',
     coinPrice: 4000,
+  ),
+  Cosmetic(
+    id: CosmeticIds.themeObsidian,
+    slot: CosmeticSlot.theme,
+    name: 'Obsidian',
+    detail: 'Exclusive. Black glass with violet rails.',
+    achievementId: 'perfects',
+    achievementTier: 5,
+  ),
+  Cosmetic(
+    id: CosmeticIds.themePrism,
+    slot: CosmeticSlot.theme,
+    name: 'Prism',
+    detail: 'Exclusive. Rainbow rails.',
+    achievementId: 'combo',
+    achievementTier: 5,
   ),
 ];
 

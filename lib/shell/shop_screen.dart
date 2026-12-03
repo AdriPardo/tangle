@@ -225,7 +225,11 @@ class ShopScreen extends StatelessWidget {
           const Icon(Icons.lock_rounded, color: TangleColors.grape, size: 18),
           const SizedBox(width: 4),
           Text(
-            level == null ? s.store : s.unlockAtLevel(level),
+            level != null
+                ? s.unlockAtLevel(level)
+                : cosmetic.achievementId != null
+                ? s.unlockHint(cosmetic)
+                : s.store,
             style: const TextStyle(
               color: TangleColors.grape,
               fontWeight: FontWeight.w900,

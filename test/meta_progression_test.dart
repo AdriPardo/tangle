@@ -88,11 +88,11 @@ void main() {
       );
       progress.replaceSave(
         progress.save.copyWith(
-          stats: <String, int>{LifetimeStat.sorted.name: 95},
+          stats: <String, int>{LifetimeStat.sorted.name: 995},
         ),
       );
       final RoundSettlement done = progress.finish(sortedRound(10));
-      expect(progress.save.stats[LifetimeStat.sorted.name], 105);
+      expect(progress.save.stats[LifetimeStat.sorted.name], 1005);
       expect(
         progress.save.stats[LifetimeStat.coinsEarned.name],
         greaterThan(0),
@@ -103,7 +103,7 @@ void main() {
 
     test('tiers are claimed one at a time and grant titles', () {
       final PlayerSave save = const PlayerSave.initial().copyWith(
-        stats: <String, int>{LifetimeStat.sorted.name: 2500},
+        stats: <String, int>{LifetimeStat.sorted.name: 25000},
       );
       AchievementClaim claim = claimAchievementTier(save, 'sorted');
       expect(claim.tier, 1);
@@ -172,6 +172,25 @@ void main() {
       expect(coins, week[0].definition.rewardCoins);
       expect(progress.claimWeeklyMission(0), 0);
       expect(progress.save.stats[LifetimeStat.missions.name], 1);
+    });
+  });
+
+  group('economy', () {
+    test('round coins grow with the square root of the score', () {
+      final PlayerProgress progress = PlayerProgress();
+      expect(progress.economy.coinsForRound(0), 2);
+      expect(progress.economy.coinsForRound(6000), 11);
+      expect(progress.economy.coinsForRound(50000), 29);
+      expect(progress.economy.coinsForRound(10000000), 50);
+    });
+
+    test('exclusive looks are never sold', () {
+      for (final Cosmetic c in cosmeticCatalog) {
+        if (c.achievementId != null) {
+          expect(c.coinPrice, isNull, reason: c.id);
+        }
+      }
+      expect(cosmeticById(CosmeticIds.themeObsidian)!.achievementTier, 5);
     });
   });
 

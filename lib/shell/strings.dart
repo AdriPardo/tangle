@@ -272,6 +272,9 @@ class Strings {
       CosmeticIds.themeMidnight => 'Casi negro, con raíles plateados.',
       CosmeticIds.themeCyber => 'Rejilla magenta y raíles cian.',
       CosmeticIds.themeGold => 'Oro macizo. Para los más pacientes.',
+      CosmeticIds.themeObsidian =>
+        'Exclusivo. Cristal negro con raíles violeta.',
+      CosmeticIds.themePrism => 'Exclusivo. Raíles de arcoíris.',
       _ when cosmetic.slot == CosmeticSlot.title => unlockHint(cosmetic),
       _ => cosmetic.detail,
     };
@@ -288,6 +291,7 @@ class Strings {
   String get maxed => _t('Complete', 'Completo');
   String get titles => _t('Titles', 'Títulos');
   String get newTitle => _t('New title', 'Título nuevo');
+  String get exclusiveReward => _t('Exclusive look', 'Estilo exclusivo');
   String get locked => _t('Locked', 'Bloqueado');
   String get weeklyMissions => _t('This week', 'Esta semana');
   String get dailyMissions => _t('Today', 'Hoy');
@@ -384,6 +388,8 @@ class Strings {
       CosmeticIds.themeOcean => 'Océano',
       CosmeticIds.themeMidnight => 'Medianoche',
       CosmeticIds.themeGold => 'Oro',
+      CosmeticIds.themeObsidian => 'Obsidiana',
+      CosmeticIds.themePrism => 'Prisma',
       CosmeticIds.themeCandy => 'Caramelo',
       CosmeticIds.themeEmber => 'Brasa',
       CosmeticIds.themeTide => 'Marea',
@@ -480,7 +486,7 @@ class Strings {
         c.id == 'clean.10'
             ? 'Clasifica 10 antes de fallar'
             : 'Clasifica $n sin fallos',
-      ChallengeKind.objectsSorted => 'Clasifica $n objetos',
+      ChallengeKind.objectsSorted => 'Clasifica $n objetos en una ronda',
       ChallengeKind.scoreWithin =>
         'Consigue $n puntos en ${(c.withinSeconds ?? 0).round()} segundos',
       ChallengeKind.scoreWithMistakes =>
@@ -494,7 +500,11 @@ class Strings {
             ? 'Llega a la fiebre'
             : 'Llega a la fiebre $n veces en una ronda',
       ChallengeKind.surviveSeconds =>
-        n <= 60 ? 'Llega a la segunda cinta' : 'Llega al quinto color',
+        n <= 60
+            ? 'Llega a la segunda cinta'
+            : n <= 150
+            ? 'Llega al quinto color'
+            : 'Aguanta ${n ~/ 60} minutos en una ronda',
     };
   }
 
