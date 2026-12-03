@@ -9,7 +9,8 @@ import 'dart:math' as math;
 /// [minPace]. Right after a mistake the clock runs at [breatherPace] for
 /// [breatherSeconds], and on the last life it never runs faster than
 /// [lastLifeCap]. [headStartSeconds] starts the clock ahead, so a strong
-/// player skips the slow opening.
+/// player skips the slow opening, and [startSpeed] runs the belts faster from
+/// the first second, so a strong player never sits through a slow start.
 ///
 /// Only the schedule is affected. Points, lives, and the rules do not change,
 /// so a score is always earned the same way.
@@ -20,6 +21,7 @@ class PaceConfig {
     this.minPace = 0.6,
     this.maxPace = 1.6,
     this.headStartSeconds = 0,
+    this.startSpeed = 1,
     this.window = 12,
     this.response = 0.35,
     this.breatherSeconds = 5,
@@ -32,7 +34,8 @@ class PaceConfig {
   }) : assert(minPace > 0, 'minPace must be positive'),
        assert(maxPace >= minPace, 'maxPace must be >= minPace'),
        assert(window > 0, 'window must be positive'),
-       assert(headStartSeconds >= 0, 'headStartSeconds must be >= 0');
+       assert(headStartSeconds >= 0, 'headStartSeconds must be >= 0'),
+       assert(startSpeed >= 1, 'startSpeed must be >= 1');
 
   /// The fixed schedule: same clock as real time. Daily runs and tests use it.
   static const PaceConfig fixed = PaceConfig();
@@ -42,6 +45,10 @@ class PaceConfig {
   final double minPace;
   final double maxPace;
   final double headStartSeconds;
+
+  /// Belt speed multiplier for the whole round, on top of the schedule. 1 for
+  /// new players, higher for players whose recent rounds went far.
+  final double startSpeed;
 
   /// How many recent sorts or mistakes the pace looks at.
   final int window;
