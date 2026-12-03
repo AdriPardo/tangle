@@ -84,18 +84,25 @@ Pendiente:
 - Huellas SHA de la **clave de firma de Google Play** (Play Console →
   **Probar y publicar → Integridad de la app → Firma de apps**), no las de
   la clave de subida. Sin ellas, Google en un build de Play puede fallar.
-- Services ID y clave de Apple para Android. Hasta entonces
-  `appleSignInAndroidReady` es `false` y el botón de Apple no sale en Android.
 
 ## 4. Sign in with Apple
 
-Hecho para iOS: el target Runner lleva
-`com.apple.developer.applesignin` = `Default`, y el lane de TestFlight activa
-la capability en el App ID si falta y regenera el perfil `TANGLE App Store`
-con el certificado de distribución que ya existe. No crea ni revoca
-certificados.
+Hecho en las dos plataformas.
 
-Pendiente para Android: el Services ID y la clave. Ver el apartado anterior.
+- iOS: el target Runner lleva `com.apple.developer.applesignin` = `Default`.
+  El inicio de sesión nativo pide el token de Apple con un nonce y se lo
+  entrega a Firebase como `OAuthProvider('apple.com').credential` con
+  `idToken` y `rawNonce`. El proveedor de Firebase usa el Services ID
+  `com.tangleapp.game.signin` y acepta ese token porque incluye el bundle id
+  `com.tangleapp.game`.
+- Android: el mismo Services ID, el equipo `2Q5F3SY9XM` y la clave ya están
+  en el proveedor de Firebase. La app no usa el flujo nativo de Apple. Llama
+  a `linkWithProvider` / `signInWithProvider` con `AppleAuthProvider`, y
+  Firebase abre su página web. `appleSignInAndroidReady` es `true`.
+- El lane de TestFlight activa la capability en el App ID si falta. Si el
+  perfil `TANGLE App Store` está invalidado o no trae el entitlement, lo
+  regenera con el certificado de distribución que ya existe. No crea ni
+  revoca certificados. La firma usa el nombre que devuelve sigh.
 
 ## 5. App Check
 

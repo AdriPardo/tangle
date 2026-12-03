@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'package:tangle/core/firebase_config.dart';
 import 'package:tangle/online/calendar.dart';
@@ -423,8 +427,12 @@ class FirebaseOnlineService extends OnlineService {
             return LinkOutcome.switched;
           }
         case AccountProvider.apple:
-          final AppleAuthProvider apple = AppleAuthProvider()
-            ..addScope('email');
+          if (Platform.isIOS) {
+            return await _linkAppleCredential(user, await _iosAppleCredential());
+          }
+          // Android has no native Apple sheet. Firebase opens its web handler
+          // for the Services ID. Do not use sign_in_with_apple here.
+          final AppleAuthProvider apple = AppleAuthProvider()..addScope('email');
           try {
             await user.linkWithProvider(apple);
             return LinkOutcome.linked;
@@ -443,6 +451,10 @@ class FirebaseOnlineService extends OnlineService {
         case AccountProvider.anonymous:
           return LinkOutcome.failed;
       }
+    } on SignInWithAppleAuthorizationException catch (error) {
+      return error.code == AuthorizationErrorCode.canceled
+          ? LinkOutcome.cancelled
+          : LinkOutcome.failed;
     } on GoogleSignInException catch (error) {
       return error.code == GoogleSignInExceptionCode.canceled
           ? LinkOutcome.cancelled
@@ -457,6 +469,57 @@ class FirebaseOnlineService extends OnlineService {
       return LinkOutcome.failed;
     } finally {
       await _refreshAccount(_auth.currentUser);
+    }
+  }
+
+  /// Native iOS token. The nonce in the token is the SHA-256 of [rawNonce];
+  /// Firebase checks that pair. The Apple provider's client id is the
+  /// Services ID, and the token's audience is the bundle id, which Firebase
+  /// accepts because that bundle id is listed on the provider.
+  Future<AuthCredential> _iosAppleCredential() async {
+    final String rawNonce = _appleNonce();
+    final String hashed = sha256.convert(utf8.encode(rawNonce)).toString();
+    final AuthorizationCredentialAppleID apple =
+        await SignInWithApple.getAppleIDCredential(
+          scopes: <AppleIDAuthorizationScopes>[AppleIDAuthorizationScopes.email],
+          nonce: hashed,
+        );
+    final String? token = apple.identityToken;
+    if (token == null || token.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'missing-apple-token',
+        message: 'Apple did not return an identity token.',
+      );
+    }
+    return OAuthProvider('apple.com').credential(
+      idToken: token,
+      rawNonce: rawNonce,
+    );
+  }
+
+  String _appleNonce([int length = 32]) {
+    const String alphabet =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final Random random = Random.secure();
+    return List<String>.generate(
+      length,
+      (_) => alphabet[random.nextInt(alphabet.length)],
+    ).join();
+  }
+
+  Future<LinkOutcome> _linkAppleCredential(
+    User user,
+    AuthCredential credential,
+  ) async {
+    try {
+      await user.linkWithCredential(credential);
+      return LinkOutcome.linked;
+    } on FirebaseAuthException catch (error) {
+      if (!_alreadyInUse(error)) {
+        rethrow;
+      }
+      await _auth.signInWithCredential(error.credential ?? credential);
+      return LinkOutcome.switched;
     }
   }
 
