@@ -180,8 +180,7 @@ class TangleServices {
   PlayerSave _keepRankingsChoice(PlayerSave incoming) {
     return incoming.copyWith(
       rankingsConsent: progress.save.rankingsConsent,
-      rankingsEverOn:
-          progress.save.rankingsEverOn || incoming.rankingsEverOn,
+      rankingsEverOn: progress.save.rankingsEverOn || incoming.rankingsEverOn,
     );
   }
 

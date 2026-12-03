@@ -56,6 +56,7 @@ class MissionsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(width: 10),
                 const CoinIcon(size: 18),
                 const SizedBox(width: 4),
                 Text(

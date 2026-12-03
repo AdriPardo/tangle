@@ -20,6 +20,8 @@ class ChallengesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Strings s = Strings.of(context);
+    final int ready =
+        TangleScope.watch(context)?.progress.claimableAchievements ?? 0;
     return TanglePage(
       title: s.achievements,
       child: DefaultTabController(
@@ -27,16 +29,25 @@ class ChallengesScreen extends StatelessWidget {
         child: Column(
           children: <Widget>[
             TabBar(
-              indicatorColor: TangleColors.sun,
-              labelColor: TangleColors.cream,
-              unselectedLabelColor: TangleColors.mist,
-              dividerColor: Colors.transparent,
-              labelStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
               tabs: <Widget>[
-                Tab(text: s.achievements),
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          s.achievements,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (ready > 0) ...<Widget>[
+                        const SizedBox(width: 6),
+                        CountBadge(count: ready),
+                      ],
+                    ],
+                  ),
+                ),
                 Tab(text: s.roundChallenges),
               ],
             ),

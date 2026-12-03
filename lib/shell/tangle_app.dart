@@ -78,6 +78,20 @@ class _TangleAppState extends State<TangleApp> {
           FallbackWidgetsLocalizationsDelegate(),
           FallbackCupertinoLocalizationsDelegate(),
         ],
+        // Large system text still applies, up to the size the chunky
+        // layouts can hold without clipping buttons or the HUD.
+        builder: (BuildContext context, Widget? child) {
+          final MediaQueryData media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: media.textScaler.clamp(
+                minScaleFactor: 1,
+                maxScaleFactor: 1.3,
+              ),
+            ),
+            child: child!,
+          );
+        },
         initialRoute: RouteNames.bootstrap,
         routes: <String, WidgetBuilder>{
           RouteNames.bootstrap: (BuildContext context) =>

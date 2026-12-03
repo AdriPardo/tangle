@@ -108,16 +108,20 @@ class MainMenuScreen extends StatelessWidget {
                             if (services != null) ...<Widget>[
                               _DailyCard(services: services),
                               const SizedBox(height: 12),
-                              Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: _MissionsTile(progress: progress!),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _DailyRunTile(progress: progress),
-                                  ),
-                                ],
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: _MissionsTile(progress: progress!),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _DailyRunTile(progress: progress),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ],
@@ -128,57 +132,43 @@ class MainMenuScreen extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: ChunkyButton(
+                          child: _NavTile(
                             label: s.achievements,
                             icon: Icons.emoji_events_rounded,
-                            badge: (progress?.claimableAchievements ?? 0) > 0
-                                ? progress!.claimableAchievements
-                                : null,
-                            tone: ButtonTone.night,
-                            height: 50,
-                            fontSize: 14,
-                            onPressed: () =>
-                                Navigator.of(context)
-                                    .pushNamed(RouteNames.challenges),
+                            color: TangleColors.sun,
+                            badge: progress?.claimableAchievements ?? 0,
+                            route: RouteNames.challenges,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: ChunkyButton(
+                          child: _NavTile(
                             label: s.shop,
                             icon: Icons.storefront_rounded,
-                            tone: ButtonTone.night,
-                            height: 50,
-                            fontSize: 14,
-                            onPressed: () =>
-                                Navigator.of(context)
-                                    .pushNamed(RouteNames.shop),
+                            color: TangleColors.mint,
+                            route: RouteNames.shop,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: ChunkyButton(
+                          child: _NavTile(
                             label: s.collection,
                             icon: Icons.palette_rounded,
-                            tone: ButtonTone.night,
-                            height: 50,
-                            fontSize: 14,
-                            onPressed: () =>
-                                Navigator.of(context)
-                                    .pushNamed(RouteNames.collection),
+                            color: TangleColors.grape,
+                            route: RouteNames.collection,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _NavTile(
+                            label: s.leaguesShort,
+                            semanticsLabel: s.rankings,
+                            icon: Icons.leaderboard_rounded,
+                            color: TangleColors.sky,
+                            route: RouteNames.rankings,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
-                    ChunkyButton(
-                      label: s.rankings,
-                      icon: Icons.leaderboard_rounded,
-                      tone: ButtonTone.night,
-                      height: 50,
-                      fontSize: 14,
-                      onPressed: () =>
-                          Navigator.of(context).pushNamed(RouteNames.rankings),
                     ),
                     const SizedBox(height: 14),
                     _Pulse(
@@ -287,11 +277,9 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   );
 
   @override
-  void initState() {
-    super.initState();
-    if (AmbientMotion.enabled) {
-      _controller.repeat(reverse: true);
-    }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncAmbientMotion(_controller, context, reverse: true);
   }
 
   @override
@@ -468,11 +456,16 @@ class _DayCell extends StatelessWidget {
           const SizedBox(height: 3),
           if (done)
             const Icon(Icons.check_rounded, color: TangleColors.cream, size: 18)
-          else
-            Icon(
-              big ? Icons.card_giftcard_rounded : Icons.monetization_on_rounded,
-              color: big ? TangleColors.grape : TangleColors.gold,
+          else if (big)
+            const Icon(
+              Icons.card_giftcard_rounded,
+              color: TangleColors.grape,
               size: 18,
+            )
+          else
+            const SizedBox(
+              height: 18,
+              child: Center(child: CoinIcon(size: 16)),
             ),
           const SizedBox(height: 2),
           FittedBox(
@@ -504,6 +497,7 @@ class _MissionsTile extends StatelessWidget {
     final int ready = progress.claimableMissions;
     return Stack(
       clipBehavior: Clip.none,
+      fit: StackFit.expand,
       children: <Widget>[
         TangleCard(
           padding: const EdgeInsets.all(12),
@@ -533,6 +527,7 @@ class _MissionsTile extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              const Spacer(),
               const SizedBox(height: 8),
               ProgressBar(value: done / math.max(1, list.length), height: 7),
             ],
@@ -584,13 +579,98 @@ class _DailyRunTile extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          const Spacer(),
           const SizedBox(height: 8),
-          const Row(
+          Row(
             children: <Widget>[
-              Icon(Icons.play_circle_fill_rounded, color: TangleColors.sky),
+              const Icon(
+                Icons.play_circle_fill_rounded,
+                color: TangleColors.sky,
+                size: 22,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                s.letsGo,
+                style: const TextStyle(
+                  color: TangleColors.sky,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One of the four square shortcuts above Play: icon over a short label,
+/// with a red count when something is ready to claim.
+class _NavTile extends StatelessWidget {
+  const _NavTile({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.route,
+    this.badge = 0,
+    this.semanticsLabel,
+  });
+
+  final String label;
+  final String? semanticsLabel;
+  final IconData icon;
+  final Color color;
+  final String route;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticsLabel ?? label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: () => Navigator.of(context).pushNamed(route),
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.passthrough,
+          children: <Widget>[
+            Container(
+              height: 66,
+              decoration: BoxDecoration(
+                color: TangleColors.surfaceHigh,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: TangleColors.stroke, width: 1.5),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(color: Color(0xFF1A2250), offset: Offset(0, 4)),
+                ],
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(icon, color: color, size: 26),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: TangleColors.cream,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (badge > 0)
+              Positioned(right: -4, top: -6, child: CountBadge(count: badge)),
+          ],
+        ),
       ),
     );
   }

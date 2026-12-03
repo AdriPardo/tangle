@@ -41,6 +41,8 @@ class Strings {
   String get tagline =>
       _t('A simple game. One more round.', 'Un juego simple. Otra ronda más.');
   String get back => _t('Back', 'Atrás');
+  String get letsGo => _t("Let's go", '¡A jugar!');
+  String get loading => _t('Loading', 'Cargando');
   String get play => _t('Play', 'Jugar');
   String get playAgain => _t('Play again', 'Otra vez');
   String get menu => _t('Menu', 'Menú');
@@ -54,6 +56,10 @@ class Strings {
   );
   String get settings => _t('Settings', 'Ajustes');
   String get shop => _t('Shop', 'Tienda');
+  String notEnoughCoins(int missing) => _t(
+    missing == 1 ? 'You need 1 more coin' : 'You need $missing more coins',
+    missing == 1 ? 'Te falta 1 moneda' : 'Te faltan $missing monedas',
+  );
   String get collection => _t('Looks', 'Estilos');
   String get challenges => _t('Challenges', 'Retos');
   String get missions => _t('Missions', 'Misiones');
@@ -541,6 +547,7 @@ class Strings {
 
   // Online: rankings, leagues and the account.
   String get rankings => _t('Leagues & ranking', 'Ligas y ranking');
+  String get leaguesShort => _t('Leagues', 'Ligas');
   String get rankingsConsentBody => _t(
     'Your score and a public player name will be sent to the rankings. '
         'You can leave and delete your data at any time.',
@@ -553,10 +560,8 @@ class Strings {
     'Rankings are off. Your rounds stay on this device.',
     'Los rankings están apagados. Tus rondas se quedan en este dispositivo.',
   );
-  String get deleteOnlineData => _t(
-    'Delete my online data',
-    'Eliminar mis datos online',
-  );
+  String get deleteOnlineData =>
+      _t('Delete my online data', 'Eliminar mis datos online');
   String get deleteOnlineDataWarning => _t(
     'This removes your rankings, your league place, and the cloud copy. '
         'It cannot be undone.',

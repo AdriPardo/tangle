@@ -7,6 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tangle/game/tangle_playfield.dart';
+import 'package:tangle/online/calendar.dart';
+import 'package:tangle/online/online_models.dart';
+import 'package:tangle/online/online_service.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/belt_object.dart';
@@ -16,6 +19,8 @@ import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_theme.dart';
+
+import 'online_test.dart' show FakeOnline;
 
 /// Phone-size previews of the main screens, for design review.
 /// Off unless UI_PREVIEW=1.
@@ -54,6 +59,7 @@ void main() {
     WidgetTester tester, {
     PlayerSave? save,
     Analytics? analytics,
+    OnlineService? online,
   }) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
@@ -62,6 +68,7 @@ void main() {
     final TangleServices services = TangleServices(
       progress: PlayerProgress(initial: save),
       analytics: analytics,
+      online: online,
       trackSession: false,
     );
     await tester.pumpWidget(
@@ -285,6 +292,156 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '11_titles');
   });
+
+  testWidgets('leagues and boards', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(
+      tester,
+      save: veteran.copyWith(
+        rankingsConsent: RankingsConsent.granted,
+        rankingsEverOn: true,
+      ),
+      online: previewOnline(),
+    );
+    await tester.tap(
+      find.bySemanticsLabel(
+        lang == 'es' ? 'Ligas y ranking' : 'Leagues & ranking',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '12_league');
+    await tester.tap(find.text(lang == 'es' ? 'Semana' : 'Week'));
+    await tester.pumpAndSettle();
+    await shot(tester, '13_board');
+  });
+
+  testWidgets('not enough coins and resume countdown', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran.copyWith(coins: 120));
+    await tester.tap(find.text(lang == 'es' ? 'Tienda' : 'Shop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('200').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, '15_not_enough');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Atrás' : 'Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Pausa' : 'Pause'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Seguir' : 'Resume'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, '16_countdown');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('popups', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran, online: previewOnline());
+    await tester.tap(
+      find.bySemanticsLabel(
+        lang == 'es' ? 'Ligas y ranking' : 'Leagues & ranking',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '17_join_leagues');
+    await tester.tap(find.text(lang == 'es' ? 'Participar' : 'Join').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Atrás' : 'Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsLabel(lang == 'es' ? 'Ajustes' : 'Settings'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text(lang == 'es' ? 'Cambiar nombre' : 'Change name'),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '18_name');
+  });
+
+  testWidgets('settings', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(
+      tester,
+      save: veteran.copyWith(
+        rankingsConsent: RankingsConsent.granted,
+        rankingsEverOn: true,
+      ),
+      online: previewOnline(),
+    );
+    await tester.tap(
+      find.bySemanticsLabel(lang == 'es' ? 'Ajustes' : 'Settings'),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '14_settings');
+  });
+}
+
+FakeOnline previewOnline() {
+  final List<String> names = <String>[
+    'Lucía',
+    'Marcos',
+    'Nora',
+    'Adri',
+    'Iker',
+    'Sofía',
+    'Pablo',
+    'Vera',
+    'Hugo',
+    'Alba',
+    'Leo',
+    'Carla',
+  ];
+  List<BoardEntry> members(int count) => <BoardEntry>[
+    for (var i = 0; i < count; i++)
+      BoardEntry(
+        uid: 'u$i',
+        name: names[i % names.length],
+        score: 52000 - i * 3100,
+        rank: i + 1,
+        isMe: i == 3,
+      ),
+  ];
+  return FakeOnline()
+    ..leagueView = LeagueView(
+      division: Division.gold,
+      members: members(12),
+      weekEndsAt: DateTime.now().add(const Duration(days: 2, hours: 3)),
+      promoteCount: 3,
+      demoteCount: 3,
+    )
+    ..result = const LeagueResult(
+      week: '2026-W48',
+      rank: 2,
+      groupSize: 25,
+      division: Division.silver,
+      nextDivision: Division.gold,
+      outcome: LeagueOutcome.up,
+      rewardCoins: 600,
+    )
+    ..boardView = BoardView(
+      kind: BoardKind.week,
+      top: members(8),
+      me: const BoardEntry(
+        uid: 'me',
+        name: 'Adri',
+        score: 21400,
+        rank: 812,
+        isMe: true,
+      ),
+    );
 }
 
 class _PreviewSink implements AnalyticsSink {

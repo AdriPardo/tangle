@@ -47,6 +47,7 @@ class ChunkyButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.leading,
     this.tone = ButtonTone.sun,
     this.height = 60,
     this.fontSize = 20,
@@ -58,6 +59,9 @@ class ChunkyButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// Drawn instead of [icon], e.g. the coin on price buttons.
+  final Widget? leading;
   final ButtonTone tone;
   final double height;
   final double fontSize;
@@ -90,7 +94,10 @@ class _ChunkyButtonState extends State<ChunkyButton> {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        if (widget.icon != null) ...<Widget>[
+        if (widget.leading != null) ...<Widget>[
+          widget.leading!,
+          if (widget.label.isNotEmpty) const SizedBox(width: 6),
+        ] else if (widget.icon != null) ...<Widget>[
           Icon(widget.icon, color: tone.text, size: widget.fontSize + 4),
           if (widget.label.isNotEmpty) const SizedBox(width: 8),
         ],

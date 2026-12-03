@@ -552,10 +552,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(online.starts, 0);
       expect(online.leagueLoads, 0);
-      expect(
-        services.progress.save.rankingsConsent,
-        RankingsConsent.denied,
-      );
+      expect(services.progress.save.rankingsConsent, RankingsConsent.denied);
       expect(services.progress.save.rankingsEverOn, isFalse);
     });
 

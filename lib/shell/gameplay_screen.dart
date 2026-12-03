@@ -90,6 +90,10 @@ class _GameplayScreenState extends State<GameplayScreen>
   int _splashSerial = 0;
   Timer? _splashTimer;
 
+  /// Seconds left before a resumed round starts again, or null.
+  int? _countdown;
+  Timer? _countdownTimer;
+
   String get _modeName => _mode == GameMode.daily ? 'daily' : 'endless';
 
   @override
@@ -167,6 +171,7 @@ class _GameplayScreenState extends State<GameplayScreen>
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
     _splashTimer?.cancel();
+    _countdownTimer?.cancel();
     final TanglePlayfield? game = _game;
     if (game != null) {
       game.hud.removeListener(_onHud);
@@ -180,7 +185,49 @@ class _GameplayScreenState extends State<GameplayScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
+      _cancelCountdown();
       _game?.pauseRound();
+    }
+  }
+
+  /// Hides the pause panel and counts 3, 2, 1 before the belt moves again,
+  /// so the player has their fingers back on the bins.
+  void _startCountdown() {
+    final TanglePlayfield? game = _game;
+    if (game == null || !game.round.isPaused || _countdown != null) {
+      return;
+    }
+    _countdownTimer?.cancel();
+    setState(() => _countdown = 3);
+    _services?.haptics.fire(HapticCue.tap);
+    _countdownTimer = Timer.periodic(const Duration(milliseconds: 600), (
+      Timer timer,
+    ) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final int next = (_countdown ?? 1) - 1;
+      if (next <= 0) {
+        timer.cancel();
+        setState(() => _countdown = null);
+        game.resumeRound();
+        _services?.haptics.fire(HapticCue.success);
+        return;
+      }
+      _services?.haptics.fire(HapticCue.tap);
+      setState(() => _countdown = next);
+    });
+  }
+
+  /// Stops a running countdown; the round stays paused.
+  void _cancelCountdown() {
+    if (_countdown == null) {
+      return;
+    }
+    _countdownTimer?.cancel();
+    if (mounted) {
+      setState(() => _countdown = null);
     }
   }
 
@@ -555,6 +602,10 @@ class _GameplayScreenState extends State<GameplayScreen>
           Navigator.of(context).pop();
           return;
         }
+        if (_countdown != null) {
+          _cancelCountdown();
+          return;
+        }
         if (game.pauseRound()) {
           services.audio.play(AudioCue.button);
         }
@@ -578,7 +629,6 @@ class _GameplayScreenState extends State<GameplayScreen>
                         onPause: snapshot.isGameOver || snapshot.isPaused
                             ? null
                             : () {
-                                services.audio.play(AudioCue.button);
                                 game.pauseRound();
                               },
                         actions: <HudAction>[
@@ -612,7 +662,10 @@ class _GameplayScreenState extends State<GameplayScreen>
                         if (_splash != null)
                           Positioned.fill(
                             child: IgnorePointer(
-                              child: Center(
+                              child: Align(
+                                // High on the belts, so the objects about to
+                                // reach the bins stay in sight.
+                                alignment: const Alignment(0, -0.55),
                                 child: _SplashView(
                                   key: ValueKey<int>(_splashSerial),
                                   splash: _splash!,
@@ -664,11 +717,12 @@ class _GameplayScreenState extends State<GameplayScreen>
             ValueListenableBuilder<RoundSnapshot>(
               valueListenable: game.hud,
               builder: (BuildContext context, RoundSnapshot snapshot, _) {
+                if (snapshot.isPaused && _countdown != null) {
+                  return _CountdownView(value: _countdown!);
+                }
                 if (snapshot.isPaused) {
                   return PausePanel(
-                    onResume: () {
-                      game.resumeRound();
-                    },
+                    onResume: _startCountdown,
                     onMenu: () {
                       Navigator.of(context).pop();
                     },
@@ -706,6 +760,45 @@ class _GameplayScreenState extends State<GameplayScreen>
     return booster.id == 'second_chance'
         ? save.secondChanceCharges
         : save.slowMotionCharges;
+  }
+}
+
+/// The 3, 2, 1 shown over the frozen belt before play resumes.
+class _CountdownView extends StatelessWidget {
+  const _CountdownView({required this.value});
+
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.expand(
+      child: ColoredBox(
+        color: const Color(0x660B1028),
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey<int>(value),
+            tween: Tween<double>(begin: 1.6, end: 1),
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutBack,
+            builder: (BuildContext context, double scale, Widget? child) {
+              return Transform.scale(scale: scale, child: child);
+            },
+            child: Text(
+              '$value',
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontSize: 120,
+                fontWeight: FontWeight.w900,
+                height: 1,
+                shadows: <Shadow>[
+                  Shadow(color: Color(0xAA000000), offset: Offset(0, 8)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -763,56 +856,61 @@ class _SplashViewState extends State<_SplashView>
         );
       },
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 24),
-        padding: const EdgeInsets.fromLTRB(28, 22, 28, 24),
+        margin: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.fromLTRB(18, 12, 22, 12),
         decoration: BoxDecoration(
-          color: const Color(0xF0141B3A),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: splash.color, width: 4),
+          color: const Color(0xD9141B3A),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: splash.color, width: 3),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: splash.color.withValues(alpha: 0.55),
-              blurRadius: 40,
-              spreadRadius: 4,
+              color: splash.color.withValues(alpha: 0.45),
+              blurRadius: 28,
+              spreadRadius: 2,
             ),
           ],
         ),
-        child: Column(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              splash.headline,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TangleColors.cream,
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
-            ),
-            const SizedBox(height: 14),
             Container(
-              width: 92,
-              height: 92,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: splash.color,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 5),
+                border: Border.all(color: Colors.white, width: 4),
               ),
-              child: Icon(splash.icon, color: Colors.white, size: 54),
+              child: Icon(splash.icon, color: Colors.white, size: 32),
             ),
-            const SizedBox(height: 14),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                splash.title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: splash.color,
-                  fontSize: 40,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
+            const SizedBox(width: 14),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    splash.headline,
+                    style: const TextStyle(
+                      color: TangleColors.cream,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      splash.title,
+                      style: TextStyle(
+                        color: splash.color,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

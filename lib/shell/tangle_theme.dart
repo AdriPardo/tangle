@@ -44,6 +44,72 @@ ThemeData tangleTheme({String? fontFamily}) {
             : TangleColors.surfaceHigh,
       ),
     ),
+    // Dialogs, toasts, text actions and tabs match the night cards instead of
+    // the stock Material look.
+    dialogTheme: DialogThemeData(
+      backgroundColor: TangleColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: TangleColors.stroke, width: 1.5),
+      ),
+      titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: TangleColors.cream,
+        fontSize: 22,
+        fontWeight: FontWeight.w900,
+      ),
+      contentTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: TangleColors.mist,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      backgroundColor: TangleColors.surfaceHigh,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: TangleColors.stroke, width: 1.5),
+      ),
+      contentTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: TangleColors.cream,
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: TangleColors.sun,
+        minimumSize: const Size(48, 48),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      indicatorColor: TangleColors.sun,
+      indicatorSize: TabBarIndicatorSize.label,
+      labelColor: TangleColors.cream,
+      unselectedLabelColor: TangleColors.mist,
+      dividerColor: Colors.transparent,
+      overlayColor: WidgetStateProperty.all(const Color(0x14FFF8EC)),
+      labelStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 15,
+        fontWeight: FontWeight.w900,
+      ),
+      unselectedLabelStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: TangleColors.sun,
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: TangleColors.sun,

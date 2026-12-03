@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
 /// Resume and quit. The belt is frozen; these controls are not.
 class PausePanel extends StatelessWidget {
@@ -16,6 +17,18 @@ class PausePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Strings s = Strings.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      builder: (BuildContext context, double t, Widget? child) {
+        return Opacity(opacity: t, child: child);
+      },
+      child: _panel(s),
+    );
+  }
+
+  Widget _panel(Strings s) {
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       child: Material(
@@ -57,10 +70,14 @@ class PausePanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 36),
-                    TanglePrimaryButton(
-                      label: s.resume,
-                      icon: Icons.play_arrow_rounded,
-                      onPressed: onResume,
+                    Reveal(
+                      pop: true,
+                      offset: 0,
+                      child: TanglePrimaryButton(
+                        label: s.resume,
+                        icon: Icons.play_arrow_rounded,
+                        onPressed: onResume,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     TangleSecondaryButton(
