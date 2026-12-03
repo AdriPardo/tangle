@@ -170,6 +170,28 @@ class Strings {
 
   // Results.
   String get gameOver => _t('Round over', 'Fin de la ronda');
+  String livesLost({
+    required int missed,
+    required int wrong,
+    required int bombs,
+  }) {
+    final List<String> parts = <String>[
+      if (missed > 0)
+        es
+            ? '$missed ${missed == 1 ? 'objeto llegó' : 'objetos llegaron'} al final'
+            : '$missed ${missed == 1 ? 'object' : 'objects'} reached the end',
+      if (wrong > 0)
+        es
+            ? '$wrong ${wrong == 1 ? 'contenedor equivocado' : 'contenedores equivocados'}'
+            : '$wrong wrong ${wrong == 1 ? 'container' : 'containers'}',
+      if (bombs > 0)
+        es
+            ? '$bombs ${bombs == 1 ? 'bomba tocada' : 'bombas tocadas'}'
+            : '$bombs ${bombs == 1 ? 'bomb' : 'bombs'} tapped',
+    ];
+    return _t('Lives lost: ', 'Vidas perdidas: ') + parts.join(' · ');
+  }
+
   String get newBest => _t('NEW BEST!', '¡NUEVO RÉCORD!');
   String toBest(int points) => _t(
     'Only $points points from your best!',

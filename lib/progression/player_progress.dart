@@ -644,6 +644,17 @@ class PlayerProgress extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Records that an in-round explanation was shown. Returns true the first
+  /// time for [id], so the caller shows it only then.
+  bool firstTimeTip(String id) {
+    if (save.seenTips.contains(id)) {
+      return false;
+    }
+    save = save.copyWith(seenTips: <String>[...save.seenTips, id]);
+    _persist();
+    return true;
+  }
+
   void markHintSeen() {
     if (save.hintSeen) {
       return;

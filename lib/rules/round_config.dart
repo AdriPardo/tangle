@@ -39,7 +39,8 @@ class RoundConfig {
     this.gapGrowth = 0.004,
     this.minSpawnInterval = 0.4,
     this.waveChance = 0.4,
-    this.unlockFreezeSeconds = 2,
+    this.unlockFreezeSeconds = 2.2,
+    this.missGraceSeconds = 1.2,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -88,6 +89,12 @@ class RoundConfig {
   /// spawns, and taps are ignored for this many seconds, so the announcement
   /// can be read without losing a life.
   final double unlockFreezeSeconds;
+
+  /// After an object escapes and costs a life, further escapes within this
+  /// many seconds clear the combo but cost no life. With several fast belts a
+  /// single slip could otherwise let two or three objects out at once and end
+  /// the round in a blink. Wrong taps always cost a life.
+  final double missGraceSeconds;
 
   /// Fraction of the scheduled speed used while slow motion is running.
   final double slowMotionFactor;

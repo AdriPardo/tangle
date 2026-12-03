@@ -15,6 +15,7 @@ import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round.dart';
+import 'package:tangle/rules/round_event.dart';
 import 'package:tangle/rules/round_snapshot.dart';
 import 'package:tangle/rules/tap_guard.dart';
 
@@ -252,6 +253,7 @@ class TanglePlayfield extends FlameGame {
         }
         if (round.eventSerial != serialBefore &&
             round.lives == livesBefore &&
+            round.lastEvent == RoundEvent.dodged &&
             hasLayout) {
           // A bomb left the belt untouched.
           _floatText(

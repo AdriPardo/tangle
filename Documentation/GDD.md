@@ -50,6 +50,8 @@ Score math lives on `Round` and `ComboTable`. Extra milestones are added on `Rou
 
 ## 6. Lives and combos
 
+When an object reaches the end and costs a life, any other object that escapes in the next 1.2 seconds clears the combo but costs no life (`RoundConfig.missGraceSeconds`), so a wave across several belts cannot end the round in one blink. Wrong taps always cost a life. The results screen says how the lives were lost (objects that reached the end, wrong containers, bombs tapped).
+
 - The player starts with 3 lives.
 - Each mistake spends one life. A wrong color and an object that reaches the end unsorted are both mistakes. Either one resets the combo to 0.
 - Consecutive correct sorts raise the combo.
@@ -81,7 +83,7 @@ Difficulty rises during an endless round in two ways.
 
 Belts run at ×1, ×1.25, ×1.1 and ×1.35 of the belt speed, left to right. Once waves are on, 40% of spawns put two or more objects on different belts at the same moment.
 
-A new color, a new belt, and a new wave size each show a large centered splash for about two seconds (for example "¡NUEVO COLOR! VERDE" with the color). While the splash is up the belts stop, nothing spawns, and taps are ignored for 2 seconds (`RoundConfig.unlockFreezeSeconds`), so reading it never costs a life. The first extra belt also shows a one-line tip. Special objects show a short banner with one line of rules. A new color always adds a container on the right, and the next object uses it. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
+A new color, a new belt, and a new wave size each show a large centered splash for about two seconds (for example "¡NUEVO COLOR! VERDE" with the color). While the splash is up the belts stop, nothing spawns, and taps are ignored for 2 seconds (`RoundConfig.unlockFreezeSeconds`), so reading it never costs a life. The first extra belt also shows a one-line tip. Special objects show a short banner with one line of rules the first time the player ever meets them (remembered in the save as `seenTips`; "Replay tutorial" in Settings resets them). A new color always adds a container on the right, and the next object uses it. The first-ever round is a guided tutorial: slower, scripted colors, an arrow over the right container for the first four objects, and the whole schedule pushed back 20 seconds.
 
 With several belts, the lead object is the one closest to the end as a fraction of its belt, across all belts. An object on a faster belt can overtake one on a slower belt, so the player has to watch them all.
 

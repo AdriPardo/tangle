@@ -142,13 +142,13 @@ void main() {
       expect(round.spawn()!.color, ObjectColor.green);
       // The belts stand still while the new color is announced.
       expect(round.frozen, isTrue);
-      round.tick(2);
+      round.tick(2.2);
       expect(round.frozen, isFalse);
       round.tick(1);
       expect(round.lanes, 2);
       expect(round.lastUnlock, RoundUnlock.lane);
       expect(round.laneSpeed(1), greaterThan(round.laneSpeed(0)));
-      round.tick(2);
+      round.tick(2.2);
       round.tick(1);
       expect(round.unlockedKinds, contains(ObjectKind.bomb));
       expect(round.lastUnlockedKind, ObjectKind.bomb);
@@ -290,5 +290,18 @@ void main() {
       expect(save.hapticsOn, isTrue);
       expect(PlayerSave.decode(save.encode()).bestScore, 300);
     });
+  });
+
+  test('each in-round explanation shows only the first time, across saves', () {
+    final PlayerProgress progress = PlayerProgress();
+    expect(progress.firstTimeTip('kind_bomb'), isTrue);
+    expect(progress.firstTimeTip('kind_bomb'), isFalse);
+    expect(progress.firstTimeTip('kind_wild'), isTrue);
+
+    final PlayerSave reloaded = PlayerSave.decode(progress.save.encode());
+    expect(reloaded.seenTips, <String>['kind_bomb', 'kind_wild']);
+    final PlayerProgress later = PlayerProgress(initial: reloaded);
+    expect(later.firstTimeTip('kind_bomb'), isFalse);
+    expect(later.firstTimeTip('kind_coin'), isTrue);
   });
 }

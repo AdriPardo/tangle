@@ -16,6 +16,7 @@ import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round.dart';
 import 'package:tangle/rules/round_config.dart';
 import 'package:tangle/rules/round_event.dart';
+import 'package:tangle/rules/round_result.dart';
 import 'package:tangle/rules/round_snapshot.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
@@ -335,7 +336,7 @@ class _GameplayScreenState extends State<GameplayScreen>
           return;
         }
         setState(() => _splash = null);
-        if (firstExtraBelt) {
+        if (firstExtraBelt && services.progress.firstTimeTip('belts')) {
           // The tip waits for the splash so the two do not overlap.
           _showNotice(
             _Notice(
@@ -368,6 +369,11 @@ class _GameplayScreenState extends State<GameplayScreen>
       _ => null,
     };
     if (notice == null) {
+      return;
+    }
+    // Each special object is explained once, ever.
+    final ObjectKind? kind = snapshot.lastUnlockedKind;
+    if (kind != null && !services.progress.firstTimeTip('kind_${kind.name}')) {
       return;
     }
     services.audio.play(AudioCue.unlock);
@@ -486,7 +492,19 @@ class _GameplayScreenState extends State<GameplayScreen>
     final List<MissionStatus> missions = progress.missions();
     final List<MissionStatus> weekly = progress.weeklyMissions();
     final next = progress.nearestChallenge(done.result);
+    final RoundResult result = done.result;
+    final int lost =
+        result.livesLostToMisses +
+        result.livesLostToWrongTaps +
+        result.livesLostToBombs;
     return GameOverDetails(
+      livesLostLine: lost == 0
+          ? null
+          : Strings.of(context).livesLost(
+              missed: result.livesLostToMisses,
+              wrong: result.livesLostToWrongTaps,
+              bombs: result.livesLostToBombs,
+            ),
       newBest: done.newBest,
       previousBest: done.previousBest,
       xpGained: done.xpGained,
@@ -525,144 +543,161 @@ class _GameplayScreenState extends State<GameplayScreen>
         ? services.progress.dailyRunBest
         : save.bestScore;
 
-    return Scaffold(
-      backgroundColor: game.presentation.background,
-      body: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: ColoredBox(color: game.presentation.background),
-          ),
-          SafeArea(
-            child: Column(
-              children: <Widget>[
-                ValueListenableBuilder<RoundSnapshot>(
-                  valueListenable: game.hud,
-                  builder: (BuildContext context, RoundSnapshot snapshot, _) {
-                    return PlayHud(
-                      snapshot: snapshot,
-                      bestScore: shownBest,
-                      onPause: snapshot.isGameOver || snapshot.isPaused
-                          ? null
-                          : () {
-                              services.audio.play(AudioCue.button);
-                              game.pauseRound();
-                            },
-                      actions: <HudAction>[
-                        for (final Booster booster in boosterCatalog)
-                          if (_charges(booster, save) > 0)
-                            HudAction(
-                              label: booster.id == 'second_chance'
-                                  ? s.secondChance
-                                  : s.slow,
-                              icon: booster.id == 'second_chance'
-                                  ? Icons.favorite_rounded
-                                  : Icons.slow_motion_video_rounded,
-                              count: _charges(booster, save),
-                              onPressed: booster.canUse(game.round, save)
-                                  ? () => _use(booster)
-                                  : null,
-                            ),
-                      ],
-                    );
-                  },
-                ),
-                Expanded(
-                  child: Stack(
-                    children: <Widget>[
-                      Positioned.fill(
-                        child: GameWidget<TanglePlayfield>(
-                          game: game,
-                          autofocus: false,
-                        ),
-                      ),
-                      if (_splash != null)
+    // A back gesture (iOS edge swipe, Android back) must never drop the
+    // round. It pauses instead; the pause panel has the way out.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (didPop) {
+          return;
+        }
+        if (game.round.isGameOver) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (game.pauseRound()) {
+          services.audio.play(AudioCue.button);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: game.presentation.background,
+        body: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: ColoredBox(color: game.presentation.background),
+            ),
+            SafeArea(
+              child: Column(
+                children: <Widget>[
+                  ValueListenableBuilder<RoundSnapshot>(
+                    valueListenable: game.hud,
+                    builder: (BuildContext context, RoundSnapshot snapshot, _) {
+                      return PlayHud(
+                        snapshot: snapshot,
+                        bestScore: shownBest,
+                        onPause: snapshot.isGameOver || snapshot.isPaused
+                            ? null
+                            : () {
+                                services.audio.play(AudioCue.button);
+                                game.pauseRound();
+                              },
+                        actions: <HudAction>[
+                          for (final Booster booster in boosterCatalog)
+                            if (_charges(booster, save) > 0)
+                              HudAction(
+                                label: booster.id == 'second_chance'
+                                    ? s.secondChance
+                                    : s.slow,
+                                icon: booster.id == 'second_chance'
+                                    ? Icons.favorite_rounded
+                                    : Icons.slow_motion_video_rounded,
+                                count: _charges(booster, save),
+                                onPressed: booster.canUse(game.round, save)
+                                    ? () => _use(booster)
+                                    : null,
+                              ),
+                        ],
+                      );
+                    },
+                  ),
+                  Expanded(
+                    child: Stack(
+                      children: <Widget>[
                         Positioned.fill(
-                          child: IgnorePointer(
-                            child: Center(
-                              child: _SplashView(
-                                key: ValueKey<int>(_splashSerial),
-                                splash: _splash!,
+                          child: GameWidget<TanglePlayfield>(
+                            game: game,
+                            autofocus: false,
+                          ),
+                        ),
+                        if (_splash != null)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: Center(
+                                child: _SplashView(
+                                  key: ValueKey<int>(_splashSerial),
+                                  splash: _splash!,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        top: 8,
-                        child: IgnorePointer(
-                          ignoring: _notice == null,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 280),
-                            transitionBuilder:
-                                (Widget child, Animation<double> animation) {
-                                  return SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, -0.6),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: child,
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          top: 8,
+                          child: IgnorePointer(
+                            ignoring: _notice == null,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 280),
+                              transitionBuilder:
+                                  (Widget child, Animation<double> animation) {
+                                    return SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, -0.6),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                              child: _notice == null
+                                  ? const SizedBox.shrink()
+                                  : _NoticeCard(
+                                      key: ValueKey<_Notice>(_notice!),
+                                      notice: _notice!,
+                                      onDismiss: () {
+                                        _noticeTimer?.cancel();
+                                        setState(() => _notice = null);
+                                      },
+                                      dismissLabel: s.gotIt,
                                     ),
-                                  );
-                                },
-                            child: _notice == null
-                                ? const SizedBox.shrink()
-                                : _NoticeCard(
-                                    key: ValueKey<_Notice>(_notice!),
-                                    notice: _notice!,
-                                    onDismiss: () {
-                                      _noticeTimer?.cancel();
-                                      setState(() => _notice = null);
-                                    },
-                                    dismissLabel: s.gotIt,
-                                  ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          ValueListenableBuilder<RoundSnapshot>(
-            valueListenable: game.hud,
-            builder: (BuildContext context, RoundSnapshot snapshot, _) {
-              if (snapshot.isPaused) {
-                return PausePanel(
-                  onResume: () {
-                    game.resumeRound();
-                  },
+            ValueListenableBuilder<RoundSnapshot>(
+              valueListenable: game.hud,
+              builder: (BuildContext context, RoundSnapshot snapshot, _) {
+                if (snapshot.isPaused) {
+                  return PausePanel(
+                    onResume: () {
+                      game.resumeRound();
+                    },
+                    onMenu: () {
+                      Navigator.of(context).pop();
+                    },
+                  );
+                }
+                if (!snapshot.isGameOver) {
+                  return const SizedBox.shrink();
+                }
+                final RoundSettlement? done = _settlement;
+                final int coins =
+                    done?.coinsAwarded ??
+                    services.progress.lastRoundCoins +
+                        services.progress.lastChallengeCoins;
+                return GameOverPanel(
+                  score: snapshot.score,
+                  bestScore: shownBest,
+                  coinsEarned: coins,
+                  details: _details(services.progress, done),
+                  onPlayAgain: _playAgain,
                   onMenu: () {
                     Navigator.of(context).pop();
                   },
+                  onContinue: rewarded ? () => _continue() : null,
+                  onDoubleCoins: rewarded ? () => _doubleCoins() : null,
                 );
-              }
-              if (!snapshot.isGameOver) {
-                return const SizedBox.shrink();
-              }
-              final RoundSettlement? done = _settlement;
-              final int coins =
-                  done?.coinsAwarded ??
-                  services.progress.lastRoundCoins +
-                      services.progress.lastChallengeCoins;
-              return GameOverPanel(
-                score: snapshot.score,
-                bestScore: shownBest,
-                coinsEarned: coins,
-                details: _details(services.progress, done),
-                onPlayAgain: _playAgain,
-                onMenu: () {
-                  Navigator.of(context).pop();
-                },
-                onContinue: rewarded ? () => _continue() : null,
-                onDoubleCoins: rewarded ? () => _doubleCoins() : null,
-              );
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

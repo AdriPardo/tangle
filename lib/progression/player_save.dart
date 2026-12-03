@@ -66,6 +66,7 @@ class PlayerSave {
     this.skillRating = 0,
     this.toughRounds = 0,
     this.hotRounds = 0,
+    this.seenTips = const <String>[],
     this.stats = const <String, int>{},
     this.achievementTiers = const <String, int>{},
     this.selectedTitle = CosmeticIds.titleRookie,
@@ -110,6 +111,7 @@ class PlayerSave {
       skillRating = 0,
       toughRounds = 0,
       hotRounds = 0,
+      seenTips = const <String>[],
       stats = const <String, int>{},
       achievementTiers = const <String, int>{},
       selectedTitle = CosmeticIds.titleRookie,
@@ -175,6 +177,10 @@ class PlayerSave {
   /// Endless rounds in a row that went well past [skillRating].
   final int hotRounds;
 
+  /// In-round explanations already shown once, such as `kind_bomb` or
+  /// `belts`. Each one shows only the first time.
+  final List<String> seenTips;
+
   /// Lifetime counters keyed by `LifetimeStat.name` (sorted, perfects, ...).
   final Map<String, int> stats;
 
@@ -231,6 +237,7 @@ class PlayerSave {
     double? skillRating,
     int? toughRounds,
     int? hotRounds,
+    List<String>? seenTips,
     Map<String, int>? stats,
     Map<String, int>? achievementTiers,
     String? selectedTitle,
@@ -275,6 +282,7 @@ class PlayerSave {
       skillRating: skillRating ?? this.skillRating,
       toughRounds: toughRounds ?? this.toughRounds,
       hotRounds: hotRounds ?? this.hotRounds,
+      seenTips: seenTips ?? this.seenTips,
       stats: stats ?? this.stats,
       achievementTiers: achievementTiers ?? this.achievementTiers,
       selectedTitle: selectedTitle ?? this.selectedTitle,
@@ -320,6 +328,7 @@ class PlayerSave {
       'skillRating': skillRating,
       'toughRounds': toughRounds,
       'hotRounds': hotRounds,
+      'seenTips': seenTips,
       'stats': stats,
       'achievementTiers': achievementTiers,
       'selectedTitle': selectedTitle,
@@ -425,6 +434,7 @@ class PlayerSave {
       skillRating: _nonNegativeDouble(json, 'skillRating'),
       toughRounds: _nonNegativeInt(json, 'toughRounds'),
       hotRounds: _nonNegativeInt(json, 'hotRounds'),
+      seenTips: _stringList(json, 'seenTips'),
       stats: _intMap(json, 'stats'),
       achievementTiers: _intMap(json, 'achievementTiers'),
       selectedTitle: _ownedSelection(
