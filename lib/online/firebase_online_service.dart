@@ -98,7 +98,7 @@ class FirebaseOnlineService extends OnlineService {
           : const AndroidPlayIntegrityProvider(),
       providerApple: kDebugMode
           ? const AppleDebugProvider()
-          : const AppleDeviceCheckProvider(),
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
     _userChanges ??= _auth.userChanges().listen((User? user) {
       unawaited(_refreshAccount(user));
