@@ -21,15 +21,28 @@ fun signingValue(property: String, envName: String): String? {
     return System.getenv(envName)?.trim()?.takeIf { it.isNotEmpty() }
 }
 
-val storeFilePath = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
-val storePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
-val keyAliasValue = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
-val keyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
-val hasReleaseKeystore =
-    !storeFilePath.isNullOrEmpty() &&
-        !storePassword.isNullOrEmpty() &&
-        !keyAliasValue.isNullOrEmpty() &&
-        !keyPassword.isNullOrEmpty()
+// These names must not match SigningConfig properties. Inside the
+// signingConfigs lambda, an unqualified `storePassword` reads the property
+// itself (still empty) and the assignment stores null. That reaches
+// signReleaseBundle as a NullPointerException.
+val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
+val releaseSigningInputs =
+    mapOf(
+        "storeFile (ANDROID_KEYSTORE_PATH or storeFile)" to releaseStoreFile,
+        "storePassword (ANDROID_KEYSTORE_PASSWORD or storePassword)" to releaseStorePassword,
+        "keyAlias (ANDROID_KEY_ALIAS or keyAlias)" to releaseKeyAlias,
+        "keyPassword (ANDROID_KEY_PASSWORD or keyPassword)" to releaseKeyPassword,
+    )
+val missingReleaseSigning = releaseSigningInputs.filterValues { it.isNullOrEmpty() }.keys
+val hasReleaseKeystore = missingReleaseSigning.isEmpty()
+if (missingReleaseSigning.isNotEmpty() && missingReleaseSigning.size < releaseSigningInputs.size) {
+    throw GradleException(
+        "Release signing is incomplete. Missing: ${missingReleaseSigning.joinToString(", ")}."
+    )
+}
 
 android {
     namespace = "com.tangleapp.game"
@@ -55,10 +68,10 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                storeFile = rootProject.file(storeFilePath!!)
-                this.storePassword = storePassword
-                keyAlias = keyAliasValue
-                this.keyPassword = keyPassword
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -73,6 +86,22 @@ android {
                     signingConfigs.getByName("debug")
                 }
         }
+    }
+}
+
+if (hasReleaseKeystore) {
+    val configuredRelease = android.signingConfigs.getByName("release")
+    val missingApplied =
+        listOf(
+            "storeFile" to configuredRelease.storeFile?.path,
+            "storePassword" to configuredRelease.storePassword,
+            "keyAlias" to configuredRelease.keyAlias,
+            "keyPassword" to configuredRelease.keyPassword,
+        ).filter { it.second.isNullOrEmpty() }.map { it.first }
+    if (missingApplied.isNotEmpty()) {
+        throw GradleException(
+            "Release signingConfig was not applied. Missing: ${missingApplied.joinToString(", ")}."
+        )
     }
 }
 
