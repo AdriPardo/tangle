@@ -63,8 +63,8 @@ class FirebaseOnlineService extends OnlineService {
     }
     return <AccountProvider>{
       if (FirebaseConfig.googleWebClientId.isNotEmpty) AccountProvider.google,
-      // Apple on Android opens a web page. Offered once Apple is set up.
-      if (FirebaseConfig.appleSignInReady) AccountProvider.apple,
+      // Apple on Android opens a web page and needs a Services ID and key.
+      if (FirebaseConfig.appleSignInAndroidReady) AccountProvider.apple,
     };
   }
 

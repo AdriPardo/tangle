@@ -70,34 +70,32 @@ jugadores entra en la capa gratuita, pero pon una alerta:
 
 ## 3. Authentication
 
-1. **Compilación → Authentication → Comenzar**.
-2. **Método de inicio de sesión → Anónimo → Habilitar**.
-3. **Google → Habilitar**, pon tu correo de asistencia y guarda. Abre otra vez
-   Google → **Configuración del SDK web** y copia el **ID de cliente web**.
-4. **Apple → Habilitar** y guarda (en iOS no hace falta rellenar nada más).
-5. Engranaje → **Configuración del proyecto** → app Android → **Añadir huella
-   digital**: añade el SHA-1 y el SHA-256 de la clave de subida y de la clave de
-   firma de Google Play (Play Console → **Probar y publicar → Integridad de la
-   app → Firma de apps**).
-6. En la misma pantalla, descarga otra vez `GoogleService-Info.plist` (ahora
-   trae `CLIENT_ID` y `REVERSED_CLIENT_ID`).
+Hecho en Firebase (`tangle-75a6f`):
 
-**Pásame** el ID de cliente web y el nuevo `GoogleService-Info.plist`. Yo los
-pongo en `lib/core/firebase_config.dart` y añado el esquema de URL en
-`ios/Runner/Info.plist` (sin él, Google se cierra en iOS, por eso el botón
-sigue oculto hasta entonces).
+- Anónimo, Google y Apple están habilitados.
+- Las huellas SHA de la clave de subida ya están en la app Android.
+- Los IDs de cliente de Google están en `lib/core/firebase_config.dart`. El
+  esquema de URL y `GIDClientID` están en `ios/Runner/Info.plist`. No hace
+  falta commitear `GoogleService-Info.plist`.
+- En iOS, Google solo aparece junto a Apple (norma 4.8 de la App Store).
+
+Pendiente:
+
+- Huellas SHA de la **clave de firma de Google Play** (Play Console →
+  **Probar y publicar → Integridad de la app → Firma de apps**), no las de
+  la clave de subida. Sin ellas, Google en un build de Play puede fallar.
+- Services ID y clave de Apple para Android. Hasta entonces
+  `appleSignInAndroidReady` es `false` y el botón de Apple no sale en Android.
 
 ## 4. Sign in with Apple
 
-1. <https://developer.apple.com/account/resources/identifiers> →
-   `com.tangleapp.game` → marca **Sign In with Apple** → **Save**.
-2. Eso invalida el perfil de App Store. En **Profiles**, abre el perfil de
-   distribución de TANGLE → **Edit** → **Save** para regenerarlo.
+Hecho para iOS: el target Runner lleva
+`com.apple.developer.applesignin` = `Default`, y el lane de TestFlight activa
+la capability en el App ID si falta y regenera el perfil `TANGLE App Store`
+con el certificado de distribución que ya existe. No crea ni revoca
+certificados.
 
-**Avísame** cuando esté. Yo añado el entitlement al proyecto de Xcode y
-activo `appleSignInReady`. Lo dejo apagado hasta entonces para no romper la
-subida a TestFlight. En iOS, Google solo aparece junto a Apple (norma 4.8 de
-la App Store).
+Pendiente para Android: el Services ID y la clave. Ver el apartado anterior.
 
 ## 5. App Check
 

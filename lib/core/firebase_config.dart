@@ -36,15 +36,20 @@ abstract final class FirebaseConfig {
   /// console gives after turning on Google sign-in. Its `REVERSED_CLIENT_ID`
   /// must also be a URL scheme in ios/Runner/Info.plist, or Google sign-in
   /// crashes, so the button stays hidden on iOS until both are in.
-  static const String googleIosClientId = '';
+  static const String googleIosClientId =
+      '523781502886-0vjser158tvlrq48bdfblh12giue193b.apps.googleusercontent.com';
 
   /// Web OAuth client (Authentication → Sign-in method → Google → Web SDK
   /// configuration → Web client ID). Android needs it to get an ID token.
-  static const String googleWebClientId = '';
+  static const String googleWebClientId =
+      '523781502886-car8mmr8hohdf2in9ubmtpoim5bnqkap.apps.googleusercontent.com';
 
-  /// Turn on after adding "Sign in with Apple" to the App ID and the
-  /// entitlement to the Runner target. See docs/online-setup.md.
-  static const bool appleSignInReady = false;
+  /// Sign in with Apple on iOS. The Runner entitlement and the App Store
+  /// profile must include com.apple.developer.applesignin.
+  static const bool appleSignInReady = true;
+
+  /// Apple on Android needs a Services ID and a key. Hidden until those exist.
+  static const bool appleSignInAndroidReady = false;
 }
 
 class FirebaseKeys {
