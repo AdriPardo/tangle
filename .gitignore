@@ -58,3 +58,9 @@ Desktop.ini
 # App Store Connect API keys. Never commit a .p8.
 *.p8
 AuthKey_*.p8
+
+# Android upload key. Never commit.
+/android/key.properties
+*.jks
+*.keystore
+android/app/google-services.json

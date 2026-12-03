@@ -49,3 +49,16 @@ difficulty step, mistakes, mode, level), `combo_reached`,
 `session_start`. No name, email, or advertising identifier. The iOS build links
 `FirebaseAnalyticsCore` (`FIREBASE_ANALYTICS_WITHOUT_ADID=true` in the
 Fastfile), and Android removes the `AD_ID` permission.
+
+## Android native file
+
+`android/app/google-services.json` is not in the repository. The Android app
+in project `tangle-75a6f` is already named in `lib/core/firebase_config.dart`,
+and the game calls `Firebase.initializeApp` with those options, so a release
+build does not need the file.
+
+The Google services Gradle plugin is applied only when
+`android/app/google-services.json` is present. To use that file in CI, set
+`GOOGLE_SERVICES_JSON` to the base64 of the file downloaded from Firebase
+(Add app → Android, package `com.tangleapp.game`). Do not invent the JSON.
+The Play workflow writes it before the build when the secret exists.
