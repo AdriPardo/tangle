@@ -57,7 +57,7 @@ Connect a phone or start an emulator, then:
 flutter run
 ```
 
-The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangleapp.game`. The company name is Tangle. The version is `1.0.1` (`1.0.1+1` in `pubspec.yaml`).
+The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangleapp.game`. The company name is Tangle. The version is `1.0.2` (`1.0.2+1` in `pubspec.yaml`).
 
 Desktop, web, and a checked-in Flutter SDK are out of scope. Generate those platforms later only if a decision says so.
 
