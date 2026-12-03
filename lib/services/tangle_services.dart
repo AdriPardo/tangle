@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:tangle/core/release_flags.dart';
+import 'package:tangle/online/cloud_save.dart';
+import 'package:tangle/online/firebase_online_service.dart';
+import 'package:tangle/online/online_models.dart';
+import 'package:tangle/online/online_service.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/save_store.dart';
@@ -31,8 +35,10 @@ class TangleServices {
     RewardService? rewards,
     AdSession? adSession,
     HapticDirector? haptics,
+    OnlineService? online,
     bool trackSession = true,
   }) : progress = progress ?? PlayerProgress(),
+       online = online ?? createOnline(),
        haptics = haptics ?? HapticDirector(),
        analytics = analytics ?? createAnalytics(),
        audio = audio ?? AudioDirector(),
@@ -67,6 +73,18 @@ class TangleServices {
   final RewardService rewards;
   final AdSession adSession;
 
+  /// Rankings, leagues, the account and the cloud save.
+  final OnlineService online;
+
+  /// Set when an account's progress and this phone's differ and the player
+  /// must pick one. The app shows a dialog while it is not null.
+  final ValueNotifier<SaveConflict?> saveConflict =
+      ValueNotifier<SaveConflict?>(null);
+
+  Timer? _uploadTimer;
+  String? _lastUploaded;
+  bool _watchingSave = false;
+
   /// Opens a file-backed profile when the platform can provide a directory.
   ///
   /// The widget tree does not wait on this. Until it returns, the in-memory
@@ -81,6 +99,115 @@ class TangleServices {
     );
     haptics.enabled = progress.save.hapticsOn;
     await _applyConsent();
+    if (online.available) {
+      unawaited(startOnline());
+    }
+  }
+
+  /// Signs in (anonymously at first) and pulls the account's progress.
+  Future<void> startOnline() async {
+    await online.start();
+    if (!_watchingSave) {
+      _watchingSave = true;
+      progress.addListener(_scheduleUpload);
+    }
+    await syncCloudSave();
+  }
+
+  /// Compares the account's progress with this phone's and acts on it.
+  Future<void> syncCloudSave() async {
+    if (!(online.account?.linked ?? false)) {
+      return;
+    }
+    final CloudSave? cloud = await online.fetchCloudSave();
+    switch (chooseSave(local: progress.save, cloud: cloud)) {
+      case SaveChoice.keepLocal:
+        await uploadSaveNow();
+      case SaveChoice.useCloud:
+        _applyCloud(cloud!);
+      case SaveChoice.ask:
+        saveConflict.value = SaveConflict(
+          local: progress.save,
+          cloud: cloud!.decode()!,
+        );
+    }
+  }
+
+  void _applyCloud(CloudSave cloud) {
+    final save = cloud.decode();
+    if (save == null) {
+      return;
+    }
+    _lastUploaded = cloud.data;
+    progress.replaceSave(save);
+    audio.applySaved(music: save.musicVolume, effects: save.effectsVolume);
+    haptics.enabled = save.hapticsOn;
+  }
+
+  /// The player's pick after [saveConflict].
+  Future<void> resolveSaveConflict({required bool useCloud}) async {
+    final SaveConflict? conflict = saveConflict.value;
+    saveConflict.value = null;
+    if (conflict == null) {
+      return;
+    }
+    if (useCloud) {
+      progress.replaceSave(conflict.cloud);
+      audio.applySaved(
+        music: conflict.cloud.musicVolume,
+        effects: conflict.cloud.effectsVolume,
+      );
+      haptics.enabled = conflict.cloud.hapticsOn;
+    }
+    await uploadSaveNow();
+  }
+
+  /// Signs in with Google or Apple and keeps the progress safe.
+  Future<LinkOutcome> signIn(AccountProvider provider) async {
+    final LinkOutcome outcome = await online.signIn(provider);
+    switch (outcome) {
+      case LinkOutcome.linked:
+        await uploadSaveNow();
+      case LinkOutcome.switched:
+        _lastUploaded = null;
+        await syncCloudSave();
+      case LinkOutcome.cancelled:
+      case LinkOutcome.failed:
+        break;
+    }
+    return outcome;
+  }
+
+  /// Pays a finished league week into the save. Returns the coins added.
+  Future<int> claimLeagueResult(LeagueResult result) async {
+    final int coins = await online.claim(result);
+    progress.addCoins(coins);
+    return coins;
+  }
+
+  void _scheduleUpload() {
+    if (!(online.account?.linked ?? false) || saveConflict.value != null) {
+      return;
+    }
+    _uploadTimer?.cancel();
+    _uploadTimer = Timer(const Duration(seconds: 15), () {
+      unawaited(uploadSaveNow());
+    });
+  }
+
+  /// Writes the progress to the account now, unless it has not changed.
+  Future<void> uploadSaveNow() async {
+    _uploadTimer?.cancel();
+    if (saveConflict.value != null) {
+      return;
+    }
+    final String encoded = progress.save.encode();
+    if (encoded == _lastUploaded) {
+      return;
+    }
+    if (await online.uploadSave(progress.save)) {
+      _lastUploaded = encoded;
+    }
   }
 
   /// True when a Firebase project is configured for this platform, so the
@@ -113,6 +240,7 @@ class TangleServices {
   void noteRoundStarted({String mode = 'endless'}) {
     adSession.noteRoundStarted();
     progress.noteRoundStart();
+    online.roundStarted(mode);
     analytics.track(
       AnalyticsEvent(name: AnalyticsEvent.gameStarted, mode: mode),
     );
@@ -121,6 +249,7 @@ class TangleServices {
   void noteRoundFinished(RoundSettlement settlement) {
     adSession.noteRoundFinished();
     final result = settlement.result;
+    unawaited(online.roundFinished(result, localDay: progress.today));
     analytics.track(
       AnalyticsEvent(
         name: AnalyticsEvent.gameFinished,
@@ -183,4 +312,14 @@ Analytics createAnalytics() {
     local: createLocalAnalytics(),
     sink: options == null ? null : FirebaseAnalyticsSink(options),
   );
+}
+
+/// Firebase rankings and accounts when this platform has a configured
+/// project. Tests and desktop builds get the offline no-op.
+OnlineService createOnline() {
+  final options = FirebaseAnalyticsSink.optionsForPlatform();
+  if (options == null || Platform.environment.containsKey('FLUTTER_TEST')) {
+    return OfflineService();
+  }
+  return FirebaseOnlineService(options);
 }

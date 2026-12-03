@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/shell/account_card.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
@@ -159,6 +160,10 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (services != null && services.online.available) ...<Widget>[
+            SectionTitle(s.account),
+            AccountCard(services: services),
+          ],
           SectionTitle(s.stats),
           TangleCard(
             child: Column(

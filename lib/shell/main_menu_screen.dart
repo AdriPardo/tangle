@@ -170,6 +170,16 @@ class MainMenuScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    ChunkyButton(
+                      label: s.rankings,
+                      icon: Icons.leaderboard_rounded,
+                      tone: ButtonTone.night,
+                      height: 50,
+                      fontSize: 14,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(RouteNames.rankings),
+                    ),
                     const SizedBox(height: 14),
                     _Pulse(
                       child: TanglePrimaryButton(

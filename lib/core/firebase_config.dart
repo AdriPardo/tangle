@@ -28,6 +28,23 @@ abstract final class FirebaseConfig {
     messagingSenderId: '523781502886',
     projectId: 'tangle-75a6f',
   );
+
+  /// Cloud Functions region. Must match `REGION` in backend/functions.
+  static const String functionsRegion = 'europe-west1';
+
+  /// iOS OAuth client: `CLIENT_ID` in the `GoogleService-Info.plist` that the
+  /// console gives after turning on Google sign-in. Its `REVERSED_CLIENT_ID`
+  /// must also be a URL scheme in ios/Runner/Info.plist, or Google sign-in
+  /// crashes, so the button stays hidden on iOS until both are in.
+  static const String googleIosClientId = '';
+
+  /// Web OAuth client (Authentication → Sign-in method → Google → Web SDK
+  /// configuration → Web client ID). Android needs it to get an ID token.
+  static const String googleWebClientId = '';
+
+  /// Turn on after adding "Sign in with Apple" to the App ID and the
+  /// entitlement to the Runner target. See docs/online-setup.md.
+  static const bool appleSignInReady = false;
 }
 
 class FirebaseKeys {

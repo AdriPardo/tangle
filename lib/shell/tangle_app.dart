@@ -6,11 +6,13 @@ import 'package:tangle/core/product_info.dart';
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/bootstrap_screen.dart';
+import 'package:tangle/shell/account_card.dart';
 import 'package:tangle/shell/challenges_screen.dart';
 import 'package:tangle/shell/collection_screen.dart';
 import 'package:tangle/shell/gameplay_screen.dart';
 import 'package:tangle/shell/main_menu_screen.dart';
 import 'package:tangle/shell/missions_screen.dart';
+import 'package:tangle/shell/rankings_screen.dart';
 import 'package:tangle/shell/settings_screen.dart';
 import 'package:tangle/shell/shop_screen.dart';
 import 'package:tangle/shell/strings.dart';
@@ -36,12 +38,27 @@ class TangleApp extends StatefulWidget {
 
 class _TangleAppState extends State<TangleApp> {
   late final TangleServices _services = widget.services ?? TangleServices();
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
+    _services.saveConflict.addListener(_askAboutSave);
     if (widget.services == null) {
       unawaited(_services.attachPlatformSave());
+    }
+  }
+
+  @override
+  void dispose() {
+    _services.saveConflict.removeListener(_askAboutSave);
+    super.dispose();
+  }
+
+  void _askAboutSave() {
+    final BuildContext? context = _navigator.currentContext;
+    if (_services.saveConflict.value != null && context != null) {
+      unawaited(showSaveConflictDialog(context, _services));
     }
   }
 
@@ -50,6 +67,7 @@ class _TangleAppState extends State<TangleApp> {
     return TangleScope(
       services: _services,
       child: MaterialApp(
+        navigatorKey: _navigator,
         title: ProductInfo.name,
         debugShowCheckedModeBanner: false,
         theme: widget.theme ?? tangleTheme(),
@@ -73,6 +91,7 @@ class _TangleAppState extends State<TangleApp> {
               const CollectionScreen(),
           RouteNames.settings: (BuildContext context) => const SettingsScreen(),
           RouteNames.missions: (BuildContext context) => const MissionsScreen(),
+          RouteNames.rankings: (BuildContext context) => const RankingsScreen(),
         },
       ),
     );

@@ -1,0 +1,503 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tangle/online/calendar.dart';
+import 'package:tangle/online/cloud_save.dart';
+import 'package:tangle/online/online_models.dart';
+import 'package:tangle/online/online_service.dart';
+import 'package:tangle/progression/player_progress.dart';
+import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/rules/round_config.dart';
+import 'package:tangle/rules/round_result.dart';
+import 'package:tangle/services/analytics.dart';
+import 'package:tangle/services/tangle_services.dart';
+import 'package:tangle/shell/account_card.dart';
+import 'package:tangle/shell/rankings_screen.dart';
+import 'package:tangle/shell/strings.dart';
+import 'package:tangle/shell/tangle_scope.dart';
+import 'package:tangle/shell/tangle_theme.dart';
+
+/// Records what the game asks of the backend, with canned answers.
+class FakeOnline extends OnlineService {
+  FakeOnline({this.cloud, this.linkOutcome = LinkOutcome.linked});
+
+  final List<String> started = <String>[];
+  final List<RoundResult> finished = <RoundResult>[];
+  final List<PlayerSave> uploads = <PlayerSave>[];
+  CloudSave? cloud;
+  LinkOutcome linkOutcome;
+  bool linked = false;
+  LeagueResult? result;
+  LeagueView? leagueView;
+  BoardView? boardView;
+
+  @override
+  bool get available => true;
+
+  @override
+  OnlineStatus get status => OnlineStatus.ready;
+
+  @override
+  AccountInfo? get account => AccountInfo(
+    uid: 'me',
+    name: 'Adri',
+    providers: <AccountProvider>{
+      linked ? AccountProvider.google : AccountProvider.anonymous,
+    },
+  );
+
+  @override
+  Set<AccountProvider> get signInProviders => <AccountProvider>{
+    AccountProvider.google,
+    AccountProvider.apple,
+  };
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  void roundStarted(String mode) => started.add(mode);
+
+  @override
+  Future<SubmitOutcome?> roundFinished(
+    RoundResult result, {
+    String? localDay,
+  }) async {
+    finished.add(result);
+    return const SubmitOutcome(accepted: true);
+  }
+
+  @override
+  Future<BoardView?> board(BoardKind kind, {required String localDay}) async =>
+      boardView;
+
+  @override
+  Future<LeagueView?> league() async => leagueView;
+
+  @override
+  Future<LeagueResult?> pendingResult() async => result;
+
+  @override
+  Future<int> claim(LeagueResult result) async {
+    this.result = null;
+    return result.rewardCoins;
+  }
+
+  @override
+  Future<String?> setName(String name) async => null;
+
+  @override
+  Future<LinkOutcome> signIn(AccountProvider provider) async {
+    linked = linkOutcome != LinkOutcome.failed;
+    notifyListeners();
+    return linkOutcome;
+  }
+
+  @override
+  Future<void> signOut() async {
+    linked = false;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> deleteAccount() async => true;
+
+  @override
+  Future<CloudSave?> fetchCloudSave() async => cloud;
+
+  @override
+  Future<bool> uploadSave(PlayerSave save) async {
+    uploads.add(save);
+    return true;
+  }
+}
+
+CloudSave cloudOf(PlayerSave save) =>
+    CloudSave(data: save.encode(), xp: save.xp, coins: save.coins);
+
+void main() {
+  group('calendar', () {
+    test('week keys match the server', () {
+      // Same fixtures as backend/functions/test/rules.test.ts.
+      expect(OnlineCalendar.weekKey(DateTime.utc(2026, 12, 3, 9)), '2026-W49');
+      expect(OnlineCalendar.weekKey(DateTime.utc(2026, 12, 28)), '2026-W53');
+      expect(
+        OnlineCalendar.weekKey(DateTime.utc(2027, 1, 3, 23, 59)),
+        '2026-W53',
+      );
+      expect(OnlineCalendar.weekKey(DateTime.utc(2027, 1, 4)), '2027-W01');
+      expect(OnlineCalendar.weekKey(DateTime.utc(2025, 12, 29)), '2026-W01');
+      expect(
+        OnlineCalendar.weekEnd(DateTime.utc(2026, 12, 6, 23)),
+        DateTime.utc(2026, 12, 7),
+      );
+    });
+
+    test('board ids', () {
+      final DateTime now = DateTime.utc(2026, 12, 3);
+      expect(
+        OnlineCalendar.boardId(BoardKind.allTime, now, '2026-12-03'),
+        'alltime',
+      );
+      expect(
+        OnlineCalendar.boardId(BoardKind.week, now, '2026-12-03'),
+        'week-2026-W49',
+      );
+      expect(
+        OnlineCalendar.boardId(BoardKind.daily, now, '2026-12-04'),
+        'daily-2026-12-04',
+      );
+    });
+  });
+
+  test('default names match the server', () {
+    expect(defaultPlayerName('abc'), 'Tangler 6354');
+    expect(defaultPlayerName('Xy9QpLmN0aBcDeFgHiJkLmNoPq12'), 'Tangler 0560');
+  });
+
+  test('the server score ceiling still covers the best possible sort', () {
+    // backend/functions/src/rules/scoring.ts LIMITS.maxPointsPerSort. If a
+    // balance change breaks this, raise the limit there and redeploy, or
+    // honest rounds get refused.
+    const RoundConfig config = RoundConfig();
+    var bestMultiplier = 1;
+    for (final milestone in config.combos.milestones) {
+      if (milestone.multiplier > bestMultiplier) {
+        bestMultiplier = milestone.multiplier;
+      }
+    }
+    final int best =
+        (config.pointsPerCorrect + config.perfectBonus) *
+        config.wildMultiplier *
+        bestMultiplier *
+        config.feverMultiplier;
+    expect(best, lessThanOrEqualTo(240));
+    expect(config.dodgePoints, lessThanOrEqualTo(5));
+  });
+
+  test('the round report carries what the server checks', () {
+    const RoundResult result = RoundResult(
+      score: 420,
+      bestCombo: 12,
+      bestCleanStreak: 12,
+      mistakes: 2,
+      objectsSorted: 30,
+      durationSeconds: 41.23456,
+      difficultyStep: 3,
+      scoreMarks: <ScoreMark>[],
+      gameOver: true,
+      perfectSorts: 7,
+      bombsDodged: 1,
+      mode: 'daily',
+    );
+    expect(runReport(result, localDay: '2026-12-03'), <String, Object>{
+      'mode': 'daily',
+      'score': 420,
+      'durationSeconds': 41.23,
+      'objectsSorted': 30,
+      'perfectSorts': 7,
+      'bombsDodged': 1,
+      'bestCombo': 12,
+      'mistakes': 2,
+      'dayKey': '2026-12-03',
+    });
+    expect(
+      runReport(
+        const RoundResult(
+          score: 1,
+          bestCombo: 1,
+          bestCleanStreak: 1,
+          mistakes: 0,
+          objectsSorted: 1,
+          durationSeconds: 1,
+          difficultyStep: 0,
+          scoreMarks: <ScoreMark>[],
+          gameOver: true,
+        ),
+        localDay: '2026-12-03',
+      ).containsKey('dayKey'),
+      isFalse,
+    );
+  });
+
+  group('cloud save choice', () {
+    final PlayerSave played = const PlayerSave.initial().copyWith(
+      xp: 900,
+      coins: 300,
+      totalGames: 12,
+    );
+    final PlayerSave other = played.copyWith(xp: 2000, coins: 50);
+
+    test('no cloud save keeps the phone', () {
+      expect(chooseSave(local: played, cloud: null), SaveChoice.keepLocal);
+    });
+
+    test('a fresh phone takes the account', () {
+      expect(
+        chooseSave(local: const PlayerSave.initial(), cloud: cloudOf(other)),
+        SaveChoice.useCloud,
+      );
+    });
+
+    test('the same progress needs no question', () {
+      expect(
+        chooseSave(local: played, cloud: cloudOf(played)),
+        SaveChoice.keepLocal,
+      );
+    });
+
+    test('different progress asks', () {
+      expect(chooseSave(local: played, cloud: cloudOf(other)), SaveChoice.ask);
+    });
+
+    test('an unreadable cloud save is ignored', () {
+      expect(
+        chooseSave(
+          local: played,
+          cloud: const CloudSave(data: '{', xp: 5, coins: 5),
+        ),
+        SaveChoice.keepLocal,
+      );
+    });
+  });
+
+  group('services', () {
+    TangleServices build(FakeOnline online, {PlayerSave? save}) =>
+        TangleServices(
+          progress: PlayerProgress(initial: save),
+          analytics: const NoOpAnalytics(),
+          online: online,
+          trackSession: false,
+        );
+
+    test('rounds go to the backend', () {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = build(online);
+      services.noteRoundStarted(mode: 'daily');
+      expect(online.started, <String>['daily']);
+    });
+
+    test('linking uploads this phone', () async {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = build(
+        online,
+        save: const PlayerSave.initial().copyWith(xp: 50, totalGames: 1),
+      );
+      await services.signIn(AccountProvider.google);
+      expect(online.uploads.single.xp, 50);
+      await services.uploadSaveNow();
+      expect(online.uploads, hasLength(1), reason: 'unchanged save');
+    });
+
+    test('switching to an account with other progress asks first', () async {
+      final PlayerSave cloud = const PlayerSave.initial().copyWith(
+        xp: 5000,
+        coins: 999,
+        totalGames: 80,
+      );
+      final FakeOnline online = FakeOnline(
+        cloud: cloudOf(cloud),
+        linkOutcome: LinkOutcome.switched,
+      );
+      final TangleServices services = build(
+        online,
+        save: const PlayerSave.initial().copyWith(xp: 50, totalGames: 1),
+      );
+      await services.signIn(AccountProvider.apple);
+      expect(services.saveConflict.value, isNotNull);
+      expect(online.uploads, isEmpty);
+
+      await services.resolveSaveConflict(useCloud: true);
+      expect(services.saveConflict.value, isNull);
+      expect(services.progress.save.xp, 5000);
+      expect(online.uploads.single.xp, 5000);
+    });
+
+    test('a fresh phone restores the account without asking', () async {
+      final PlayerSave cloud = const PlayerSave.initial().copyWith(
+        xp: 700,
+        coins: 120,
+        totalGames: 9,
+      );
+      final FakeOnline online = FakeOnline(
+        cloud: cloudOf(cloud),
+        linkOutcome: LinkOutcome.switched,
+      );
+      final TangleServices services = build(online);
+      await services.signIn(AccountProvider.google);
+      expect(services.saveConflict.value, isNull);
+      expect(services.progress.save.coins, 120);
+    });
+
+    test('claiming a week adds its coins', () async {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = build(online);
+      final int before = services.progress.save.coins;
+      final int coins = await services.claimLeagueResult(
+        const LeagueResult(
+          week: '2026-W48',
+          rank: 1,
+          groupSize: 20,
+          division: Division.bronze,
+          nextDivision: Division.silver,
+          outcome: LeagueOutcome.up,
+          rewardCoins: 550,
+        ),
+      );
+      expect(coins, 550);
+      expect(services.progress.save.coins, before + 550);
+    });
+  });
+
+  group('screens', () {
+    Future<TangleServices> pump(
+      WidgetTester tester,
+      FakeOnline online,
+      Widget screen,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final TangleServices services = TangleServices(
+        progress: PlayerProgress(),
+        analytics: const NoOpAnalytics(),
+        online: online,
+        trackSession: false,
+      );
+      await tester.pumpWidget(
+        TangleScope(
+          services: services,
+          child: MaterialApp(
+            theme: tangleTheme(),
+            locale: const Locale('es'),
+            supportedLocales: Strings.supportedLocales,
+            localizationsDelegates: const <LocalizationsDelegate<Object>>[
+              FallbackMaterialLocalizationsDelegate(),
+              FallbackWidgetsLocalizationsDelegate(),
+              FallbackCupertinoLocalizationsDelegate(),
+            ],
+            home: screen,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return services;
+    }
+
+    List<BoardEntry> members(int count) => <BoardEntry>[
+      for (var i = 0; i < count; i++)
+        BoardEntry(
+          uid: 'u$i',
+          name: i == 3 ? 'Adri' : 'Jugador $i',
+          score: 5000 - i * 100,
+          rank: i + 1,
+          isMe: i == 3,
+        ),
+    ];
+
+    testWidgets('league tab shows the group, zones and last week', (
+      tester,
+    ) async {
+      final FakeOnline online = FakeOnline()
+        ..leagueView = LeagueView(
+          division: Division.gold,
+          members: members(12),
+          weekEndsAt: DateTime.now().add(const Duration(days: 2, hours: 3)),
+          promoteCount: 2,
+          demoteCount: 2,
+        )
+        ..result = const LeagueResult(
+          week: '2026-W48',
+          rank: 2,
+          groupSize: 25,
+          division: Division.silver,
+          nextDivision: Division.gold,
+          outcome: LeagueOutcome.up,
+          rewardCoins: 600,
+        );
+      final TangleServices services = await pump(
+        tester,
+        online,
+        const RankingsScreen(),
+      );
+
+      expect(find.text('Liga Oro'), findsOneWidget);
+      expect(find.text('¡Subes a Oro!'), findsOneWidget);
+      expect(find.text('Zona de ascenso'), findsOneWidget);
+      expect(find.text('Adri (Tú)'), findsOneWidget);
+
+      final int before = services.progress.save.coins;
+      await tester.tap(find.text('Cobrar 600'));
+      await tester.pumpAndSettle();
+      expect(services.progress.save.coins, before + 600);
+      expect(find.text('Cobrar 600'), findsNothing);
+    });
+
+    testWidgets('board tabs show the top and my row', (tester) async {
+      final FakeOnline online = FakeOnline()
+        ..leagueView = LeagueView(
+          division: Division.bronze,
+          members: const <BoardEntry>[],
+          weekEndsAt: DateTime.now().add(const Duration(days: 1)),
+          promoteCount: 0,
+          demoteCount: 0,
+        )
+        ..boardView = BoardView(
+          kind: BoardKind.week,
+          top: members(3),
+          me: const BoardEntry(
+            uid: 'me',
+            name: 'Adri',
+            score: 10,
+            rank: 812,
+            isMe: true,
+          ),
+        );
+      await pump(tester, online, const RankingsScreen());
+      expect(find.text(Strings.spanish.leagueNotJoined), findsOneWidget);
+
+      await tester.tap(find.text('Semana'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jugador 0'), findsOneWidget);
+      expect(find.text('812'), findsOneWidget);
+      expect(find.text('Adri (Tú)'), findsOneWidget);
+    });
+
+    testWidgets('no backend shows the offline card', (tester) async {
+      final FakeOnline online = FakeOnline();
+      await pump(tester, online, const RankingsScreen());
+      expect(find.text(Strings.spanish.offlineRankings), findsOneWidget);
+    });
+
+    testWidgets('account card offers sign-in to guests', (tester) async {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = await pump(
+        tester,
+        online,
+        const Scaffold(body: SizedBox()),
+      );
+      await tester.pumpWidget(
+        TangleScope(
+          services: services,
+          child: MaterialApp(
+            locale: const Locale('es'),
+            localizationsDelegates: const <LocalizationsDelegate<Object>>[
+              FallbackMaterialLocalizationsDelegate(),
+              FallbackWidgetsLocalizationsDelegate(),
+              FallbackCupertinoLocalizationsDelegate(),
+            ],
+            supportedLocales: Strings.supportedLocales,
+            home: Scaffold(body: AccountCard(services: services)),
+          ),
+        ),
+      );
+      expect(find.text('Continuar con Apple'), findsOneWidget);
+      expect(find.text('Continuar con Google'), findsOneWidget);
+
+      await tester.tap(find.text('Continuar con Google'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continuar con Google'), findsNothing);
+      expect(find.text('Eliminar cuenta'), findsOneWidget);
+    });
+  });
+}

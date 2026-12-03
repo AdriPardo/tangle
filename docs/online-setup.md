@@ -1,0 +1,157 @@
+# Rankings, ligas y cuentas (Firebase)
+
+El juego ya trae el código. Hasta que hagas estos pasos, la pantalla
+«Ligas y ranking» muestra «Los rankings necesitan conexión» y Ajustes no
+ofrece iniciar sesión. Nada se rompe: se sigue jugando igual.
+
+Proyecto: `tangle-75a6f` (el mismo de la analítica).
+
+## Qué hay
+
+| Pieza | Dónde |
+| --- | --- |
+| Cloud Functions (`startRun`, `submitRun`, `setName`, `claimLeagueResult`, `deleteAccount`, `closeWeek`) | `backend/functions/src/index.ts` |
+| Reglas anti-trampas, ligas, nombres, semanas | `backend/functions/src/rules/` |
+| Reglas de Firestore e índices | `backend/firestore.rules`, `backend/firestore.indexes.json` |
+| Cliente | `lib/online/`, `lib/shell/rankings_screen.dart`, `lib/shell/account_card.dart` |
+
+- **Rankings**: semana (lunes a lunes, UTC), de siempre, y ronda diaria. Cada
+  uno guarda la mejor puntuación de cada jugador.
+- **Ligas semanales**: Bronce, Plata, Oro, Zafiro, Rubí y Diamante. Grupos de
+  hasta 30 jugadores de la misma división. Los puntos de liga son la suma de
+  todas las rondas de la semana. El lunes a las 00:05 UTC `closeWeek` cierra
+  la semana: sube el 20 % de arriba, baja 1 de cada 6 de abajo (si el grupo
+  tiene al menos 10) y deja una recompensa de monedas (de 30 a 1.650 según
+  puesto y división) que el jugador cobra en la pestaña Liga.
+- **Cuenta**: al abrir el juego se crea una cuenta anónima. En Ajustes →
+  Cuenta se puede vincular con Google o Apple sin perder nada. Si esa cuenta
+  ya tenía progreso de otro móvil, el juego pregunta cuál conservar. El
+  progreso vinculado se sube a la nube 15 s después de cada cambio. También
+  hay «Cerrar sesión» y «Eliminar cuenta» (Apple lo exige).
+
+### Protección contra trampas
+
+1. Cada ronda pide un token al servidor al empezar (`startRun`). Al acabar,
+   el servidor comprueba que ha pasado de verdad el tiempo que dice la ronda.
+   Un token solo vale una vez y caduca en 4 horas.
+2. Comprobaciones de lo que el juego puede producir: puntos máximos por
+   objeto (240), objetos por segundo, combos y perfectos que no superen los
+   objetos clasificados, fecha de la ronda diaria.
+3. Límites: 2 s entre rondas y 600 rondas al día por jugador.
+4. App Check (DeviceCheck en iOS, Play Integrity en Android) para que solo la
+   app auténtica pueda llamar a las funciones.
+5. Las rondas rechazadas quedan en la colección `flags` para revisarlas. Para
+   expulsar a alguien en silencio, en Firestore pon `banned: true` en su
+   documento `players/{uid}`: la app cree que todo va bien pero sus rondas no
+   cuentan.
+6. Nadie puede escribir en rankings ni ligas desde la app; solo las funciones.
+
+Si cambias la puntuación del juego (`lib/rules/round_config.dart`), el test
+`test/online_test.dart` avisa si el servidor se queda corto.
+
+## 1. Plan Blaze
+
+Las Cloud Functions necesitan el plan de pago por uso. Con pocos miles de
+jugadores entra en la capa gratuita, pero pon una alerta:
+
+1. Consola de Firebase → engranaje → **Uso y facturación** → **Detalles y
+   configuración** → **Modificar plan** → **Blaze**.
+2. En Google Cloud → **Facturación → Presupuestos y alertas**, crea un
+   presupuesto de, por ejemplo, 10 € al mes con avisos al 50 % y 100 %.
+
+## 2. Firestore
+
+1. **Compilación → Firestore Database → Crear base de datos**.
+2. Ubicación: **europe-west1 (Bélgica)**, la misma región que las funciones.
+   No se puede cambiar después.
+3. Modo **producción**. Las reglas buenas se suben en el paso 6.
+
+## 3. Authentication
+
+1. **Compilación → Authentication → Comenzar**.
+2. **Método de inicio de sesión → Anónimo → Habilitar**.
+3. **Google → Habilitar**, pon tu correo de asistencia y guarda. Abre otra vez
+   Google → **Configuración del SDK web** y copia el **ID de cliente web**.
+4. **Apple → Habilitar** y guarda (en iOS no hace falta rellenar nada más).
+5. Engranaje → **Configuración del proyecto** → app Android → **Añadir huella
+   digital**: añade el SHA-1 y el SHA-256 de la clave de subida y de la clave de
+   firma de Google Play (Play Console → **Probar y publicar → Integridad de la
+   app → Firma de apps**).
+6. En la misma pantalla, descarga otra vez `GoogleService-Info.plist` (ahora
+   trae `CLIENT_ID` y `REVERSED_CLIENT_ID`).
+
+**Pásame** el ID de cliente web y el nuevo `GoogleService-Info.plist`. Yo los
+pongo en `lib/core/firebase_config.dart` y añado el esquema de URL en
+`ios/Runner/Info.plist` (sin él, Google se cierra en iOS, por eso el botón
+sigue oculto hasta entonces).
+
+## 4. Sign in with Apple
+
+1. <https://developer.apple.com/account/resources/identifiers> →
+   `com.tangleapp.game` → marca **Sign In with Apple** → **Save**.
+2. Eso invalida el perfil de App Store. En **Profiles**, abre el perfil de
+   distribución de TANGLE → **Edit** → **Save** para regenerarlo.
+
+**Avísame** cuando esté. Yo añado el entitlement al proyecto de Xcode y
+activo `appleSignInReady`. Lo dejo apagado hasta entonces para no romper la
+subida a TestFlight. En iOS, Google solo aparece junto a Apple (norma 4.8 de
+la App Store).
+
+## 5. App Check
+
+1. **Compilación → App Check → Apps**.
+2. iOS: **DeviceCheck**. Crea una clave en Apple Developer → **Keys** → «+»
+   → marca **DeviceCheck**, descarga el `.p8` y súbelo con su Key ID y el
+   Team ID.
+3. Android: **Play Integrity**. En Play Console → **Probar y publicar →
+   Integridad de la app → API Play Integrity**, vincula el proyecto de Google
+   Cloud de Firebase. El SHA-256 del paso 3.5 ya sirve.
+4. Deja que la app envíe tokens unos días (pantalla **Métricas** de App
+   Check). Cuando casi todo salga como «verificado», crea
+   `backend/functions/.env` con `ENFORCE_APP_CHECK=true` y vuelve a desplegar.
+   Desde ese momento las llamadas sin token se rechazan.
+
+En las compilaciones de depuración la app usa el proveedor de depuración: el
+token sale en el log de Xcode/Android Studio y se registra en App Check →
+**Administrar tokens de depuración**.
+
+## 6. Desplegar el backend
+
+Desde un ordenador con Node 22:
+
+```sh
+cd backend
+npm --prefix functions ci
+npx firebase-tools login
+npx firebase-tools deploy --only functions,firestore --project tangle-75a6f
+```
+
+La primera vez tarda unos minutos y puede pedir que actives APIs (Cloud
+Functions, Cloud Build, Artifact Registry, Cloud Scheduler, Eventarc): acepta.
+Esto sube las funciones, las reglas, los índices y la política TTL que borra
+los tokens de ronda viejos.
+
+Si quieres, lo despliego yo desde tu Mac con tu sesión de Firebase.
+
+## 7. Antes de publicar la versión
+
+- App Store Connect → **Privacidad de la app**, añade, todo **vinculado al
+  usuario**, **sin rastreo**, finalidad **Funcionalidad de la app**:
+  - **Contenido del usuario → Contenido del juego** (puntuaciones).
+  - **Identificadores → ID de usuario**.
+  - **Información de contacto → Correo electrónico** y **Nombre** (solo si
+    inicia sesión; el nombre es el apodo del ranking).
+- Google Play → **Seguridad de los datos**: lo mismo.
+- Publica la nueva `docs/privacy/index.html`.
+
+## Pruebas
+
+```sh
+cd backend/functions && npm test            # reglas, sin red
+cd backend && npx firebase-tools emulators:exec \
+  --only auth,firestore,functions "node functions/scripts/emulator-smoke.js"
+```
+
+La segunda arranca los emuladores y juega rondas de verdad contra las
+funciones: tokens, trampas, ligas, reglas de Firestore, cierre de semana,
+cobro y borrado de cuenta.
