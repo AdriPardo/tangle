@@ -94,4 +94,4 @@ Spanish and English titles, short descriptions, and full descriptions live in `a
 
 ## Version code
 
-`flutter build appbundle --build-number` sets the version code. `ANDROID_BUILD_NUMBER` overrides it. The Play workflow uses `github.run_number + 1000`.
+`flutter build appbundle --build-number` sets the version code. `ANDROID_BUILD_NUMBER` overrides it. The Play workflow sets that variable in the shell to `GITHUB_RUN_NUMBER + 1000`. GitHub expressions cannot do the addition.
