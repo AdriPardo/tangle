@@ -25,6 +25,8 @@ class RoundSnapshot {
     this.lastUnlock = RoundUnlock.none,
     this.lastUnlockedKind,
     this.nextMilestone,
+    this.swapSerial = 0,
+    this.swapWarningSerial = 0,
   });
 
   final int score;
@@ -54,6 +56,12 @@ class RoundSnapshot {
   /// Combo length of the next multiplier step, or null at the top.
   final int? nextMilestone;
 
+  /// Rises each time two containers trade places.
+  final int swapSerial;
+
+  /// Rises each time a swap is announced.
+  final int swapWarningSerial;
+
   @override
   bool operator ==(Object other) {
     return other is RoundSnapshot &&
@@ -77,7 +85,9 @@ class RoundSnapshot {
         other.unlockSerial == unlockSerial &&
         other.lastUnlock == lastUnlock &&
         other.lastUnlockedKind == lastUnlockedKind &&
-        other.nextMilestone == nextMilestone;
+        other.nextMilestone == nextMilestone &&
+        other.swapSerial == swapSerial &&
+        other.swapWarningSerial == swapWarningSerial;
   }
 
   @override
@@ -103,5 +113,7 @@ class RoundSnapshot {
     lastUnlock,
     lastUnlockedKind,
     nextMilestone,
+    swapSerial,
+    swapWarningSerial,
   ]);
 }

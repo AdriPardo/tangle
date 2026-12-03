@@ -16,6 +16,7 @@ class DifficultyStep {
     this.lanes,
     this.wave,
     this.unlock,
+    this.swaps = false,
   }) : assert(atSeconds >= 0, 'atSeconds must be >= 0'),
        assert(
          beltSpeed != null ||
@@ -23,7 +24,8 @@ class DifficultyStep {
              colors != null ||
              lanes != null ||
              wave != null ||
-             unlock != null,
+             unlock != null ||
+             swaps,
          'a step must change a value',
        ),
        assert(beltSpeed == null || beltSpeed > 0, 'beltSpeed must be positive'),
@@ -51,6 +53,10 @@ class DifficultyStep {
   /// A special object that may appear from this step on.
   final ObjectKind? unlock;
 
+  /// From this step on, two containers trade places every so often (see
+  /// `RoundConfig.swapGap`). Each swap is announced first.
+  final bool swaps;
+
   bool get changesSpeed => beltSpeed != null;
 
   bool get changesInterval => spawnInterval != null;
@@ -77,6 +83,7 @@ class DifficultyCursor {
   int colors;
   int lanes;
   int wave = 1;
+  bool swaps = false;
   final Set<ObjectKind> unlocked = <ObjectKind>{};
   int applied = 0;
 
@@ -113,6 +120,9 @@ class DifficultyCursor {
       if (kind != null) {
         unlocked.add(kind);
       }
+      if (step.swaps) {
+        swaps = true;
+      }
       fresh.add(step);
       applied += 1;
     }
@@ -124,6 +134,7 @@ class DifficultyCursor {
     colors = _openingColors;
     lanes = _openingLanes;
     wave = 1;
+    swaps = false;
     unlocked.clear();
     fresh.clear();
     applied = 0;
@@ -141,7 +152,8 @@ const int maxLanes = 4;
 /// - 22 s wild objects. 35 s a fourth color (green). 45 s a second belt.
 /// - 60 s objects start arriving two at a time on different belts.
 /// - 78 s bombs. 100 s a fifth color (purple). 110 s a third belt.
-/// - 130 s coins. 150 s chameleons. 165 s waves of three. 180 s a fourth belt.
+/// - 130 s coins. 140 s containers start swapping places.
+/// - 150 s chameleons. 165 s waves of three. 180 s a fourth belt.
 /// - 250 s waves of four.
 const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 22, unlock: ObjectKind.wild),
@@ -152,6 +164,7 @@ const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 100, colors: 5),
   DifficultyStep(atSeconds: 110, lanes: 3),
   DifficultyStep(atSeconds: 130, unlock: ObjectKind.coin),
+  DifficultyStep(atSeconds: 140, swaps: true),
   DifficultyStep(atSeconds: 150, unlock: ObjectKind.chameleon),
   DifficultyStep(atSeconds: 165, wave: 3),
   DifficultyStep(atSeconds: 180, lanes: 4),

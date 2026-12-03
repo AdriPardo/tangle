@@ -141,7 +141,10 @@ void main() {
     );
     round.begin();
     for (final DifficultyStep step in defaultDifficultySteps) {
-      round.tick(step.atSeconds - round.elapsed);
+      // A tick that lands in an announcement freeze does not move the clock.
+      while (round.elapsed < step.atSeconds) {
+        round.tick(step.atSeconds - round.elapsed);
+      }
       expect(round.isGameOver, isFalse);
     }
     expect(round.activeColors, 5);

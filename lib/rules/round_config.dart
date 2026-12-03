@@ -41,6 +41,11 @@ class RoundConfig {
     this.waveChance = 0.4,
     this.unlockFreezeSeconds = 2.2,
     this.missGraceSeconds = 1.2,
+    this.firstSwapDelay = 5,
+    this.swapGap = 16,
+    this.swapGapShrink = 0.04,
+    this.minSwapGap = 9,
+    this.swapWarningSeconds = 2.4,
   }) : assert(pointsPerCorrect >= 0, 'pointsPerCorrect must be >= 0'),
        assert(startingLives > 0, 'startingLives must be positive'),
        assert(beltLength > 0, 'beltLength must be positive'),
@@ -52,7 +57,9 @@ class RoundConfig {
        ),
        assert(slowMotionSeconds > 0, 'slowMotionSeconds must be positive'),
        assert(openingColors >= 2, 'openingColors must be >= 2'),
-       assert(openingLanes >= 1, 'openingLanes must be >= 1');
+       assert(openingLanes >= 1, 'openingLanes must be >= 1'),
+       assert(swapWarningSeconds > 0, 'swapWarningSeconds must be positive'),
+       assert(minSwapGap > 0, 'minSwapGap must be positive');
 
   final int pointsPerCorrect;
   final int startingLives;
@@ -95,6 +102,22 @@ class RoundConfig {
   /// single slip could otherwise let two or three objects out at once and end
   /// the round in a blink. Wrong taps always cost a life.
   final double missGraceSeconds;
+
+  /// Once a step turns swaps on, the first swap is announced this many
+  /// seconds of difficulty clock after the unlock banner.
+  final double firstSwapDelay;
+
+  /// Seconds of difficulty clock between swaps. The gap shrinks by
+  /// [swapGapShrink] for every second since swaps started, never below
+  /// [minSwapGap]. Because it runs on the difficulty clock, a player the
+  /// adaptive pace is slowing down also gets swaps less often.
+  final double swapGap;
+  final double swapGapShrink;
+  final double minSwapGap;
+
+  /// Real seconds the two containers shake before they trade places. Taps
+  /// still go to the old places during the warning, so it is fair.
+  final double swapWarningSeconds;
 
   /// Fraction of the scheduled speed used while slow motion is running.
   final double slowMotionFactor;

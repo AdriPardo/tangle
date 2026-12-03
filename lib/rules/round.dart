@@ -21,9 +21,13 @@ export 'package:tangle/rules/round_transitions.dart' show RoundStatus;
 /// wrong color, except for a bomb, which is supposed to leave. Either mistake
 /// clears the combo. At zero lives the round stops.
 ///
-/// Speed, spawn gap, active colors, lanes, and special objects follow
-/// [RoundConfig.difficultySteps]. Paused time does not move objects, spawn,
-/// or change lives and score.
+/// Speed, spawn gap, active colors, lanes, special objects, and container
+/// swaps follow [RoundConfig.difficultySteps]. Paused time does not move
+/// objects, spawn, or change lives and score.
+///
+/// Containers are pressed by color, not by place. [binOrder] says where each
+/// color sits; once swaps are on, two containers trade places every so often
+/// after a warning of [RoundConfig.swapWarningSeconds].
 class Round {
   Round({
     this.config = const RoundConfig(),
@@ -42,6 +46,10 @@ class Round {
          lanes: config.openingLanes.clamp(1, maxLanes),
        ),
        _pace = AdaptivePace(config.pace),
+       _order = ObjectColor.values.sublist(
+         0,
+         config.openingColors.clamp(2, ObjectColor.values.length),
+       ),
        score = 0,
        lives = config.startingLives,
        _status = RoundStatus.playing;
@@ -54,6 +62,13 @@ class Round {
   AdaptivePace _pace;
   final List<BeltObject> _objects = <BeltObject>[];
   final List<ScoreMark> _scoreMarks = <ScoreMark>[];
+
+  /// Active colors in container order, left to right.
+  final List<ObjectColor> _order;
+  double _nextSwapAt = double.infinity;
+  double _swapsStartedAt = 0;
+  double _swapWarnUntil = -1;
+  (ObjectColor, ObjectColor)? _pendingSwap;
 
   int score;
   int lives;
@@ -80,6 +95,12 @@ class Round {
   bool lastEventPerfect = false;
   bool secondChanceUsed = false;
   bool continueUsed = false;
+
+  /// Increments each time two containers trade places.
+  int swapSerial = 0;
+
+  /// Increments each time a swap is announced.
+  int swapWarningSerial = 0;
 
   /// Increments each time the schedule adds a color, a lane, or a kind.
   int unlockSerial = 0;
@@ -164,9 +185,26 @@ class Round {
   /// How many colors (and containers) are active.
   int get activeColors => _difficulty.colors;
 
-  /// The active colors, left to right.
+  /// The active colors, in declaration order.
   List<ObjectColor> get colors =>
       ObjectColor.values.sublist(0, _difficulty.colors);
+
+  /// The active colors in the order their containers stand, left to right.
+  /// Equal to [colors] until the first swap.
+  List<ObjectColor> get binOrder => List<ObjectColor>.unmodifiable(_order);
+
+  /// Place of [color]'s container, from 0 on the left, or -1 when inactive.
+  int slotOf(ObjectColor color) => _order.indexOf(color);
+
+  /// True once the schedule has turned container swaps on.
+  bool get swapsActive => _difficulty.swaps;
+
+  /// The two containers about to trade places, or null.
+  (ObjectColor, ObjectColor)? get pendingSwap => _pendingSwap;
+
+  /// Seconds left before the announced swap, or 0.
+  double get swapWarningLeft =>
+      _pendingSwap == null ? 0 : max(0, _swapWarnUntil - elapsed);
 
   /// How many belts are running.
   int get lanes => _difficulty.lanes;
@@ -241,6 +279,15 @@ class Round {
       beltSpeed: config.beltSpeed,
       spawnInterval: config.spawnInterval,
     );
+    _order
+      ..clear()
+      ..addAll(ObjectColor.values.sublist(0, _difficulty.colors));
+    _nextSwapAt = double.infinity;
+    _swapsStartedAt = 0;
+    _swapWarnUntil = -1;
+    _pendingSwap = null;
+    swapSerial = 0;
+    swapWarningSerial = 0;
     _scriptIndex = 0;
     _started = false;
     combo = 0;
@@ -428,6 +475,7 @@ class Round {
     if (frozen) {
       return;
     }
+    _advanceSwaps();
     for (final BeltObject object in _objects) {
       object.position += laneSpeed(object.lane) * dt;
       if (object.kind == ObjectKind.chameleon &&
@@ -534,7 +582,48 @@ class Round {
     );
   }
 
+  /// Announces a swap when one is due, and makes it when the warning ends.
+  void _advanceSwaps() {
+    if (!swapsActive || activeColors < 2) {
+      return;
+    }
+    final (ObjectColor, ObjectColor)? pending = _pendingSwap;
+    if (pending != null) {
+      if (elapsed < _swapWarnUntil) {
+        return;
+      }
+      final int a = _order.indexOf(pending.$1);
+      final int b = _order.indexOf(pending.$2);
+      if (a >= 0 && b >= 0) {
+        _order[a] = pending.$2;
+        _order[b] = pending.$1;
+        swapSerial += 1;
+      }
+      _pendingSwap = null;
+      final double since = _pace.clock - _swapsStartedAt;
+      _nextSwapAt =
+          _pace.clock +
+          max(config.minSwapGap, config.swapGap - config.swapGapShrink * since);
+      return;
+    }
+    if (_pace.clock < _nextSwapAt) {
+      return;
+    }
+    final int first = _random.nextInt(_order.length);
+    final int second =
+        (first + 1 + _random.nextInt(_order.length - 1)) % _order.length;
+    _pendingSwap = (_order[first], _order[second]);
+    _swapWarnUntil = elapsed + config.swapWarningSeconds;
+    swapWarningSerial += 1;
+  }
+
   void _noteUnlocks() {
+    for (final ObjectColor color in colors) {
+      if (!_order.contains(color)) {
+        // A new color always arrives on the right.
+        _order.add(color);
+      }
+    }
     for (final DifficultyStep step in _difficulty.fresh) {
       if (step.colors != null || step.lanes != null || step.wave != null) {
         _freezeLeft = config.unlockFreezeSeconds;
@@ -557,6 +646,15 @@ class Round {
         lastUnlockedKind = step.unlock;
         _forcedKind = step.unlock;
         unlockSerial += 1;
+      } else if (step.swaps) {
+        // Stop the belts for the banner, then give a few seconds before the
+        // first swap is even announced.
+        _freezeLeft = config.unlockFreezeSeconds;
+        lastUnlock = RoundUnlock.swap;
+        lastUnlockedKind = null;
+        unlockSerial += 1;
+        _swapsStartedAt = _pace.clock;
+        _nextSwapAt = _pace.clock + config.firstSwapDelay;
       }
     }
   }

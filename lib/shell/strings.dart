@@ -135,6 +135,14 @@ class Strings {
   String get splashNewColor => _t('NEW COLOR!', '¡NUEVO COLOR!');
   String get splashNewBelt => _t('NEW BELT!', '¡NUEVA CINTA!');
   String get splashWave => _t('TOGETHER!', '¡A LA VEZ!');
+  String get splashSwap => _t('SHUFFLE!', '¡INTERCAMBIO!');
+  String get swapTitle =>
+      _t('Containers swap places', 'Los contenedores cambian de sitio');
+  String get swapHint => _t(
+    'When two containers shake, they are about to trade places. Follow the color, not the spot.',
+    'Cuando dos contenedores tiemblan, van a cambiarse de sitio. Sigue el color, no la posición.',
+  );
+  String get swapCue => _t('SWAP!', '¡CAMBIO!');
   String beltCount(int count) => _t('$count belts', '$count cintas');
   String waveCount(int count) =>
       _t('Up to $count at once', 'Hasta $count a la vez');
