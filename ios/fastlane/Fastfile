@@ -204,6 +204,49 @@ def profile_has_apple_sign_in?(path)
   has
 end
 
+# An invalid profile is skipped by sigh, which then creates "TANGLE App Store <timestamp>".
+# force deletes the named profile and creates it again with the cert already in the keychain.
+def named_profile_needs_repair?
+  named = Spaceship::ConnectAPI::Profile.all(filter: { name: PROFILE_NAME }).find do |profile|
+    profile.name == PROFILE_NAME
+  end
+  return false unless named
+  return false if named.valid?
+
+  UI.message(
+    "#{PROFILE_NAME} exists but is #{named.profile_state}. " \
+      "Regenerating that name with the existing distribution certificate."
+  )
+  true
+end
+
+# sigh's fallback names look like "TANGLE App Store 1796295283". Those are unused
+# once the named profile is valid. Deleting a profile does not revoke its certificate.
+def delete_stray_timestamped_profiles(profile_name)
+  # A failed repair leaves sigh on a timestamped profile. That file is what
+  # this build signs with, so it must stay. Only sweep leftovers once the
+  # named profile is the one in use.
+  return unless profile_name == PROFILE_NAME
+
+  pattern = /\A#{Regexp.escape(PROFILE_NAME)} \d+\z/
+  Spaceship::ConnectAPI::Profile.all(
+    filter: { name: PROFILE_NAME, profileType: "IOS_APP_STORE" },
+    includes: "bundleId"
+  ).each do |profile|
+    next if profile.name == profile_name
+    next unless profile.name&.match?(pattern)
+    bundle = profile.bundle_id&.identifier
+    if bundle != BUNDLE_ID
+      UI.important("Leaving #{profile.name}: its bundle id is #{bundle || 'unknown'}.")
+      next
+    end
+    UI.message("Deleting unused profile #{profile.name}. The distribution certificate stays.")
+    profile.delete!
+  end
+rescue StandardError => error
+  UI.important("Could not delete the extra App Store profile: #{error.message}. Leaving it.")
+end
+
 # One Apple Distribution identity, imported from a secret. Never asks Xcode
 # to create an Apple Development certificate.
 def install_distribution_signing(api_key)
@@ -249,7 +292,7 @@ def install_distribution_signing(api_key)
 
   ensure_sign_in_with_apple(api_key)
   profile_path = File.join(work, "AppStore.mobileprovision")
-  fetch_app_store_profile(api_key, work, force: false)
+  fetch_app_store_profile(api_key, work, force: named_profile_needs_repair?)
   unless profile_has_apple_sign_in?(profile_path)
     UI.message(
       "Regenerating #{PROFILE_NAME} so it includes Sign in with Apple. " \
@@ -264,11 +307,14 @@ def install_distribution_signing(api_key)
       )
     end
   end
+  # Read this after the last sigh call. A repaired profile keeps PROFILE_NAME;
+  # if sigh still returns another name, signing must follow that name.
   profile_name = ENV["SIGH_NAME"].to_s.strip
   if profile_name.empty?
     UI.user_error!("sigh did not return an App Store profile name.")
   end
   UI.message("Using App Store profile #{profile_name}.")
+  delete_stray_timestamped_profiles(profile_name)
 
   signing = {
     use_automatic_signing: false,

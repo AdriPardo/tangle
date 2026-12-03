@@ -48,8 +48,10 @@ abstract final class FirebaseConfig {
   /// profile must include com.apple.developer.applesignin.
   static const bool appleSignInReady = true;
 
-  /// Apple on Android needs a Services ID and a key. Hidden until those exist.
-  static const bool appleSignInAndroidReady = false;
+  /// Apple on Android uses the Services ID `com.tangleapp.game.signin` through
+  /// Firebase's web handler. The iOS app still signs in natively; Firebase
+  /// accepts that token because the provider lists bundle id `com.tangleapp.game`.
+  static const bool appleSignInAndroidReady = true;
 }
 
 class FirebaseKeys {
