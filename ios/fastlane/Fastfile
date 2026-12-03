@@ -19,7 +19,7 @@ STORE_NAMES = {
   "en-US" => "TANGLE: One More Round",
   "es-ES" => "TANGLE: Otra ronda"
 }.freeze
-MARKETING_VERSION = "1.0.0"
+MARKETING_VERSION = "1.0.1"
 
 def repo_root
   candidate = File.expand_path("../..", __dir__)
@@ -431,7 +431,7 @@ end
 # Apple rejects a new locale when the current store name is already taken.
 # The name lives on App Info, not on the version. Version localizations only
 # carry description, keywords, and the other per-version fields deliver writes.
-# Create version 1.0.0 when the app has no editable version yet.
+# Create version 1.0.1 when the app has no editable version yet.
 def prepare_store_version
   app = ::Spaceship::ConnectAPI::App.find(BUNDLE_ID)
   UI.user_error!("App Store Connect has no app #{BUNDLE_ID}.") unless app
