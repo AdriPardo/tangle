@@ -73,8 +73,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_BUILD_NUMBER: ${{ github.run_number + 1000 }}
-        run: flutter build appbundle --release --build-number=${{ github.run_number + 1000 }}
+        run: |
+          export ANDROID_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 1000))
+          flutter build appbundle --release --build-number="$ANDROID_BUILD_NUMBER"
 
       - name: Keep the app bundle
         uses: actions/upload-artifact@v4
