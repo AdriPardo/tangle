@@ -144,6 +144,66 @@ def require_distribution_identity(keychain_name)
   UI.message("Apple Distribution identity is in the CI keychain.")
 end
 
+# Adds Sign in with Apple to the App ID when it is missing. Does not touch
+# certificates. Safe to run on every TestFlight build.
+def ensure_sign_in_with_apple(api_key)
+  Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
+    key_id: api_key[:key_id],
+    issuer_id: api_key[:issuer_id],
+    key: api_key[:key],
+    duration: api_key[:duration],
+    in_house: api_key[:in_house]
+  )
+  bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+  UI.user_error!("App Store Connect has no bundle id #{BUNDLE_ID}.") unless bundle
+
+  apple = Spaceship::ConnectAPI::BundleIdCapability::Type::APPLE_ID_AUTH
+  if bundle.get_capabilities.any? { |capability| capability.capability_type == apple }
+    UI.message("Sign in with Apple is already enabled for #{BUNDLE_ID}.")
+    return
+  end
+
+  UI.message("Enabling Sign in with Apple on #{BUNDLE_ID}.")
+  bundle.create_capability(
+    apple,
+    settings: [
+      {
+        key: Spaceship::ConnectAPI::BundleIdCapability::Settings::APPLE_ID_AUTH_APP_CONSENT,
+        options: [
+          {
+            key: Spaceship::ConnectAPI::BundleIdCapability::Options::PRIMARY_APP_CONSENT
+          }
+        ]
+      }
+    ]
+  )
+end
+
+def fetch_app_store_profile(api_key, work, force:)
+  get_provisioning_profile(
+    api_key: api_key,
+    app_identifier: BUNDLE_ID,
+    team_id: TEAM_ID,
+    platform: "ios",
+    skip_install: false,
+    provisioning_name: PROFILE_NAME,
+    ignore_profiles_with_different_name: true,
+    filename: "AppStore.mobileprovision",
+    output_path: work,
+    force: force
+  )
+end
+
+def profile_has_apple_sign_in?(path)
+  UI.user_error!("App Store profile was not written to #{path}.") unless File.exist?(path)
+  decoded = sh("security", "cms", "-D", "-i", path)
+  has = decoded.include?("com.apple.developer.applesignin")
+  UI.message(
+    has ? "Profile includes Sign in with Apple." : "Profile has no Sign in with Apple entitlement."
+  )
+  has
+end
+
 # One Apple Distribution identity, imported from a secret. Never asks Xcode
 # to create an Apple Development certificate.
 def install_distribution_signing(api_key)
@@ -187,17 +247,23 @@ def install_distribution_signing(api_key)
     FileUtils.rm_f([p12_path, legacy_path])
   end
 
-  get_provisioning_profile(
-    api_key: api_key,
-    app_identifier: BUNDLE_ID,
-    team_id: TEAM_ID,
-    platform: "ios",
-    skip_install: false,
-    provisioning_name: PROFILE_NAME,
-    ignore_profiles_with_different_name: true,
-    filename: "AppStore.mobileprovision",
-    output_path: work
-  )
+  ensure_sign_in_with_apple(api_key)
+  profile_path = File.join(work, "AppStore.mobileprovision")
+  fetch_app_store_profile(api_key, work, force: false)
+  unless profile_has_apple_sign_in?(profile_path)
+    UI.message(
+      "Regenerating #{PROFILE_NAME} so it includes Sign in with Apple. " \
+        "The existing distribution certificate is kept."
+    )
+    fetch_app_store_profile(api_key, work, force: true)
+    unless profile_has_apple_sign_in?(profile_path)
+      UI.user_error!(
+        "#{PROFILE_NAME} still has no com.apple.developer.applesignin entitlement. " \
+          "Sign in with Apple was requested on #{BUNDLE_ID}, but the profile was not regenerated with it. " \
+          "No certificate was created or revoked."
+      )
+    end
+  end
   profile_name = ENV["SIGH_NAME"].to_s.strip
   if profile_name.empty?
     UI.user_error!("sigh did not return an App Store profile name.")
