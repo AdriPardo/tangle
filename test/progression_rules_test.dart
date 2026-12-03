@@ -20,6 +20,7 @@ Round quiet({List<DifficultyStep> steps = const <DifficultyStep>[]}) {
     config: RoundConfig(
       beltSpeed: 0.2,
       spawnInterval: 60,
+      noveltyGap: 0,
       difficultySteps: steps,
     ),
   )..begin();

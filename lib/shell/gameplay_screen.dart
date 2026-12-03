@@ -58,9 +58,25 @@ RoundConfig tutorialConfig() {
           lanes: step.lanes,
           wave: step.wave,
           unlock: step.unlock,
+          swaps: step.swaps,
         ),
     ],
   );
+}
+
+/// Saved tip id for a novelty key. Special objects keep their older
+/// `kind_*` ids so players who already saw them are not told again.
+String noveltyTip(String key) => key.startsWith('kind_') ? key : 'novelty_$key';
+
+/// Novelties [save] has already announced, as round novelty keys.
+Set<String> knownNovelties(PlayerSave save) {
+  return <String>{
+    for (final String tip in save.seenTips)
+      if (tip.startsWith('novelty_'))
+        tip.substring('novelty_'.length)
+      else if (tip.startsWith('kind_'))
+        tip,
+  };
 }
 
 /// The play route: HUD, belts, pause, tutorial, unlock banners, and results.
@@ -86,6 +102,8 @@ class _GameplayScreenState extends State<GameplayScreen>
   int _seenEvent = 0;
   int _seenMilestones = 0;
   int _seenUnlock = 0;
+  int _seenSwapWarning = 0;
+  int _seenSwap = 0;
   bool _seenFever = false;
   RoundSettlement? _settlement;
   _Notice? _notice;
@@ -111,6 +129,7 @@ class _GameplayScreenState extends State<GameplayScreen>
     super.didChangeDependencies();
     final TangleServices? services = TangleScope.maybeOf(context);
     _services = services;
+    _game?.reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (_bound || services == null) {
       return;
     }
@@ -122,9 +141,11 @@ class _GameplayScreenState extends State<GameplayScreen>
     final PlayerSave save = services.progress.save;
     _tutorial = !save.hintSeen && _mode == GameMode.endless;
     final Strings s = Strings.of(context);
+    final Set<String> known = knownNovelties(save);
     final Round round = switch (_mode) {
       GameMode.daily => Round(
         random: math.Random(dateSeed(services.progress.today)),
+        knownNovelties: known,
       ),
       GameMode.endless when _tutorial => Round(
         config: tutorialConfig(),
@@ -136,9 +157,11 @@ class _GameplayScreenState extends State<GameplayScreen>
           ObjectColor.red,
           ObjectColor.yellow,
         ],
+        knownNovelties: known,
       ),
       GameMode.endless => Round(
         config: RoundConfig(pace: services.progress.paceForNextRound()),
+        knownNovelties: known,
       ),
     };
     final TanglePlayfield game = TanglePlayfield(
@@ -154,9 +177,11 @@ class _GameplayScreenState extends State<GameplayScreen>
         fever: s.fever,
         dodged: s.dodged,
         coin: s.coinPlus,
+        swap: s.swapCue,
       ),
     );
     game.guide = _tutorial;
+    game.reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     game.hud.addListener(_onHud);
     _game = game;
     services.noteRoundStarted(mode: _modeName);
@@ -285,6 +310,16 @@ class _GameplayScreenState extends State<GameplayScreen>
       _seenUnlock = snapshot.unlockSerial;
       _announce(services, snapshot);
     }
+    if (snapshot.swapWarningSerial > _seenSwapWarning) {
+      _seenSwapWarning = snapshot.swapWarningSerial;
+      // Heard and felt, so the warning works without looking at the bins.
+      services.audio.play(AudioCue.unlock, rate: 1.25);
+      services.haptics.fire(HapticCue.milestone);
+    }
+    if (snapshot.swapSerial > _seenSwap) {
+      _seenSwap = snapshot.swapSerial;
+      services.haptics.fire(HapticCue.heavy);
+    }
     if (snapshot.milestonesReached > _seenMilestones) {
       _seenMilestones = snapshot.milestonesReached;
       services.analytics.track(
@@ -349,6 +384,14 @@ class _GameplayScreenState extends State<GameplayScreen>
   }
 
   void _announce(TangleServices services, RoundSnapshot snapshot) {
+    final String? key = snapshot.lastUnlockKey;
+    if (!snapshot.lastUnlockAnnounced || key == null) {
+      // Already known: it slides in without a banner. A light tick is enough.
+      services.haptics.fire(HapticCue.tap);
+      return;
+    }
+    // Each novelty gets its banner once, ever.
+    services.progress.firstTimeTip(noveltyTip(key));
     final Strings s = Strings.of(context);
     final _Splash? splash = switch (snapshot.lastUnlock) {
       RoundUnlock.color => _Splash(
@@ -371,6 +414,12 @@ class _GameplayScreenState extends State<GameplayScreen>
         color: TangleColors.sun,
         icon: Icons.dynamic_feed_rounded,
       ),
+      RoundUnlock.swap => _Splash(
+        headline: s.splashSwap,
+        title: s.swapTitle.toUpperCase(),
+        color: TangleColors.coral,
+        icon: Icons.swap_horiz_rounded,
+      ),
       _ => null,
     };
     if (splash != null) {
@@ -383,6 +432,7 @@ class _GameplayScreenState extends State<GameplayScreen>
       });
       final bool firstExtraBelt =
           snapshot.lastUnlock == RoundUnlock.lane && snapshot.lanes == 2;
+      final bool firstSwaps = snapshot.lastUnlock == RoundUnlock.swap;
       _splashTimer = Timer(const Duration(milliseconds: 2400), () {
         if (!mounted) {
           return;
@@ -398,6 +448,16 @@ class _GameplayScreenState extends State<GameplayScreen>
               color: TangleColors.sky,
             ),
             seconds: 4.5,
+          );
+        } else if (firstSwaps && services.progress.firstTimeTip('swaps')) {
+          _showNotice(
+            _Notice(
+              icon: Icons.swap_horiz_rounded,
+              title: s.swapTitle,
+              body: s.swapHint,
+              color: TangleColors.coral,
+            ),
+            seconds: 5,
           );
         }
       });
@@ -421,11 +481,6 @@ class _GameplayScreenState extends State<GameplayScreen>
       _ => null,
     };
     if (notice == null) {
-      return;
-    }
-    // Each special object is explained once, ever.
-    final ObjectKind? kind = snapshot.lastUnlockedKind;
-    if (kind != null && !services.progress.firstTimeTip('kind_${kind.name}')) {
       return;
     }
     services.audio.play(AudioCue.unlock);
@@ -475,6 +530,8 @@ class _GameplayScreenState extends State<GameplayScreen>
     _seenEvent = 0;
     _seenMilestones = 0;
     _seenUnlock = 0;
+    _seenSwapWarning = 0;
+    _seenSwap = 0;
     _seenFever = false;
     _splashTimer?.cancel();
     setState(() {

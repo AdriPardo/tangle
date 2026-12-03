@@ -27,12 +27,16 @@ class PlayfieldLabels {
     this.fever = 'FEVER!',
     this.dodged = 'DODGED',
     this.coin = '+1 coin',
+    this.swap = 'SWAP!',
   });
 
   final String perfect;
   final String fever;
   final String dodged;
   final String coin;
+
+  /// Shown over two containers that are about to trade places.
+  final String swap;
 }
 
 /// Flame playfield for one round.
@@ -62,9 +66,14 @@ class TanglePlayfield extends FlameGame {
   /// When true, a pulsing marker shows which container the lead object needs.
   bool guide = false;
 
+  /// When true (the system asked to reduce motion), swapping containers jump
+  /// straight to their new places and the warning does not shake or pulse.
+  bool reduceMotion = false;
+
   static const double _maxFrameStep = 0.1;
   static const double _feedbackSeconds = 0.32;
   static const double _morphSeconds = 0.45;
+  static const double _swapSeconds = 0.5;
 
   final TapGuard _taps = TapGuard();
   final Map<ObjectColor, double> _positiveUntil = <ObjectColor, double>{};
@@ -83,6 +92,10 @@ class TanglePlayfield extends FlameGame {
   double _missUntil = 0;
   double _shake = 0;
   int _seenEventSerial = 0;
+
+  /// Where each of the two swapping containers stood when the swap began.
+  final Map<ObjectColor, BinFrame> _swapFrom = <ObjectColor, BinFrame>{};
+  double _swapStart = -10;
 
   double get clock => _clock;
 
@@ -145,29 +158,55 @@ class TanglePlayfield extends FlameGame {
   }
 
   /// Container frame for [color] as drawn this frame. Inactive colors have
-  /// zero width.
+  /// zero width. A container follows its color's place in [Round.binOrder].
   BinFrame binFrameFor(ObjectColor color) {
     final PlayfieldLayout to = layout;
-    final int index = color.index;
-    if (index >= to.frames.length) {
+    final int slot = round.slotOf(color);
+    if (slot < 0 || slot >= to.frames.length) {
       final BinFrame last = to.frames.last;
       return BinFrame(left: last.right, top: last.top, width: 0, height: 0);
     }
-    final BinFrame target = to.frames[index];
+    final BinFrame target = to.frames[slot];
+    var frame = target;
     final PlayfieldLayout? from = _fromLayout;
     final double t = _morphT;
-    if (from == null || t >= 1) {
-      return target;
+    if (from != null && t < 1) {
+      final BinFrame start = slot < from.frames.length
+          ? from.frames[slot]
+          : BinFrame(
+              left: from.frames.last.right,
+              top: target.top,
+              width: 0,
+              height: target.height,
+            );
+      frame = BinFrame.lerp(start, target, t.clamp(0.0, 1.0));
     }
-    final BinFrame start = index < from.frames.length
-        ? from.frames[index]
-        : BinFrame(
-            left: from.frames.last.right,
-            top: target.top,
-            width: 0,
-            height: target.height,
-          );
-    return BinFrame.lerp(start, target, t.clamp(0.0, 1.0));
+    final BinFrame? swapFrom = _swapFrom[color];
+    if (swapFrom == null || reduceMotion) {
+      return frame;
+    }
+    final double u = ((_clock - _swapStart) / _swapSeconds).clamp(0.0, 1.0);
+    if (u >= 1) {
+      return frame;
+    }
+    // Both slide across; the one heading right hops over the other.
+    final BinFrame moved = BinFrame.lerp(swapFrom, frame, _easeInOut(u));
+    final double hop =
+        (swapFrom.left < frame.left ? -0.32 : 0.08) *
+        frame.height *
+        math.sin(u * math.pi);
+    return BinFrame(
+      left: moved.left,
+      top: moved.top + hop,
+      width: moved.width,
+      height: moved.height,
+    );
+  }
+
+  /// True while [color]'s container is one of the two about to swap.
+  bool swapPending(ObjectColor color) {
+    final (ObjectColor, ObjectColor)? pending = round.pendingSwap;
+    return pending != null && (pending.$1 == color || pending.$2 == color);
   }
 
   bool get showMissFlash => _clock < _missUntil;
@@ -209,6 +248,7 @@ class TanglePlayfield extends FlameGame {
       world.add(_ColorBin(color));
     }
     world.add(_Guide());
+    world.add(_SwapCue());
     round.begin();
     _noteSpawns();
     _placeBins();
@@ -245,8 +285,23 @@ class TanglePlayfield extends FlameGame {
         final int serialBefore = round.eventSerial;
         final int unlockBefore = round.unlockSerial;
         final bool feverBefore = round.feverActive;
+        final int swapBefore = round.swapSerial;
+        final int warningBefore = round.swapWarningSerial;
+        final (ObjectColor, ObjectColor)? pending = round.pendingSwap;
+        final Map<ObjectColor, BinFrame> before = <ObjectColor, BinFrame>{
+          if (pending != null && hasLayout) ...<ObjectColor, BinFrame>{
+            pending.$1: binFrameFor(pending.$1),
+            pending.$2: binFrameFor(pending.$2),
+          },
+        };
         round.tick(step);
         _noteSpawns();
+        if (round.swapSerial != swapBefore) {
+          _swapFrom
+            ..clear()
+            ..addAll(before);
+          _swapStart = _clock;
+        }
         if (round.lives != livesBefore) {
           _missUntil = _clock + _feedbackSeconds;
           _shake = 1;
@@ -266,6 +321,8 @@ class TanglePlayfield extends FlameGame {
         }
         if (round.eventSerial != serialBefore ||
             round.unlockSerial != unlockBefore ||
+            round.swapSerial != swapBefore ||
+            round.swapWarningSerial != warningBefore ||
             round.feverActive != feverBefore) {
           _publish();
         }
@@ -341,6 +398,8 @@ class TanglePlayfield extends FlameGame {
     _missUntil = 0;
     _shake = 0;
     _spawnedAt.clear();
+    _swapFrom.clear();
+    _swapStart = -10;
     _layout = null;
     _fromLayout = null;
     _seenEventSerial = 0;
@@ -515,6 +574,10 @@ class TanglePlayfield extends FlameGame {
   int get publishedEventSerial => _seenEventSerial;
 }
 
+double _easeInOut(double t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3) / 2;
+}
+
 double _easeOutBack(double t) {
   const double c1 = 1.70158;
   const double c3 = c1 + 1;
@@ -552,6 +615,10 @@ RoundSnapshot _capture(Round round) {
     lastUnlock: round.lastUnlock,
     lastUnlockedKind: round.lastUnlockedKind,
     nextMilestone: next,
+    swapSerial: round.swapSerial,
+    swapWarningSerial: round.swapWarningSerial,
+    lastUnlockKey: round.lastUnlockKey,
+    lastUnlockAnnounced: round.lastUnlockAnnounced,
   );
 }
 
@@ -1060,6 +1127,10 @@ class _ColorBin extends PositionComponent
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     canvas.scale(stretchX, squashY);
+    if (game.swapPending(color) && !game.reduceMotion) {
+      // A nervous wobble: this container is about to move.
+      canvas.rotate(math.sin(game.clock * 26) * 0.05);
+    }
     canvas.translate(-size.x / 2, -size.y);
 
     const double lip = 7;
@@ -1161,6 +1232,129 @@ class _Guide extends Component with HasGameReference<TanglePlayfield> {
       ..lineTo(cx - 14, tip - 16)
       ..close();
     canvas.drawPath(arrow, _dot);
+  }
+}
+
+/// Warning over two containers that are about to trade places: a bright
+/// outline on both and a two-headed arc between them that fills up as the
+/// moment nears. Static, apart from the fill, when motion is reduced.
+class _SwapCue extends Component with HasGameReference<TanglePlayfield> {
+  _SwapCue() : super(priority: 25);
+
+  final Paint _outline = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 4;
+  final Paint _arc = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 5
+    ..strokeCap = StrokeCap.round;
+  final Paint _fill = Paint()
+    ..color = PlayfieldPalette.gold
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 5
+    ..strokeCap = StrokeCap.round;
+  final Paint _head = Paint()..color = PlayfieldPalette.cream;
+  TextPainter? _label;
+
+  @override
+  void render(Canvas canvas) {
+    final Round round = game.round;
+    final (ObjectColor, ObjectColor)? pending = round.pendingSwap;
+    if (pending == null || round.isGameOver || round.isPaused) {
+      return;
+    }
+    BinFrame a = game.binFrameFor(pending.$1);
+    BinFrame b = game.binFrameFor(pending.$2);
+    if (a.width < 8 || b.width < 8) {
+      return;
+    }
+    if (b.left < a.left) {
+      final BinFrame swap = a;
+      a = b;
+      b = swap;
+    }
+    final double pulse = game.reduceMotion
+        ? 1
+        : 0.5 + 0.5 * math.sin(game.clock * 12);
+    _outline.color = PlayfieldPalette.cream.withValues(
+      alpha: 0.55 + 0.45 * pulse,
+    );
+    for (final BinFrame frame in <BinFrame>[a, b]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          frame.rect.inflate(4),
+          Radius.circular(frame.height * 0.24 + 4),
+        ),
+        _outline,
+      );
+    }
+
+    final double y = a.top - 6;
+    final double rise = math.min(48, (b.centerX - a.centerX) * 0.32);
+    final Offset start = Offset(a.centerX, y);
+    final Offset end = Offset(b.centerX, y);
+    final Path arc = Path()
+      ..moveTo(start.dx, start.dy)
+      ..quadraticBezierTo(
+        (start.dx + end.dx) / 2,
+        y - rise * 2,
+        end.dx,
+        end.dy,
+      );
+    _arc.color = PlayfieldPalette.cream.withValues(alpha: 0.85);
+    canvas.drawPath(arc, _arc);
+    // The arc fills from both ends toward the middle as the swap nears.
+    final double warning = round.config.swapWarningSeconds;
+    final double progress = (1 - round.swapWarningLeft / warning).clamp(
+      0.0,
+      1.0,
+    );
+    for (final ui.PathMetric metric in arc.computeMetrics()) {
+      final double half = metric.length / 2 * progress;
+      canvas.drawPath(metric.extractPath(0, half), _fill);
+      canvas.drawPath(
+        metric.extractPath(metric.length - half, metric.length),
+        _fill,
+      );
+    }
+    _arrowHead(canvas, start);
+    _arrowHead(canvas, end);
+
+    final TextPainter label = _label ??= TextPainter(
+      text: TextSpan(
+        text: game.labels.swap,
+        style: const TextStyle(
+          color: PlayfieldPalette.cream,
+          fontSize: 16,
+          fontWeight: FontWeight.w900,
+          shadows: <Shadow>[
+            Shadow(
+              color: Color(0xAA000000),
+              offset: Offset(0, 2),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(
+      canvas,
+      Offset(
+        (start.dx + end.dx) / 2 - label.width / 2,
+        y - rise - label.height - 4,
+      ),
+    );
+  }
+
+  void _arrowHead(Canvas canvas, Offset tip) {
+    const double s = 9;
+    final Path head = Path()
+      ..moveTo(tip.dx, tip.dy + 4)
+      ..lineTo(tip.dx - s, tip.dy - s)
+      ..lineTo(tip.dx + s, tip.dy - s)
+      ..close();
+    canvas.drawPath(head, _head);
   }
 }
 

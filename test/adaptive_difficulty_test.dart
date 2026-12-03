@@ -222,6 +222,57 @@ void main() {
       expect(model.paceFor(save).startSpeed, 1);
     });
 
+    test('belts start near the speed the player already handles', () {
+      PaceConfig paceAt(double comfort) => model.paceFor(
+        const PlayerSave.initial().copyWith(
+          skillRating: 150,
+          comfortSpeed: comfort,
+        ),
+      );
+      expect(paceAt(0).startSpeed, closeTo(1.1, 1e-9));
+      expect(paceAt(2).startSpeed, closeTo(1.5, 1e-9));
+      expect(paceAt(5).startSpeed, SkillModel.maxStartSpeed);
+      // Only speed jumps ahead: the head start stays small, so new colors
+      // and belts still come one at a time.
+      expect(paceAt(5).headStartSeconds, lessThanOrEqualTo(24));
+    });
+
+    test('comfort speed follows the top speed of recent rounds', () {
+      PlayerSave save = const PlayerSave.initial();
+      save = model.update(
+        save,
+        const RoundResult(
+          score: 0,
+          bestCombo: 0,
+          bestCleanStreak: 0,
+          mistakes: 3,
+          objectsSorted: 0,
+          durationSeconds: 200,
+          difficultyStep: 0,
+          scoreMarks: <ScoreMark>[],
+          gameOver: true,
+          topSpeed: 2,
+        ),
+      );
+      expect(save.comfortSpeed, 2);
+      save = model.update(save, reached(40));
+      expect(save.comfortSpeed, closeTo(2 * 0.7 + 1 * 0.3, 1e-9));
+      final PlayerSave reloaded = PlayerSave.decode(save.encode());
+      expect(reloaded.comfortSpeed, closeTo(save.comfortSpeed, 1e-9));
+    });
+
+    test('a round reports its top speed including the faster start', () {
+      final Round round = Round(
+        config: const RoundConfig(
+          spawnInterval: 1000,
+          beltLength: 1000,
+          pace: PaceConfig(startSpeed: 1.5),
+        ),
+      )..begin();
+      round.tick(0.05);
+      expect(round.toResult().topSpeed, closeTo(1.5, 0.01));
+    });
+
     test('a strong rating starts faster and skips the opening', () {
       final PaceConfig pace = model.paceFor(
         const PlayerSave.initial().copyWith(skillRating: 200),
