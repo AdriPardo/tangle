@@ -344,6 +344,32 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('popups', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(tester, save: veteran, online: previewOnline());
+    await tester.tap(
+      find.bySemanticsLabel(
+        lang == 'es' ? 'Ligas y ranking' : 'Leagues & ranking',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '17_join_leagues');
+    await tester.tap(find.text(lang == 'es' ? 'Participar' : 'Join').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Atrás' : 'Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsLabel(lang == 'es' ? 'Ajustes' : 'Settings'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text(lang == 'es' ? 'Cambiar nombre' : 'Change name'),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '18_name');
+  });
+
   testWidgets('settings', (tester) async {
     if (!on) return;
     await fonts(tester);

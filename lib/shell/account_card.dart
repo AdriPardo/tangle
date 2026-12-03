@@ -6,26 +6,31 @@ import 'package:tangle/online/online_models.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
+import 'package:tangle/shell/tangle_dialog.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
 /// Explains what joining the rankings sends. True when the player joins.
 Future<bool> showRankingsConsentDialog(BuildContext context) async {
   final Strings s = Strings.of(context);
-  final bool? join = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (BuildContext context) => AlertDialog(
-      title: Text(s.rankings),
-      content: Text(s.rankingsConsentBody),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(s.notNow),
-        ),
-        TextButton(
+  final bool? join = await showTangleDialog<bool>(
+    context,
+    dismissible: false,
+    builder: (BuildContext context) => TangleDialog(
+      icon: Icons.emoji_events_rounded,
+      color: TangleColors.sun,
+      title: s.rankings,
+      message: s.rankingsConsentBody,
+      actions: <TangleDialogAction>[
+        TangleDialogAction(
+          label: s.rankingsJoin,
+          icon: Icons.emoji_events_rounded,
+          tone: ButtonTone.sun,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(s.rankingsJoin),
+        ),
+        TangleDialogAction(
+          label: s.notNow,
+          onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
     ),
@@ -259,6 +264,7 @@ class AccountCard extends StatelessWidget {
       s.deleteOnlineData,
       s.deleteOnlineDataWarning,
       destructive: true,
+      icon: Icons.cloud_off_rounded,
     );
     if (ok != true) {
       return;
@@ -289,7 +295,12 @@ class AccountCard extends StatelessWidget {
 
   Future<void> _signOut(BuildContext context) async {
     final Strings s = Strings.of(context);
-    final bool? ok = await _confirm(context, s.signOut, s.signOutWarning);
+    final bool? ok = await _confirm(
+      context,
+      s.signOut,
+      s.signOutWarning,
+      icon: Icons.logout_rounded,
+    );
     if (ok == true) {
       await services.uploadSaveNow();
       await services.online.signOut();
@@ -303,6 +314,7 @@ class AccountCard extends StatelessWidget {
       s.deleteAccount,
       s.deleteAccountWarning,
       destructive: true,
+      icon: Icons.delete_forever_rounded,
     );
     if (ok != true) {
       return;
@@ -317,34 +329,50 @@ class AccountCard extends StatelessWidget {
     BuildContext context,
     String title,
     String message, {
+    required IconData icon,
     bool destructive = false,
   }) {
     final Strings s = Strings.of(context);
-    return showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(s.cancel),
-          ),
-          TextButton(
-            style: destructive
-                ? TextButton.styleFrom(foregroundColor: TangleColors.coral)
-                : null,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(title),
-          ),
-        ],
+    // The safe choice is the big one; a destructive action sits below it
+    // in coral so it is never hit by accident.
+    return showTangleDialog<bool>(
+      context,
+      builder: (BuildContext context) => TangleDialog(
+        icon: icon,
+        color: destructive ? TangleColors.coral : TangleColors.sky,
+        title: title,
+        message: message,
+        actions: destructive
+            ? <TangleDialogAction>[
+                TangleDialogAction(
+                  label: s.cancel,
+                  tone: ButtonTone.night,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+                TangleDialogAction(
+                  label: title,
+                  tone: ButtonTone.coral,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ]
+            : <TangleDialogAction>[
+                TangleDialogAction(
+                  label: title,
+                  tone: ButtonTone.sky,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+                TangleDialogAction(
+                  label: s.cancel,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+              ],
       ),
     );
   }
 
   Future<void> _editName(BuildContext context, String current) async {
-    final String? error = await showDialog<String>(
-      context: context,
+    final String? error = await showTangleDialog<String>(
+      context,
       builder: (BuildContext context) =>
           _NameDialog(services: services, initial: current),
     );
@@ -399,24 +427,35 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) {
     final Strings s = Strings.of(context);
-    return AlertDialog(
-      title: Text(s.playerName),
+    return TangleDialog(
+      icon: Icons.badge_rounded,
+      color: TangleColors.sun,
+      title: s.playerName,
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLength: 16,
+        textAlign: TextAlign.center,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(errorText: _error),
+        cursorColor: TangleColors.sun,
+        style: const TextStyle(
+          color: TangleColors.cream,
+          fontSize: 20,
+          fontWeight: FontWeight.w900,
+        ),
+        decoration: tangleInputDecoration(errorText: _error),
         onSubmitted: (_) => unawaited(_save()),
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(s.cancel),
-        ),
-        TextButton(
+      actions: <TangleDialogAction>[
+        TangleDialogAction(
+          label: s.save,
+          icon: Icons.check_rounded,
+          tone: ButtonTone.mint,
           onPressed: _busy ? null : () => unawaited(_save()),
-          child: Text(s.save),
+        ),
+        TangleDialogAction(
+          label: s.cancel,
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),
       ],
     );
@@ -434,46 +473,48 @@ Future<void> showSaveConflictDialog(
   }
   final Strings s = Strings.of(context);
   final levels = services.progress.levels;
-  Widget option(String title, int xp, int coins, bool useCloud) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: ChunkyButton(
-        label: '$title · ${s.progressSummary(levels.levelFor(xp), coins)}',
-        tone: useCloud ? ButtonTone.sky : ButtonTone.night,
-        height: 52,
-        fontSize: 14,
-        onPressed: () {
-          Navigator.of(context).pop();
-          unawaited(services.resolveSaveConflict(useCloud: useCloud));
-        },
-      ),
+  TangleDialogAction option(
+    BuildContext context,
+    String title,
+    int xp,
+    int coins,
+    bool useCloud,
+  ) {
+    return TangleDialogAction(
+      label: '$title · ${s.progressSummary(levels.levelFor(xp), coins)}',
+      icon: useCloud ? Icons.cloud_rounded : Icons.smartphone_rounded,
+      tone: useCloud ? ButtonTone.sky : ButtonTone.night,
+      onPressed: () {
+        Navigator.of(context).pop();
+        unawaited(services.resolveSaveConflict(useCloud: useCloud));
+      },
     );
   }
 
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (BuildContext context) => AlertDialog(
-      title: Text(s.saveConflictTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(s.saveConflictBody),
-          option(
-            s.cloudProgress,
-            conflict.cloud.xp,
-            conflict.cloud.coins,
-            true,
-          ),
-          option(
-            s.deviceProgress,
-            conflict.local.xp,
-            conflict.local.coins,
-            false,
-          ),
-        ],
-      ),
+  await showTangleDialog<void>(
+    context,
+    dismissible: false,
+    builder: (BuildContext context) => TangleDialog(
+      icon: Icons.sync_problem_rounded,
+      color: TangleColors.sky,
+      title: s.saveConflictTitle,
+      message: s.saveConflictBody,
+      actions: <TangleDialogAction>[
+        option(
+          context,
+          s.cloudProgress,
+          conflict.cloud.xp,
+          conflict.cloud.coins,
+          true,
+        ),
+        option(
+          context,
+          s.deviceProgress,
+          conflict.local.xp,
+          conflict.local.coins,
+          false,
+        ),
+      ],
     ),
   );
 }
