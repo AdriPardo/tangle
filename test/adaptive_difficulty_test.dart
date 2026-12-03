@@ -194,6 +194,32 @@ void main() {
       expect(pace.adaptive, isTrue);
       expect(pace.startPace, lessThan(1));
       expect(pace.headStartSeconds, 0);
+      expect(pace.startSpeed, 1);
+    });
+
+    test('a strong player starts with faster belts', () {
+      PaceConfig paceAt(double rating) => model.paceFor(
+        const PlayerSave.initial().copyWith(skillRating: rating),
+      );
+      expect(paceAt(80).startSpeed, 1);
+      expect(paceAt(150).startSpeed, closeTo(1.1, 1e-9));
+      expect(paceAt(400).startSpeed, closeTo(1.3, 1e-9));
+
+      Round roundWith(PaceConfig pace) => Round(
+        config: RoundConfig(pace: pace),
+        random: Random(1),
+      )..begin();
+      final Round normal = roundWith(paceAt(80));
+      final Round fast = roundWith(paceAt(400));
+      expect(fast.beltSpeed / normal.beltSpeed, greaterThan(1.3));
+    });
+
+    test('a mercy round never starts with faster belts', () {
+      final PlayerSave save = const PlayerSave.initial().copyWith(
+        skillRating: 300,
+        toughRounds: 2,
+      );
+      expect(model.paceFor(save).startSpeed, 1);
     });
 
     test('a strong rating starts faster and skips the opening', () {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/round_result.dart';
@@ -10,8 +12,10 @@ import 'package:tangle/rules/round_result.dart';
 ///
 /// - A new or struggling player starts slower (pace 0.8) and the schedule
 ///   adapts gently.
-/// - A strong player starts faster (up to pace 1.3) and skips up to 20 s of
-///   the slow opening.
+/// - A strong player starts faster: the schedule runs up to pace 1.3, skips
+///   up to 20 s of the slow opening, and the belts run up to 30 % faster
+///   from the first second (35 % when on a hot streak). A new player, with
+///   no rounds yet, always starts at normal speed.
 /// - After two short rounds in a row the next one is a mercy round: slower,
 ///   no head start, longer breathers after a mistake.
 /// - After three rounds in a row well past the rating, the next one starts a
@@ -46,6 +50,12 @@ class SkillModel {
       <double>[260, 1.3],
     ]);
     double head = ((rating - 100) * 0.2).clamp(0, 20).toDouble();
+    double speed = _lerpPoints(rating, const <List<double>>[
+      <double>[100, 1.0],
+      <double>[150, 1.1],
+      <double>[200, 1.2],
+      <double>[260, 1.3],
+    ]);
     if (isMercy(save)) {
       return PaceConfig(
         adaptive: true,
@@ -58,8 +68,14 @@ class SkillModel {
     if (isHot(save)) {
       start += 0.1;
       head = (head + 5).clamp(0, 24).toDouble();
+      speed = math.min(1.35, speed + 0.05);
     }
-    return PaceConfig(adaptive: true, startPace: start, headStartSeconds: head);
+    return PaceConfig(
+      adaptive: true,
+      startPace: start,
+      headStartSeconds: head,
+      startSpeed: speed,
+    );
   }
 
   /// Folds an endless round into the profile. Other modes are ignored, so the

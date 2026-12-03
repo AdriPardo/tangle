@@ -127,7 +127,10 @@ class Round {
   /// Speed of lane 0 right now, including slow motion.
   double get beltSpeed {
     final double scheduled =
-        _difficulty.beltSpeed * speedMultiplier * _pace.speedFactor;
+        _difficulty.beltSpeed *
+        speedMultiplier *
+        _pace.config.startSpeed *
+        _pace.speedFactor;
     if (!slowMotionActive) {
       return scheduled;
     }
