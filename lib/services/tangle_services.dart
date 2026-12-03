@@ -99,9 +99,52 @@ class TangleServices {
     );
     haptics.enabled = progress.save.hapticsOn;
     await _applyConsent();
-    if (online.available) {
+    if (rankingsOptedIn && online.available) {
       unawaited(startOnline());
     }
+  }
+
+  /// True only after the player joins leagues and rankings.
+  bool get rankingsOptedIn =>
+      progress.save.rankingsConsent == RankingsConsent.granted;
+
+  /// True when this build can talk to the rankings backend.
+  bool get rankingsAvailable => online.available;
+
+  /// Stores the rankings choice. Joining is what first contacts the server.
+  Future<void> setRankingsConsent(bool granted) async {
+    progress.setRankingsConsent(granted);
+    if (granted) {
+      if (online.available) {
+        await startOnline();
+      }
+    } else {
+      await stopOnline();
+    }
+  }
+
+  /// Stops uploads and round reports. Does not call the server.
+  Future<void> stopOnline() async {
+    _uploadTimer?.cancel();
+    if (_watchingSave) {
+      progress.removeListener(_scheduleUpload);
+      _watchingSave = false;
+    }
+    await online.stop();
+  }
+
+  /// Deletes the server copy after the player has left. Explicit, so this
+  /// call is allowed to contact the server.
+  Future<bool> deleteOnlineData() async {
+    if (!online.available) {
+      return false;
+    }
+    final bool deleted = await online.deleteAccount(startFresh: false);
+    await stopOnline();
+    if (deleted) {
+      progress.forgetOnlineData();
+    }
+    return deleted;
   }
 
   /// Signs in (anonymously at first) and pulls the account's progress.
@@ -133,12 +176,22 @@ class TangleServices {
     }
   }
 
+  /// Rankings opt-in is this phone's choice. A cloud profile must not clear it.
+  PlayerSave _keepRankingsChoice(PlayerSave incoming) {
+    return incoming.copyWith(
+      rankingsConsent: progress.save.rankingsConsent,
+      rankingsEverOn:
+          progress.save.rankingsEverOn || incoming.rankingsEverOn,
+    );
+  }
+
   void _applyCloud(CloudSave cloud) {
-    final save = cloud.decode();
-    if (save == null) {
+    final PlayerSave? incoming = cloud.decode();
+    if (incoming == null) {
       return;
     }
-    _lastUploaded = cloud.data;
+    final PlayerSave save = _keepRankingsChoice(incoming);
+    _lastUploaded = save.encode();
     progress.replaceSave(save);
     audio.applySaved(music: save.musicVolume, effects: save.effectsVolume);
     haptics.enabled = save.hapticsOn;
@@ -152,7 +205,7 @@ class TangleServices {
       return;
     }
     if (useCloud) {
-      progress.replaceSave(conflict.cloud);
+      progress.replaceSave(_keepRankingsChoice(conflict.cloud));
       audio.applySaved(
         music: conflict.cloud.musicVolume,
         effects: conflict.cloud.effectsVolume,
@@ -164,6 +217,9 @@ class TangleServices {
 
   /// Signs in with Google or Apple and keeps the progress safe.
   Future<LinkOutcome> signIn(AccountProvider provider) async {
+    if (!rankingsOptedIn) {
+      return LinkOutcome.failed;
+    }
     final LinkOutcome outcome = await online.signIn(provider);
     switch (outcome) {
       case LinkOutcome.linked:
@@ -180,6 +236,9 @@ class TangleServices {
 
   /// Pays a finished league week into the save. Returns the coins added.
   Future<int> claimLeagueResult(LeagueResult result) async {
+    if (!rankingsOptedIn) {
+      return 0;
+    }
     final int coins = await online.claim(result);
     progress.addCoins(coins);
     return coins;
@@ -198,7 +257,7 @@ class TangleServices {
   /// Writes the progress to the account now, unless it has not changed.
   Future<void> uploadSaveNow() async {
     _uploadTimer?.cancel();
-    if (saveConflict.value != null) {
+    if (!rankingsOptedIn || saveConflict.value != null) {
       return;
     }
     final String encoded = progress.save.encode();
@@ -240,7 +299,9 @@ class TangleServices {
   void noteRoundStarted({String mode = 'endless'}) {
     adSession.noteRoundStarted();
     progress.noteRoundStart();
-    online.roundStarted(mode);
+    if (rankingsOptedIn) {
+      online.roundStarted(mode);
+    }
     analytics.track(
       AnalyticsEvent(name: AnalyticsEvent.gameStarted, mode: mode),
     );
@@ -249,7 +310,9 @@ class TangleServices {
   void noteRoundFinished(RoundSettlement settlement) {
     adSession.noteRoundFinished();
     final result = settlement.result;
-    unawaited(online.roundFinished(result, localDay: progress.today));
+    if (rankingsOptedIn) {
+      unawaited(online.roundFinished(result, localDay: progress.today));
+    }
     analytics.track(
       AnalyticsEvent(
         name: AnalyticsEvent.gameFinished,

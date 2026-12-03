@@ -541,6 +541,28 @@ class Strings {
 
   // Online: rankings, leagues and the account.
   String get rankings => _t('Leagues & ranking', 'Ligas y ranking');
+  String get rankingsConsentBody => _t(
+    'Your score and a public player name will be sent to the rankings. '
+        'You can leave and delete your data at any time.',
+    'Tu puntuación y un nombre público se enviarán a los rankings. '
+        'Puedes salir y borrar tus datos cuando quieras.',
+  );
+  String get rankingsJoin => _t('Join', 'Participar');
+  String get notNow => _t('Not now', 'Ahora no');
+  String get rankingsOff => _t(
+    'Rankings are off. Your rounds stay on this device.',
+    'Los rankings están apagados. Tus rondas se quedan en este dispositivo.',
+  );
+  String get deleteOnlineData => _t(
+    'Delete my online data',
+    'Eliminar mis datos online',
+  );
+  String get deleteOnlineDataWarning => _t(
+    'This removes your rankings, your league place, and the cloud copy. '
+        'It cannot be undone.',
+    'Esto borra tus rankings, tu puesto en la liga y la copia en la nube. '
+        'No se puede deshacer.',
+  );
   String get leagueTab => _t('League', 'Liga');
   String get weekTab => _t('Week', 'Semana');
   String get allTimeTab => _t('All time', 'Siempre');

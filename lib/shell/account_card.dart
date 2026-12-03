@@ -9,6 +9,30 @@ import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
+/// Explains what joining the rankings sends. True when the player joins.
+Future<bool> showRankingsConsentDialog(BuildContext context) async {
+  final Strings s = Strings.of(context);
+  final bool? join = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (BuildContext context) => AlertDialog(
+      title: Text(s.rankings),
+      content: Text(s.rankingsConsentBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(s.notNow),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(s.rankingsJoin),
+        ),
+      ],
+    ),
+  );
+  return join == true;
+}
+
 /// Player name, Google and Apple sign-in, sign out, and account deletion.
 class AccountCard extends StatelessWidget {
   const AccountCard({required this.services, super.key});
@@ -18,7 +42,10 @@ class AccountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: services.online,
+      listenable: Listenable.merge(<Listenable>[
+        services.online,
+        services.progress,
+      ]),
       builder: (BuildContext context, Widget? child) => _build(context),
     );
   }
@@ -33,8 +60,53 @@ class AccountCard extends StatelessWidget {
       fontWeight: FontWeight.w700,
       height: 1.35,
     );
+    final Widget rankingsSwitch = Switch(
+      value: services.rankingsOptedIn,
+      onChanged: (bool on) => unawaited(_setRankings(context, on)),
+    );
+    if (!services.rankingsOptedIn) {
+      return TangleCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.emoji_events_rounded, color: TangleColors.sun),
+                const SizedBox(width: 8),
+                Expanded(child: Text(s.rankings, style: body)),
+                rankingsSwitch,
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              services.progress.save.rankingsEverOn
+                  ? s.rankingsConsentBody
+                  : s.rankingsOff,
+              style: body,
+            ),
+            if (services.progress.save.rankingsEverOn) ...<Widget>[
+              const SizedBox(height: 8),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: TangleColors.coral,
+                ),
+                onPressed: () => unawaited(_deleteOnline(context)),
+                child: Text(s.deleteOnlineData),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     if (account == null) {
-      return TangleCard(child: Text(s.offlineRankings, style: body));
+      return TangleCard(
+        child: Row(
+          children: <Widget>[
+            Expanded(child: Text(s.offlineRankings, style: body)),
+            rankingsSwitch,
+          ],
+        ),
+      );
     }
     final String providerName =
         account.providers.contains(AccountProvider.apple) ? 'Apple' : 'Google';
@@ -49,6 +121,13 @@ class AccountCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(child: Text(s.rankings, style: body)),
+              rankingsSwitch,
+            ],
+          ),
+          const SizedBox(height: 8),
           Row(
             children: <Widget>[
               const Icon(Icons.person_rounded, color: TangleColors.sun),
@@ -120,6 +199,30 @@ class AccountCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _setRankings(BuildContext context, bool on) async {
+    if (on && !await showRankingsConsentDialog(context)) {
+      return;
+    }
+    await services.setRankingsConsent(on);
+  }
+
+  Future<void> _deleteOnline(BuildContext context) async {
+    final Strings s = Strings.of(context);
+    final bool? ok = await _confirm(
+      context,
+      s.deleteOnlineData,
+      s.deleteOnlineDataWarning,
+      destructive: true,
+    );
+    if (ok != true) {
+      return;
+    }
+    final bool deleted = await services.deleteOnlineData();
+    if (context.mounted) {
+      _toast(context, deleted ? s.accountDeleted : s.somethingFailed);
+    }
   }
 
   void _toast(BuildContext context, String text) {

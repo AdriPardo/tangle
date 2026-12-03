@@ -26,6 +26,9 @@ abstract class OnlineService extends ChangeNotifier {
   /// Signs in (anonymously the first time). Safe to call more than once.
   Future<void> start();
 
+  /// Drops the local session without contacting the server.
+  Future<void> stop();
+
   /// Asks the server for a run token, so the round can count.
   void roundStarted(String mode);
 
@@ -51,9 +54,11 @@ abstract class OnlineService extends ChangeNotifier {
   /// Back to a fresh anonymous player. Local progress stays on the phone.
   Future<void> signOut();
 
-  /// Deletes the account and its server data, then starts a fresh anonymous
-  /// player.
-  Future<bool> deleteAccount();
+  /// Deletes the account and its server data.
+  ///
+  /// When [startFresh] is true, starts another anonymous player. When false,
+  /// leaves the session signed out.
+  Future<bool> deleteAccount({bool startFresh = true});
 
   Future<CloudSave?> fetchCloudSave();
 
@@ -76,6 +81,9 @@ class OfflineService extends OnlineService {
 
   @override
   Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
 
   @override
   void roundStarted(String mode) {}
@@ -110,7 +118,7 @@ class OfflineService extends OnlineService {
   Future<void> signOut() async {}
 
   @override
-  Future<bool> deleteAccount() async => false;
+  Future<bool> deleteAccount({bool startFresh = true}) async => false;
 
   @override
   Future<CloudSave?> fetchCloudSave() async => null;

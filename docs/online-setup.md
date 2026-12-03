@@ -23,8 +23,10 @@ Proyecto: `tangle-75a6f` (el mismo de la analítica).
   la semana: sube el 20 % de arriba, baja 1 de cada 6 de abajo (si el grupo
   tiene al menos 10) y deja una recompensa de monedas (de 30 a 1.650 según
   puesto y división) que el jugador cobra en la pestaña Liga.
-- **Cuenta**: al abrir el juego se crea una cuenta anónima. En Ajustes →
-  Cuenta se puede vincular con Google o Apple sin perder nada. Si esa cuenta
+- **Cuenta**: no se crea nada online hasta que el jugador acepta en
+  «Ligas y ranking» o con el interruptor de Ajustes → Cuenta. Entonces se
+  crea una cuenta anónima. Ahí se puede vincular con Google o Apple sin
+  perder nada. Si esa cuenta
   ya tenía progreso de otro móvil, el juego pregunta cuál conservar. El
   progreso vinculado se sube a la nube 15 s después de cada cambio. También
   hay «Cerrar sesión» y «Eliminar cuenta» (Apple lo exige).

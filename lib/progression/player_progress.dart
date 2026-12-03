@@ -308,6 +308,24 @@ class PlayerProgress extends ChangeNotifier {
   /// Pace of the next endless round, from the player's recent rounds.
   PaceConfig paceForNextRound() => skill.paceFor(save);
 
+  void setRankingsConsent(bool granted) {
+    save = save.copyWith(
+      rankingsConsent: granted
+          ? RankingsConsent.granted
+          : RankingsConsent.denied,
+      rankingsEverOn: granted || save.rankingsEverOn,
+    );
+    _persist();
+    notifyListeners();
+  }
+
+  /// The server copy is gone, so the delete offer can hide.
+  void forgetOnlineData() {
+    save = save.copyWith(rankingsEverOn: false);
+    _persist();
+    notifyListeners();
+  }
+
   void setAnalyticsConsent(bool granted) {
     save = save.copyWith(
       analyticsConsent: granted

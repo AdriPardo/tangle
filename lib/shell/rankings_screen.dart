@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/online/calendar.dart';
 import 'package:tangle/online/online_models.dart';
+import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/services/audio.dart';
+import 'package:tangle/shell/account_card.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
@@ -24,12 +26,94 @@ const List<Color> divisionColors = <Color>[
 ];
 
 /// This week's league group and the three global boards.
-class RankingsScreen extends StatelessWidget {
+class RankingsScreen extends StatefulWidget {
   const RankingsScreen({super.key});
+
+  @override
+  State<RankingsScreen> createState() => _RankingsScreenState();
+}
+
+class _RankingsScreenState extends State<RankingsScreen> {
+  var _asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) {
+      return;
+    }
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_askIfNeeded());
+    });
+  }
+
+  Future<void> _askIfNeeded() async {
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (!mounted || services == null || !services.rankingsAvailable) {
+      return;
+    }
+    if (services.progress.save.rankingsConsent != RankingsConsent.unasked) {
+      return;
+    }
+    final bool join = await showRankingsConsentDialog(context);
+    if (!mounted) {
+      return;
+    }
+    await services.setRankingsConsent(join);
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final Strings s = Strings.of(context);
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (services != null &&
+        services.rankingsAvailable &&
+        !services.rankingsOptedIn) {
+      return TanglePage(
+        title: s.rankings,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: <Widget>[
+            TangleCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    s.rankingsConsentBody,
+                    style: const TextStyle(
+                      color: TangleColors.cream,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ChunkyButton(
+                    label: s.rankingsJoin,
+                    icon: Icons.emoji_events_rounded,
+                    tone: ButtonTone.sun,
+                    height: 48,
+                    fontSize: 16,
+                    onPressed: () async {
+                      if (await showRankingsConsentDialog(context)) {
+                        await services.setRankingsConsent(true);
+                        if (context.mounted) {
+                          setState(() {});
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return TanglePage(
       title: s.rankings,
       child: DefaultTabController(

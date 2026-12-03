@@ -20,6 +20,25 @@ enum AnalyticsConsent {
   }
 }
 
+/// Whether the player joined leagues and rankings.
+///
+/// Separate from [AnalyticsConsent]. Nothing is sent to Auth, App Check,
+/// Firestore, or Functions while this is [unasked] or [denied].
+enum RankingsConsent {
+  unasked,
+  granted,
+  denied;
+
+  static RankingsConsent parse(Object? raw) {
+    for (final RankingsConsent value in values) {
+      if (value.name == raw) {
+        return value;
+      }
+    }
+    return unasked;
+  }
+}
+
 /// Versioned local profile.
 ///
 /// Version 1 stored the original field set. Version 2 adds audio levels, the
@@ -63,6 +82,8 @@ class PlayerSave {
     this.bestCombo = 0,
     this.levelRewardsClaimed = 1,
     this.analyticsConsent = AnalyticsConsent.unasked,
+    this.rankingsConsent = RankingsConsent.unasked,
+    this.rankingsEverOn = false,
     this.skillRating = 0,
     this.toughRounds = 0,
     this.hotRounds = 0,
@@ -108,6 +129,8 @@ class PlayerSave {
       bestCombo = 0,
       levelRewardsClaimed = 1,
       analyticsConsent = AnalyticsConsent.unasked,
+      rankingsConsent = RankingsConsent.unasked,
+      rankingsEverOn = false,
       skillRating = 0,
       toughRounds = 0,
       hotRounds = 0,
@@ -166,6 +189,14 @@ class PlayerSave {
   /// Whether the player allowed anonymous usage statistics. Nothing is sent
   /// while this is [AnalyticsConsent.unasked] or [AnalyticsConsent.denied].
   final AnalyticsConsent analyticsConsent;
+
+  /// Whether the player joined leagues and rankings. Online calls stay off
+  /// until this is [RankingsConsent.granted].
+  final RankingsConsent rankingsConsent;
+
+  /// True after the player has joined once, so leaving can offer to delete
+  /// the data that was already sent.
+  final bool rankingsEverOn;
 
   /// Typical seconds of difficulty schedule this player reaches in an endless
   /// round (a moving average). 0 before the first round.
@@ -234,6 +265,8 @@ class PlayerSave {
     int? bestCombo,
     int? levelRewardsClaimed,
     AnalyticsConsent? analyticsConsent,
+    RankingsConsent? rankingsConsent,
+    bool? rankingsEverOn,
     double? skillRating,
     int? toughRounds,
     int? hotRounds,
@@ -279,6 +312,8 @@ class PlayerSave {
       bestCombo: bestCombo ?? this.bestCombo,
       levelRewardsClaimed: levelRewardsClaimed ?? this.levelRewardsClaimed,
       analyticsConsent: analyticsConsent ?? this.analyticsConsent,
+      rankingsConsent: rankingsConsent ?? this.rankingsConsent,
+      rankingsEverOn: rankingsEverOn ?? this.rankingsEverOn,
       skillRating: skillRating ?? this.skillRating,
       toughRounds: toughRounds ?? this.toughRounds,
       hotRounds: hotRounds ?? this.hotRounds,
@@ -325,6 +360,8 @@ class PlayerSave {
       'bestCombo': bestCombo,
       'levelRewardsClaimed': levelRewardsClaimed,
       'analyticsConsent': analyticsConsent.name,
+      'rankingsConsent': rankingsConsent.name,
+      'rankingsEverOn': rankingsEverOn,
       'skillRating': skillRating,
       'toughRounds': toughRounds,
       'hotRounds': hotRounds,
@@ -431,6 +468,8 @@ class PlayerSave {
         fallback: 1,
       ),
       analyticsConsent: AnalyticsConsent.parse(json['analyticsConsent']),
+      rankingsConsent: RankingsConsent.parse(json['rankingsConsent']),
+      rankingsEverOn: json['rankingsEverOn'] == true,
       skillRating: _nonNegativeDouble(json, 'skillRating'),
       toughRounds: _nonNegativeInt(json, 'toughRounds'),
       hotRounds: _nonNegativeInt(json, 'hotRounds'),

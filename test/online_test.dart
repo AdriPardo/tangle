@@ -51,8 +51,17 @@ class FakeOnline extends OnlineService {
     AccountProvider.apple,
   };
 
+  int starts = 0;
+  int leagueLoads = 0;
+  int deletes = 0;
+
   @override
-  Future<void> start() async {}
+  Future<void> start() async {
+    starts++;
+  }
+
+  @override
+  Future<void> stop() async {}
 
   @override
   void roundStarted(String mode) => started.add(mode);
@@ -71,7 +80,10 @@ class FakeOnline extends OnlineService {
       boardView;
 
   @override
-  Future<LeagueView?> league() async => leagueView;
+  Future<LeagueView?> league() async {
+    leagueLoads++;
+    return leagueView;
+  }
 
   @override
   Future<LeagueResult?> pendingResult() async => result;
@@ -99,7 +111,10 @@ class FakeOnline extends OnlineService {
   }
 
   @override
-  Future<bool> deleteAccount() async => true;
+  Future<bool> deleteAccount({bool startFresh = true}) async {
+    deletes++;
+    return true;
+  }
 
   @override
   Future<CloudSave?> fetchCloudSave() async => cloud;
@@ -269,11 +284,47 @@ void main() {
           trackSession: false,
         );
 
-    test('rounds go to the backend', () {
+    test('nothing online runs before the player opts in', () async {
       final FakeOnline online = FakeOnline();
       final TangleServices services = build(online);
+      await services.attachPlatformSave();
+      services.noteRoundStarted(mode: 'daily');
+      services.noteRoundFinished(
+        const RoundSettlement(
+          result: RoundResult(
+            score: 10,
+            bestCombo: 1,
+            bestCleanStreak: 1,
+            mistakes: 0,
+            objectsSorted: 1,
+            durationSeconds: 2,
+            difficultyStep: 0,
+            scoreMarks: <ScoreMark>[],
+            gameOver: true,
+            mode: 'daily',
+          ),
+          roundCoins: 1,
+          challengeIds: <String>[],
+          challengeCoins: 0,
+        ),
+      );
+      expect(online.starts, 0);
+      expect(online.started, isEmpty);
+      expect(online.finished, isEmpty);
+      expect(await services.signIn(AccountProvider.google), LinkOutcome.failed);
+    });
+
+    test('rounds go to the backend only while rankings are on', () async {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = build(online);
+      await services.setRankingsConsent(true);
+      expect(online.starts, 1);
       services.noteRoundStarted(mode: 'daily');
       expect(online.started, <String>['daily']);
+      await services.setRankingsConsent(false);
+      services.noteRoundStarted(mode: 'endless');
+      expect(online.started, <String>['daily']);
+      expect(services.progress.save.rankingsEverOn, isTrue);
     });
 
     test('linking uploads this phone', () async {
@@ -282,6 +333,7 @@ void main() {
         online,
         save: const PlayerSave.initial().copyWith(xp: 50, totalGames: 1),
       );
+      await services.setRankingsConsent(true);
       await services.signIn(AccountProvider.google);
       expect(online.uploads.single.xp, 50);
       await services.uploadSaveNow();
@@ -302,6 +354,7 @@ void main() {
         online,
         save: const PlayerSave.initial().copyWith(xp: 50, totalGames: 1),
       );
+      await services.setRankingsConsent(true);
       await services.signIn(AccountProvider.apple);
       expect(services.saveConflict.value, isNotNull);
       expect(online.uploads, isEmpty);
@@ -323,6 +376,7 @@ void main() {
         linkOutcome: LinkOutcome.switched,
       );
       final TangleServices services = build(online);
+      await services.setRankingsConsent(true);
       await services.signIn(AccountProvider.google);
       expect(services.saveConflict.value, isNull);
       expect(services.progress.save.coins, 120);
@@ -331,6 +385,7 @@ void main() {
     test('claiming a week adds its coins', () async {
       final FakeOnline online = FakeOnline();
       final TangleServices services = build(online);
+      await services.setRankingsConsent(true);
       final int before = services.progress.save.coins;
       final int coins = await services.claimLeagueResult(
         const LeagueResult(
@@ -349,17 +404,23 @@ void main() {
   });
 
   group('screens', () {
+    final PlayerSave rankingsOn = const PlayerSave.initial().copyWith(
+      rankingsConsent: RankingsConsent.granted,
+      rankingsEverOn: true,
+    );
+
     Future<TangleServices> pump(
       WidgetTester tester,
       FakeOnline online,
-      Widget screen,
-    ) async {
+      Widget screen, {
+      PlayerSave? save,
+    }) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final TangleServices services = TangleServices(
-        progress: PlayerProgress(),
+        progress: PlayerProgress(initial: save),
         analytics: const NoOpAnalytics(),
         online: online,
         trackSession: false,
@@ -419,6 +480,7 @@ void main() {
         tester,
         online,
         const RankingsScreen(),
+        save: rankingsOn,
       );
 
       expect(find.text('Liga Oro'), findsOneWidget);
@@ -453,7 +515,7 @@ void main() {
             isMe: true,
           ),
         );
-      await pump(tester, online, const RankingsScreen());
+      await pump(tester, online, const RankingsScreen(), save: rankingsOn);
       expect(find.text(Strings.spanish.leagueNotJoined), findsOneWidget);
 
       await tester.tap(find.text('Semana'));
@@ -465,8 +527,36 @@ void main() {
 
     testWidgets('no backend shows the offline card', (tester) async {
       final FakeOnline online = FakeOnline();
-      await pump(tester, online, const RankingsScreen());
+      await pump(tester, online, const RankingsScreen(), save: rankingsOn);
       expect(find.text(Strings.spanish.offlineRankings), findsOneWidget);
+    });
+
+    testWidgets('opening rankings asks before any online call', (tester) async {
+      final FakeOnline online = FakeOnline()
+        ..leagueView = LeagueView(
+          division: Division.bronze,
+          members: const <BoardEntry>[],
+          weekEndsAt: DateTime.now().add(const Duration(days: 1)),
+          promoteCount: 0,
+          demoteCount: 0,
+        );
+      final TangleServices services = await pump(
+        tester,
+        online,
+        const RankingsScreen(),
+      );
+      expect(find.text('Ahora no'), findsOneWidget);
+      expect(online.starts, 0);
+      expect(online.leagueLoads, 0);
+      await tester.tap(find.text('Ahora no'));
+      await tester.pumpAndSettle();
+      expect(online.starts, 0);
+      expect(online.leagueLoads, 0);
+      expect(
+        services.progress.save.rankingsConsent,
+        RankingsConsent.denied,
+      );
+      expect(services.progress.save.rankingsEverOn, isFalse);
     });
 
     testWidgets('account card offers sign-in to guests', (tester) async {
@@ -475,6 +565,7 @@ void main() {
         tester,
         online,
         const Scaffold(body: SizedBox()),
+        save: rankingsOn,
       );
       await tester.pumpWidget(
         TangleScope(

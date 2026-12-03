@@ -32,7 +32,7 @@ import {
   type Member,
 } from './rules/leagues';
 import { checkName, defaultName } from './rules/names';
-import { judgeReport, parseReport, ReportError } from './rules/scoring';
+import { judgeReport, LIMITS, parseReport, ReportError } from './rules/scoring';
 
 initializeApp();
 const db = getFirestore();
@@ -123,8 +123,9 @@ export const startRun = onCall(async (request) => {
       mode,
       startedAt: now,
       used: false,
-      // Firestore TTL policy on `runs.expireAt` removes old tokens.
-      expireAt: Timestamp.fromMillis(now.toMillis() + 24 * 60 * 60 * 1000),
+      // Same lifetime as LIMITS.maxRunAgeSeconds. The Firestore TTL policy
+      // on `runs.expireAt` deletes the token after that.
+      expireAt: Timestamp.fromMillis(now.toMillis() + LIMITS.maxRunAgeSeconds * 1000),
     });
   });
   return { runId: run.id };
@@ -332,12 +333,14 @@ export const claimLeagueResult = onCall(async (request) => {
 export const deleteAccount = onCall(async (request) => {
   const uid = requireUser(request);
   const writer = db.bulkWriter();
-  const [entries, members] = await Promise.all([
+  const [entries, members, flagged] = await Promise.all([
     db.collectionGroup('entries').where('uid', '==', uid).get(),
     db.collectionGroup('members').where('uid', '==', uid).get(),
+    db.collection('flags').where('uid', '==', uid).get(),
   ]);
   entries.docs.forEach((doc) => writer.delete(doc.ref));
   members.docs.forEach((doc) => writer.delete(doc.ref));
+  flagged.docs.forEach((doc) => writer.delete(doc.ref));
   writer.delete(db.collection('saves').doc(uid));
   await writer.close();
   await db.recursiveDelete(players().doc(uid));

@@ -69,6 +69,16 @@ class FirebaseOnlineService extends OnlineService {
   }
 
   @override
+  Future<void> stop() async {
+    await _userChanges?.cancel();
+    _userChanges = null;
+    _starting = null;
+    _runToken = null;
+    _account = null;
+    _setStatus(OnlineStatus.off);
+  }
+
+  @override
   Future<void> start() => _starting ??= _start().catchError((Object error) {
     _starting = null;
     _setStatus(OnlineStatus.failed);
@@ -487,14 +497,37 @@ class FirebaseOnlineService extends OnlineService {
   }
 
   @override
-  Future<bool> deleteAccount() async {
+  Future<bool> deleteAccount({bool startFresh = true}) async {
     try {
+      if (!await _ready()) {
+        return false;
+      }
       await _call('deleteAccount');
+      if (_googleReady) {
+        await GoogleSignIn.instance.signOut();
+      }
+      await _auth.signOut();
     } on Object catch (error) {
       debugPrint('delete failed: $error');
       return false;
     }
-    await signOut();
+    _account = null;
+    _starting = null;
+    _runToken = null;
+    if (!startFresh) {
+      await _userChanges?.cancel();
+      _userChanges = null;
+      _setStatus(OnlineStatus.off);
+      return true;
+    }
+    try {
+      await _auth.signInAnonymously();
+      await _refreshAccount(_auth.currentUser);
+      _setStatus(OnlineStatus.ready);
+    } on Object catch (error) {
+      debugPrint('fresh sign-in failed: $error');
+      _setStatus(OnlineStatus.failed);
+    }
     return true;
   }
 
