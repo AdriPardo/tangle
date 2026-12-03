@@ -214,6 +214,20 @@ const Map<String, ThemeColors> themeColors = <String, ThemeColors>{
     Color(0xFF73591C),
     Color(0xFFFFD54A),
   ),
+  CosmeticIds.themeObsidian: ThemeColors(
+    Color(0xFF120E18),
+    Color(0xFF050307),
+    Color(0xFF1D1726),
+    Color(0xFF2A2136),
+    Color(0xFF9B6BFF),
+  ),
+  CosmeticIds.themePrism: ThemeColors(
+    Color(0xFF16213A),
+    Color(0xFF0A0F1E),
+    Color(0xFF1F2E52),
+    Color(0xFF2A3D6B),
+    Color(0xFFFF7AD9),
+  ),
 };
 
 /// Maps saved cosmetic ids onto draw data. Unknown ids use the classic look.

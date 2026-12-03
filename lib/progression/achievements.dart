@@ -89,67 +89,67 @@ class AchievementDefinition {
 
 const List<int> defaultTierRewards = <int>[50, 100, 200, 400, 800];
 
-/// Long-term goals. Targets are sized for weeks to months of casual play.
+/// Long-term goals. Tier V is meant to take months of dedicated play.
 const List<AchievementDefinition> achievementCatalog = <AchievementDefinition>[
   AchievementDefinition(
     id: 'sorted',
     stat: LifetimeStat.sorted,
-    targets: <int>[100, 500, 2000, 6000, 15000],
+    targets: <int>[1000, 5000, 20000, 60000, 150000],
   ),
   AchievementDefinition(
     id: 'perfects',
     stat: LifetimeStat.perfects,
-    targets: <int>[25, 150, 500, 1500, 4000],
+    targets: <int>[250, 1500, 6000, 20000, 50000],
   ),
   AchievementDefinition(
     id: 'fevers',
     stat: LifetimeStat.fevers,
-    targets: <int>[5, 25, 80, 200, 500],
+    targets: <int>[25, 150, 500, 1500, 4000],
   ),
   AchievementDefinition(
     id: 'bombs',
     stat: LifetimeStat.bombsDodged,
-    targets: <int>[10, 50, 150, 400, 1000],
+    targets: <int>[50, 300, 1000, 3000, 8000],
   ),
   AchievementDefinition(
     id: 'rounds',
     stat: LifetimeStat.rounds,
-    targets: <int>[10, 50, 150, 400, 1000],
+    targets: <int>[25, 150, 500, 1500, 4000],
   ),
   AchievementDefinition(
     id: 'missions',
     stat: LifetimeStat.missions,
-    targets: <int>[5, 25, 75, 200, 500],
+    targets: <int>[10, 50, 150, 400, 1000],
   ),
   AchievementDefinition(
     id: 'daily_runs',
     stat: LifetimeStat.dailyRuns,
-    targets: <int>[3, 10, 30, 75, 150],
+    targets: <int>[7, 30, 90, 180, 365],
   ),
   AchievementDefinition(
     id: 'streak',
     stat: LifetimeStat.bestStreak,
-    targets: <int>[3, 7, 14, 30, 60],
+    targets: <int>[7, 14, 30, 60, 120],
   ),
   AchievementDefinition(
     id: 'looks',
     stat: LifetimeStat.looksOwned,
-    targets: <int>[6, 10, 16, 22, 30],
+    targets: <int>[8, 14, 20, 26, 33],
   ),
   AchievementDefinition(
     id: 'score',
     stat: LifetimeStat.bestScore,
-    targets: <int>[500, 1500, 3000, 6000, 10000],
+    targets: <int>[5000, 15000, 40000, 80000, 150000],
   ),
   AchievementDefinition(
     id: 'combo',
     stat: LifetimeStat.bestCombo,
-    targets: <int>[10, 25, 50, 80, 120],
+    targets: <int>[30, 75, 150, 300, 500],
   ),
   AchievementDefinition(
     id: 'coins',
     stat: LifetimeStat.coinsEarned,
-    targets: <int>[500, 2500, 8000, 20000, 50000],
+    targets: <int>[1000, 5000, 15000, 40000, 100000],
   ),
 ];
 

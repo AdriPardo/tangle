@@ -168,7 +168,7 @@ class SettingsScreen extends StatelessWidget {
                 stat(s.bestCombo, '${save.bestCombo}'),
                 stat(
                   s.challengesDone,
-                  '${save.completedChallenges.length} / ${challengeCatalog.length}',
+                  '${save.completedChallenges.where((String id) => challengeById(id) != null).length} / ${challengeCatalog.length}',
                 ),
               ],
             ),

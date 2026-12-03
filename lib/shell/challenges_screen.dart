@@ -166,7 +166,8 @@ class _AchievementCard extends StatelessWidget {
           ),
           if (nextTitle != null && cosmeticById(nextTitle) != null)
             Text(
-              '${s.newTitle}: ${s.cosmeticName(cosmeticById(nextTitle)!)}',
+              '${cosmeticById(nextTitle)!.slot == CosmeticSlot.title ? s.newTitle : s.exclusiveReward}: '
+              '${s.cosmeticName(cosmeticById(nextTitle)!)}',
               style: const TextStyle(
                 color: TangleColors.grape,
                 fontSize: 12,
@@ -232,7 +233,11 @@ class _ChallengesTab extends StatelessWidget {
     final completed =
         TangleScope.watch(context)?.progress.save.completedChallenges ??
         const <String>[];
-    final Set<String> done = Set<String>.of(completed);
+    // Ids of retired, easier challenges do not count.
+    final Set<String> done = <String>{
+      for (final String id in completed)
+        if (challengeById(id) != null) id,
+    };
 
     return Column(
       children: <Widget>[
