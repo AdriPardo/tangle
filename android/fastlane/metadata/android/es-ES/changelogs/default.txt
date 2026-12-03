@@ -1,0 +1,1 @@
+Primera versión. Clasifica colores en hasta cuatro cintas. Logros, títulos y misiones semanales se quedan en el dispositivo.
