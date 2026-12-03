@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/online/online_models.dart';
 import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/cosmetics.dart';
@@ -537,6 +538,168 @@ class Strings {
       ),
     };
   }
+
+  // Online: rankings, leagues and the account.
+  String get rankings => _t('Leagues & ranking', 'Ligas y ranking');
+  String get rankingsConsentBody => _t(
+    'Your score and a public player name will be sent to the rankings. '
+        'You can leave and delete your data at any time.',
+    'Tu puntuación y un nombre público se enviarán a los rankings. '
+        'Puedes salir y borrar tus datos cuando quieras.',
+  );
+  String get rankingsJoin => _t('Join', 'Participar');
+  String get notNow => _t('Not now', 'Ahora no');
+  String get rankingsOff => _t(
+    'Rankings are off. Your rounds stay on this device.',
+    'Los rankings están apagados. Tus rondas se quedan en este dispositivo.',
+  );
+  String get deleteOnlineData => _t(
+    'Delete my online data',
+    'Eliminar mis datos online',
+  );
+  String get deleteOnlineDataWarning => _t(
+    'This removes your rankings, your league place, and the cloud copy. '
+        'It cannot be undone.',
+    'Esto borra tus rankings, tu puesto en la liga y la copia en la nube. '
+        'No se puede deshacer.',
+  );
+  String get leagueTab => _t('League', 'Liga');
+  String get weekTab => _t('Week', 'Semana');
+  String get allTimeTab => _t('All time', 'Siempre');
+  String get dailyTab => _t('Daily run', 'Ronda diaria');
+  String divisionName(Division d) => switch (d) {
+    Division.bronze => _t('Bronze', 'Bronce'),
+    Division.silver => _t('Silver', 'Plata'),
+    Division.gold => _t('Gold', 'Oro'),
+    Division.sapphire => _t('Sapphire', 'Zafiro'),
+    Division.ruby => _t('Ruby', 'Rubí'),
+    Division.diamond => _t('Diamond', 'Diamante'),
+  };
+  String leagueTitle(Division d) =>
+      _t('${divisionName(d)} league', 'Liga ${divisionName(d)}');
+  String leagueEndsIn(Duration left) {
+    final int days = left.inDays;
+    final int hours = left.inHours % 24;
+    if (days > 0) {
+      return _t('Ends in ${days}d ${hours}h', 'Termina en ${days}d ${hours}h');
+    }
+    final int minutes = left.inMinutes % 60;
+    return _t(
+      'Ends in ${hours}h ${minutes}m',
+      'Termina en ${hours}h ${minutes}m',
+    );
+  }
+
+  String get leagueNotJoined => _t(
+    'Play a round to join this week\'s league. Your points are the sum of '
+        'every round this week.',
+    'Juega una ronda para entrar en la liga de esta semana. Tus puntos son la '
+        'suma de todas tus rondas de la semana.',
+  );
+  String leagueRules(int up, int down) => _t(
+    'Top $up move up${down > 0 ? ', bottom $down move down' : ''}. '
+        'The week closes Monday 00:00 UTC.',
+    'Los $up primeros suben${down > 0 ? ' y los $down últimos bajan' : ''}. '
+        'La semana cierra el lunes a las 00:00 UTC.',
+  );
+  String get promotionZone => _t('Promotion zone', 'Zona de ascenso');
+  String get demotionZone => _t('Demotion zone', 'Zona de descenso');
+  String get boardEmpty => _t(
+    'No scores yet. Be the first!',
+    'Aún no hay puntuaciones. ¡Sé el primero!',
+  );
+  String get boardYou => _t('You', 'Tú');
+  String get offlineRankings => _t(
+    'Rankings need an internet connection. Your rounds still count for '
+        'missions and coins.',
+    'Los rankings necesitan conexión. Tus rondas siguen contando para '
+        'misiones y monedas.',
+  );
+  String get retry => _t('Retry', 'Reintentar');
+  String weekResultTitle(LeagueOutcome outcome, Division next) =>
+      switch (outcome) {
+        LeagueOutcome.up => _t(
+          'Promoted to ${divisionName(next)}!',
+          '¡Subes a ${divisionName(next)}!',
+        ),
+        LeagueOutcome.down => _t(
+          'Down to ${divisionName(next)}',
+          'Bajas a ${divisionName(next)}',
+        ),
+        LeagueOutcome.stay => _t(
+          'You stay in ${divisionName(next)}',
+          'Sigues en ${divisionName(next)}',
+        ),
+      };
+  String weekResultBody(int rank, int size) => _t(
+    'Last week you finished #$rank of $size.',
+    'La semana pasada quedaste $rankº de $size.',
+  );
+  String claimCoins(int coins) => _t('Claim $coins', 'Cobrar $coins');
+
+  // Account.
+  String get account => _t('Account', 'Cuenta');
+  String get playerName => _t('Player name', 'Nombre de jugador');
+  String get editName => _t('Change name', 'Cambiar nombre');
+  String get save => _t('Save', 'Guardar');
+  String get cancel => _t('Cancel', 'Cancelar');
+  String nameError(String reason) => switch (reason) {
+    'length' => _t('Use 3 to 16 characters.', 'Usa de 3 a 16 caracteres.'),
+    'characters' => _t(
+      'Use letters, numbers, spaces, dots and dashes.',
+      'Usa letras, números, espacios, puntos y guiones.',
+    ),
+    'blocked' => _t('Pick another name.', 'Elige otro nombre.'),
+    _ => _t('No connection. Try again.', 'Sin conexión. Inténtalo otra vez.'),
+  };
+  String get guestAccount => _t(
+    'Playing as a guest. Sign in to keep your progress if you change or '
+        'reset your phone.',
+    'Juegas como invitado. Inicia sesión para no perder tu progreso si '
+        'cambias de móvil o lo restableces.',
+  );
+  String linkedAccount(String provider) => _t(
+    'Signed in with $provider. Your progress is saved in the cloud.',
+    'Sesión iniciada con $provider. Tu progreso se guarda en la nube.',
+  );
+  String get signInGoogle => _t('Continue with Google', 'Continuar con Google');
+  String get signInApple => _t('Continue with Apple', 'Continuar con Apple');
+  String get signInSoon => _t(
+    'Sign-in with Google and Apple is coming soon.',
+    'El inicio de sesión con Google y Apple llegará pronto.',
+  );
+  String get signInFailed => _t(
+    'Could not sign in. Try again.',
+    'No se pudo iniciar sesión. Inténtalo otra vez.',
+  );
+  String get signedIn => _t('Signed in', 'Sesión iniciada');
+  String get signOut => _t('Sign out', 'Cerrar sesión');
+  String get signOutWarning => _t(
+    'Your progress stays on this phone and in your account.',
+    'Tu progreso se queda en este móvil y en tu cuenta.',
+  );
+  String get deleteAccount => _t('Delete account', 'Eliminar cuenta');
+  String get deleteAccountWarning => _t(
+    'This deletes your account, your cloud save and your scores on every '
+        'board. Progress on this phone stays. This cannot be undone.',
+    'Se borrarán tu cuenta, tu progreso en la nube y tus puntuaciones en '
+        'todos los rankings. El progreso de este móvil se queda. No se puede '
+        'deshacer.',
+  );
+  String get accountDeleted => _t('Account deleted', 'Cuenta eliminada');
+  String get somethingFailed =>
+      _t('Something went wrong. Try again.', 'Algo falló. Inténtalo otra vez.');
+  String get saveConflictTitle =>
+      _t('Which progress do you keep?', '¿Qué progreso quieres conservar?');
+  String get saveConflictBody => _t(
+    'This account already has progress saved. The one you do not pick is '
+        'replaced.',
+    'Esta cuenta ya tiene progreso guardado. El que no elijas se sustituye.',
+  );
+  String get cloudProgress => _t('Account', 'Cuenta');
+  String get deviceProgress => _t('This phone', 'Este móvil');
+  String progressSummary(int level, int coins) =>
+      _t('Level $level · $coins coins', 'Nivel $level · $coins monedas');
 }
 
 /// Material and widget localizations for every supported language.

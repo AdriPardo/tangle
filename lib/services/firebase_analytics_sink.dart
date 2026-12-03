@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:tangle/core/firebase_config.dart';
+import 'package:tangle/services/firebase_bootstrap.dart';
 import 'package:tangle/services/analytics.dart';
 
 /// Where consented events go. A seam so tests do not touch Firebase.
@@ -46,9 +47,7 @@ class FirebaseAnalyticsSink implements AnalyticsSink {
   Future<void> start() => _starting ??= _start();
 
   Future<void> _start() async {
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(options: options);
-    }
+    await FirebaseBootstrap.ensure(options);
     final FirebaseAnalytics analytics = FirebaseAnalytics.instance;
     await analytics.setConsent(
       analyticsStorageConsentGranted: true,

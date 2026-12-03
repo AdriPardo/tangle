@@ -1,0 +1,588 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tangle/online/calendar.dart';
+import 'package:tangle/online/online_models.dart';
+import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/services/audio.dart';
+import 'package:tangle/shell/account_card.dart';
+import 'package:tangle/services/tangle_services.dart';
+import 'package:tangle/shell/strings.dart';
+import 'package:tangle/shell/tangle_colors.dart';
+import 'package:tangle/shell/tangle_page.dart';
+import 'package:tangle/shell/tangle_primary_button.dart';
+import 'package:tangle/shell/tangle_scope.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
+
+/// Colors of the league badges, lowest division first.
+const List<Color> divisionColors = <Color>[
+  Color(0xFFCD8B52),
+  Color(0xFFC9D3E8),
+  TangleColors.gold,
+  TangleColors.sky,
+  TangleColors.coral,
+  Color(0xFF8FF3FF),
+];
+
+/// This week's league group and the three global boards.
+class RankingsScreen extends StatefulWidget {
+  const RankingsScreen({super.key});
+
+  @override
+  State<RankingsScreen> createState() => _RankingsScreenState();
+}
+
+class _RankingsScreenState extends State<RankingsScreen> {
+  var _asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) {
+      return;
+    }
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_askIfNeeded());
+    });
+  }
+
+  Future<void> _askIfNeeded() async {
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (!mounted || services == null || !services.rankingsAvailable) {
+      return;
+    }
+    if (services.progress.save.rankingsConsent != RankingsConsent.unasked) {
+      return;
+    }
+    final bool join = await showRankingsConsentDialog(context);
+    if (!mounted) {
+      return;
+    }
+    await services.setRankingsConsent(join);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (services != null &&
+        services.rankingsAvailable &&
+        !services.rankingsOptedIn) {
+      return TanglePage(
+        title: s.rankings,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: <Widget>[
+            TangleCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    s.rankingsConsentBody,
+                    style: const TextStyle(
+                      color: TangleColors.cream,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ChunkyButton(
+                    label: s.rankingsJoin,
+                    icon: Icons.emoji_events_rounded,
+                    tone: ButtonTone.sun,
+                    height: 48,
+                    fontSize: 16,
+                    onPressed: () async {
+                      if (await showRankingsConsentDialog(context)) {
+                        await services.setRankingsConsent(true);
+                        if (context.mounted) {
+                          setState(() {});
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return TanglePage(
+      title: s.rankings,
+      child: DefaultTabController(
+        length: 4,
+        child: Column(
+          children: <Widget>[
+            TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerColor: Colors.transparent,
+              indicatorColor: TangleColors.sun,
+              labelColor: TangleColors.cream,
+              unselectedLabelColor: TangleColors.mist,
+              labelStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+              tabs: <Widget>[
+                Tab(text: s.leagueTab),
+                Tab(text: s.weekTab),
+                Tab(text: s.allTimeTab),
+                Tab(text: s.dailyTab),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Expanded(
+              child: TabBarView(
+                children: <Widget>[
+                  _LeagueTab(),
+                  _BoardTab(kind: BoardKind.week),
+                  _BoardTab(kind: BoardKind.allTime),
+                  _BoardTab(kind: BoardKind.daily),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Loads with [load] and shows a spinner, an offline card, or [builder].
+class _Loader<T> extends StatefulWidget {
+  const _Loader({required this.load, required this.builder});
+
+  final Future<T?> Function(TangleServices services) load;
+  final Widget Function(BuildContext context, T value, VoidCallback reload)
+  builder;
+
+  @override
+  State<_Loader<T>> createState() => _LoaderState<T>();
+}
+
+class _LoaderState<T> extends State<_Loader<T>>
+    with AutomaticKeepAliveClientMixin<_Loader<T>> {
+  Future<T?>? _future;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _future ??= _start();
+  }
+
+  Future<T?> _start() {
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (services == null || !services.online.available) {
+      return Future<T?>.value();
+    }
+    return widget.load(services);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _start();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final Strings s = Strings.of(context);
+    return FutureBuilder<T?>(
+      future: _future,
+      builder: (BuildContext context, AsyncSnapshot<T?> snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(
+            child: CircularProgressIndicator(color: TangleColors.sun),
+          );
+        }
+        final T? value = snapshot.data;
+        if (value == null) {
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: <Widget>[
+              TangleCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      color: TangleColors.mist,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      s.offlineRankings,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: TangleColors.cream,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ChunkyButton(
+                      label: s.retry,
+                      icon: Icons.refresh_rounded,
+                      tone: ButtonTone.sky,
+                      height: 46,
+                      fontSize: 16,
+                      onPressed: _reload,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        return RefreshIndicator(
+          color: TangleColors.sun,
+          onRefresh: () async => _reload(),
+          child: widget.builder(context, value, _reload),
+        );
+      },
+    );
+  }
+}
+
+class _LeagueData {
+  const _LeagueData(this.league, this.result);
+
+  final LeagueView league;
+  final LeagueResult? result;
+}
+
+class _LeagueTab extends StatelessWidget {
+  const _LeagueTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return _Loader<_LeagueData>(
+      load: (TangleServices services) async {
+        final LeagueView? league = await services.online.league();
+        if (league == null) {
+          return null;
+        }
+        return _LeagueData(league, await services.online.pendingResult());
+      },
+      builder: (BuildContext context, _LeagueData data, VoidCallback reload) {
+        final LeagueView league = data.league;
+        final Color badge = divisionColors[league.division.index];
+        final int size = league.members.length;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: <Widget>[
+            if (data.result != null) ...<Widget>[
+              _WeekResultCard(result: data.result!, onClaimed: reload),
+              const SizedBox(height: 12),
+            ],
+            TangleCard(
+              border: badge,
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, color: badge, size: 44),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          s.leagueTitle(league.division),
+                          style: const TextStyle(
+                            color: TangleColors.cream,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.leagueEndsIn(
+                            league.weekEndsAt.difference(DateTime.now()),
+                          ),
+                          style: const TextStyle(
+                            color: TangleColors.mist,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                league.joined
+                    ? s.leagueRules(league.promoteCount, league.demoteCount)
+                    : s.leagueNotJoined,
+                style: const TextStyle(
+                  color: TangleColors.mist,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final BoardEntry member in league.members) ...<Widget>[
+              if (member.rank == league.promoteCount + 1 &&
+                  league.promoteCount > 0)
+                _ZoneLine(label: s.promotionZone, color: TangleColors.mint),
+              if (league.demoteCount > 0 &&
+                  member.rank == size - league.demoteCount + 1)
+                _ZoneLine(label: s.demotionZone, color: TangleColors.coral),
+              _Row(
+                entry: member,
+                accent: member.rank <= league.promoteCount
+                    ? TangleColors.mint
+                    : member.rank > size - league.demoteCount
+                    ? TangleColors.coral
+                    : null,
+              ),
+              const SizedBox(height: 6),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WeekResultCard extends StatefulWidget {
+  const _WeekResultCard({required this.result, required this.onClaimed});
+
+  final LeagueResult result;
+  final VoidCallback onClaimed;
+
+  @override
+  State<_WeekResultCard> createState() => _WeekResultCardState();
+}
+
+class _WeekResultCardState extends State<_WeekResultCard> {
+  bool _busy = false;
+
+  Future<void> _claim() async {
+    final TangleServices? services = TangleScope.maybeOf(context);
+    if (services == null || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    final int coins = await services.claimLeagueResult(widget.result);
+    if (!mounted) {
+      return;
+    }
+    if (coins > 0) {
+      services.audio.play(AudioCue.reward);
+    }
+    widget.onClaimed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final LeagueResult result = widget.result;
+    final Color color = switch (result.outcome) {
+      LeagueOutcome.up => TangleColors.mint,
+      LeagueOutcome.down => TangleColors.coral,
+      LeagueOutcome.stay => TangleColors.sky,
+    };
+    return TangleCard(
+      border: TangleColors.sun,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            s.weekResultTitle(result.outcome, result.nextDivision),
+            style: TextStyle(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.weekResultBody(result.rank, result.groupSize),
+            style: const TextStyle(
+              color: TangleColors.cream,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ChunkyButton(
+            label: s.claimCoins(result.rewardCoins),
+            icon: Icons.redeem_rounded,
+            tone: ButtonTone.mint,
+            height: 46,
+            fontSize: 16,
+            onPressed: _busy ? null : () => unawaited(_claim()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ZoneLine extends StatelessWidget {
+  const _ZoneLine({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Divider(color: color.withValues(alpha: 0.6))),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Divider(color: color.withValues(alpha: 0.6))),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoardTab extends StatelessWidget {
+  const _BoardTab({required this.kind});
+
+  final BoardKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return _Loader<BoardView>(
+      load: (TangleServices services) =>
+          services.online.board(kind, localDay: services.progress.today),
+      builder: (BuildContext context, BoardView board, VoidCallback reload) {
+        final BoardEntry? me = board.me;
+        final bool meInTop = board.top.any((BoardEntry e) => e.isMe);
+        return Column(
+          children: <Widget>[
+            Expanded(
+              child: board.top.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: <Widget>[
+                        Text(
+                          s.boardEmpty,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: TangleColors.mist,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      itemCount: board.top.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (BuildContext context, int index) =>
+                          _Row(entry: board.top[index]),
+                    ),
+            ),
+            if (me != null && !meInTop)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: _Row(entry: me),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.entry, this.accent});
+
+  final BoardEntry entry;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    final Color? medal = switch (entry.rank) {
+      1 => TangleColors.gold,
+      2 => const Color(0xFFC9D3E8),
+      3 => const Color(0xFFCD8B52),
+      _ => null,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: entry.isMe ? TangleColors.surfaceHigh : TangleColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: entry.isMe ? TangleColors.sun : accent ?? TangleColors.stroke,
+          width: entry.isMe ? 2 : 1,
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 40,
+            child: medal != null
+                ? Icon(Icons.emoji_events_rounded, color: medal, size: 24)
+                : Text(
+                    '${entry.rank}',
+                    style: const TextStyle(
+                      color: TangleColors.mist,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Text(
+              entry.isMe ? '${entry.name} (${s.boardYou})' : entry.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: TangleColors.cream,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Text(
+            '${entry.score}',
+            style: const TextStyle(
+              color: TangleColors.cream,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

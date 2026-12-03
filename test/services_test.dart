@@ -361,10 +361,13 @@ void main() {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec.contains('google_mobile_ads'), isFalse);
     expect(pubspec.contains('in_app_purchase'), isFalse);
-    // Firebase is the one analytics SDK, and only these two files import it.
+    // Firebase is the one analytics and online SDK, and only these files
+    // import it. Screens talk to the OnlineService seam.
     const Set<String> firebaseFiles = <String>{
       'lib/core/firebase_config.dart',
       'lib/services/firebase_analytics_sink.dart',
+      'lib/services/firebase_bootstrap.dart',
+      'lib/online/firebase_online_service.dart',
     };
     for (final FileSystemEntity entity in Directory(
       'lib',
@@ -376,11 +379,15 @@ void main() {
       if (firebaseFiles.contains(path)) {
         continue;
       }
-      expect(
-        entity.readAsStringSync().contains('package:firebase_'),
-        isFalse,
-        reason: path,
-      );
+      final String source = entity.readAsStringSync();
+      for (final String sdk in <String>[
+        'package:firebase_',
+        'package:cloud_firestore',
+        'package:cloud_functions',
+        'package:google_sign_in',
+      ]) {
+        expect(source.contains(sdk), isFalse, reason: path);
+      }
     }
     for (final FileSystemEntity entity in Directory('lib/rules').listSync()) {
       if (entity is! File || !entity.path.endsWith('.dart')) {

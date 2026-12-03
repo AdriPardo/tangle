@@ -1,5 +1,8 @@
 # Firebase Analytics setup
 
+Rankings, leagues and Google/Apple sign-in use the same project. Their
+setup is in [online-setup.md](online-setup.md).
+
 The game ships with Firebase Analytics wired in but inactive. It starts only
 when `lib/core/firebase_config.dart` has the keys for the platform **and** the
 player taps "Yes, share" on the first-launch card (or turns on the switch in
