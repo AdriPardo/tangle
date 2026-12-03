@@ -166,6 +166,10 @@ class MainMenuScreen extends StatelessWidget {
                             icon: Icons.leaderboard_rounded,
                             color: TangleColors.sky,
                             route: RouteNames.rankings,
+                            invite:
+                                services != null &&
+                                services.leagueInvitePending &&
+                                (progress?.save.totalGames ?? 0) > 0,
                           ),
                         ),
                       ],
@@ -615,6 +619,7 @@ class _NavTile extends StatelessWidget {
     required this.route,
     this.badge = 0,
     this.semanticsLabel,
+    this.invite = false,
   });
 
   final String label;
@@ -623,6 +628,9 @@ class _NavTile extends StatelessWidget {
   final Color color;
   final String route;
   final int badge;
+
+  /// Glows and wears a "new" tag until the player looks inside.
+  final bool invite;
 
   @override
   Widget build(BuildContext context) {
@@ -641,9 +649,20 @@ class _NavTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: TangleColors.surfaceHigh,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: TangleColors.stroke, width: 1.5),
-                boxShadow: const <BoxShadow>[
-                  BoxShadow(color: Color(0xFF1A2250), offset: Offset(0, 4)),
+                border: Border.all(
+                  color: invite ? color : TangleColors.stroke,
+                  width: invite ? 2.5 : 1.5,
+                ),
+                boxShadow: <BoxShadow>[
+                  const BoxShadow(
+                    color: Color(0xFF1A2250),
+                    offset: Offset(0, 4),
+                  ),
+                  if (invite)
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.45),
+                      blurRadius: 14,
+                    ),
                 ],
               ),
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -668,8 +687,36 @@ class _NavTile extends StatelessWidget {
               ),
             ),
             if (badge > 0)
-              Positioned(right: -4, top: -6, child: CountBadge(count: badge)),
+              Positioned(right: -4, top: -6, child: CountBadge(count: badge))
+            else if (invite)
+              const Positioned(right: -6, top: -8, child: _NewTag()),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small sunny tag on a menu tile the player has not opened yet.
+class _NewTag extends StatelessWidget {
+  const _NewTag();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: TangleColors.sun,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: TangleColors.ink, width: 2),
+      ),
+      child: Text(
+        Strings.of(context).newTag,
+        style: const TextStyle(
+          color: TangleColors.ink,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.5,
         ),
       ),
     );

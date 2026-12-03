@@ -4,6 +4,7 @@ import 'package:tangle/online/calendar.dart';
 import 'package:tangle/online/cloud_save.dart';
 import 'package:tangle/online/online_models.dart';
 import 'package:tangle/online/online_service.dart';
+import 'package:tangle/progression/clock.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/round_config.dart';
@@ -11,6 +12,8 @@ import 'package:tangle/rules/round_result.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/account_card.dart';
+import 'package:tangle/shell/game_over_panel.dart';
+import 'package:tangle/shell/main_menu_screen.dart';
 import 'package:tangle/shell/rankings_screen.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_scope.dart';
@@ -517,6 +520,7 @@ void main() {
         );
       await pump(tester, online, const RankingsScreen(), save: rankingsOn);
       expect(find.text(Strings.spanish.leagueNotJoined), findsOneWidget);
+      expect(find.text(Strings.spanish.leaguePlayToJoin), findsOneWidget);
 
       await tester.tap(find.text('Semana'));
       await tester.pumpAndSettle();
@@ -586,6 +590,169 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Continuar con Google'), findsNothing);
       expect(find.text('Eliminar cuenta'), findsOneWidget);
+    });
+  });
+
+  group('league invite', () {
+    TangleServices services(OnlineService online, [PlayerSave? save]) =>
+        TangleServices(
+          progress: PlayerProgress(initial: save),
+          analytics: const NoOpAnalytics(),
+          online: online,
+          trackSession: false,
+        );
+
+    test('the first results invite, then every few days while out', () {
+      final FixedClock clock = FixedClock(DateTime(2026, 12, 3, 20));
+      final TangleServices s = TangleServices(
+        progress: PlayerProgress(clock: clock),
+        analytics: const NoOpAnalytics(),
+        online: FakeOnline(),
+        trackSession: false,
+      );
+      expect(s.leagueInvitePending, isTrue);
+      expect(s.takeLeagueInvite(), isTrue);
+      expect(s.takeLeagueInvite(), isFalse);
+      clock.instant = DateTime(2026, 12, 5, 23);
+      expect(s.takeLeagueInvite(), isFalse);
+      clock.instant = DateTime(2026, 12, 6, 8);
+      expect(s.takeLeagueInvite(), isTrue);
+      expect(s.takeLeagueInvite(), isFalse);
+
+      // "Not now" does not stop it; the invite comes back days later.
+      s.progress.setRankingsConsent(false);
+      expect(s.leagueInvitePending, isFalse);
+      clock.instant = DateTime(2026, 12, 9, 8);
+      expect(s.takeLeagueInvite(), isTrue);
+    });
+
+    test('the invite date survives a save round trip', () {
+      final PlayerSave save = const PlayerSave.initial().copyWith(
+        leagueInviteDate: '2026-12-03',
+      );
+      expect(PlayerSave.decode(save.encode()).leagueInviteDate, '2026-12-03');
+    });
+
+    test('no invite without a backend', () {
+      final TangleServices s = services(OfflineService());
+      expect(s.leagueInvitePending, isFalse);
+      expect(s.takeLeagueInvite(), isFalse);
+    });
+
+    test('no invite once in the league, or after leaving it', () {
+      for (final PlayerSave save in <PlayerSave>[
+        const PlayerSave.initial().copyWith(
+          rankingsConsent: RankingsConsent.granted,
+          rankingsEverOn: true,
+        ),
+        const PlayerSave.initial().copyWith(
+          rankingsConsent: RankingsConsent.denied,
+          rankingsEverOn: true,
+        ),
+      ]) {
+        final TangleServices s = services(FakeOnline(), save);
+        expect(s.leagueInvitePending, isFalse);
+        expect(s.takeLeagueInvite(), isFalse);
+      }
+    });
+
+    Future<void> pumpPanel(WidgetTester tester, VoidCallback? onJoin) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('es'),
+          supportedLocales: Strings.supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<Object>>[
+            FallbackMaterialLocalizationsDelegate(),
+            FallbackWidgetsLocalizationsDelegate(),
+            FallbackCupertinoLocalizationsDelegate(),
+          ],
+          home: GameOverPanel(
+            score: 420,
+            bestScore: 420,
+            coinsEarned: 12,
+            onPlayAgain: () {},
+            onMenu: () {},
+            onJoinLeague: onJoin,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('results show the invite and its button opens the league', (
+      tester,
+    ) async {
+      var opened = 0;
+      await pumpPanel(tester, () => opened++);
+      expect(find.text(Strings.spanish.leagueInviteTitle), findsOneWidget);
+      expect(find.text(Strings.spanish.leagueInviteBody(420)), findsOneWidget);
+      await tester.tap(find.text(Strings.spanish.leagueInviteCta));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    });
+
+    testWidgets('results without the invite stay as before', (tester) async {
+      await pumpPanel(tester, null);
+      expect(find.text(Strings.spanish.leagueInviteTitle), findsNothing);
+    });
+
+    Future<void> pumpMenu(WidgetTester tester, TangleServices s) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        TangleScope(
+          services: s,
+          child: MaterialApp(
+            theme: tangleTheme(),
+            locale: const Locale('en'),
+            supportedLocales: Strings.supportedLocales,
+            localizationsDelegates: const <LocalizationsDelegate<Object>>[
+              FallbackMaterialLocalizationsDelegate(),
+              FallbackWidgetsLocalizationsDelegate(),
+              FallbackCupertinoLocalizationsDelegate(),
+            ],
+            home: const MainMenuScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    final PlayerSave played = const PlayerSave.initial().copyWith(
+      totalGames: 1,
+      hintSeen: true,
+      analyticsConsent: AnalyticsConsent.denied,
+    );
+
+    testWidgets('the menu tags the leagues after the first round', (
+      tester,
+    ) async {
+      await pumpMenu(tester, services(FakeOnline(), played));
+      expect(find.text(Strings.english.newTag), findsOneWidget);
+    });
+
+    testWidgets('no tag before playing, offline, or after answering', (
+      tester,
+    ) async {
+      await pumpMenu(tester, services(FakeOnline()));
+      expect(find.text(Strings.english.newTag), findsNothing);
+      await pumpMenu(tester, services(OfflineService(), played));
+      expect(find.text(Strings.english.newTag), findsNothing);
+      await pumpMenu(
+        tester,
+        services(
+          FakeOnline(),
+          played.copyWith(rankingsConsent: RankingsConsent.denied),
+        ),
+      );
+      expect(find.text(Strings.english.newTag), findsNothing);
     });
   });
 }

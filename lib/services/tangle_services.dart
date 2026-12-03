@@ -111,6 +111,33 @@ class TangleServices {
   /// True when this build can talk to the rankings backend.
   bool get rankingsAvailable => online.available;
 
+  /// Days between two league invites on the results screen.
+  static const int leagueInviteEveryDays = 3;
+
+  /// True while the player has not answered the leagues question and this
+  /// build can reach the backend. Drives the menu tag.
+  bool get leagueInvitePending =>
+      rankingsAvailable &&
+      progress.save.rankingsConsent == RankingsConsent.unasked;
+
+  /// True while the player is out of the leagues and could be invited:
+  /// never asked, or said "not now". Someone who left after joining is not
+  /// chased.
+  bool get leagueInviteAllowed =>
+      rankingsAvailable && !rankingsOptedIn && !progress.save.rankingsEverOn;
+
+  /// Whether this results screen should invite the player to the leagues.
+  ///
+  /// Call once per finished round. The first round always invites; after
+  /// that, at most once every [leagueInviteEveryDays] days while the player
+  /// stays out. Never without a backend.
+  bool takeLeagueInvite() {
+    if (!leagueInviteAllowed) {
+      return false;
+    }
+    return progress.takeLeagueInvite(everyDays: leagueInviteEveryDays);
+  }
+
   /// Stores the rankings choice. Joining is what first contacts the server.
   Future<void> setRankingsConsent(bool granted) async {
     progress.setRankingsConsent(granted);

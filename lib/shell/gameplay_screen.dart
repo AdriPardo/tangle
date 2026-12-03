@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/release_flags.dart';
+import 'package:tangle/core/route_names.dart';
 import 'package:tangle/game/presentation.dart';
 import 'package:tangle/game/tangle_playfield.dart';
 import 'package:tangle/progression/boosters.dart';
@@ -77,6 +78,9 @@ class _GameplayScreenState extends State<GameplayScreen>
   GameMode _mode = GameMode.endless;
   bool _bound = false;
   bool _settled = false;
+
+  /// Whether this round's results invite the player to the leagues.
+  bool _leagueInvite = false;
   bool _tutorial = false;
   bool _tipShown = false;
   int _seenEvent = 0;
@@ -302,6 +306,7 @@ class _GameplayScreenState extends State<GameplayScreen>
         mode: _modeName,
       );
       services.noteRoundFinished(settlement);
+      _leagueInvite = services.takeLeagueInvite();
       if (settlement.leveledUp) {
         services.audio.play(AudioCue.levelUp);
       }
@@ -466,6 +471,7 @@ class _GameplayScreenState extends State<GameplayScreen>
       return;
     }
     _settled = false;
+    _leagueInvite = false;
     _seenEvent = 0;
     _seenMilestones = 0;
     _seenUnlock = 0;
@@ -747,6 +753,12 @@ class _GameplayScreenState extends State<GameplayScreen>
                   },
                   onContinue: rewarded ? () => _continue() : null,
                   onDoubleCoins: rewarded ? () => _doubleCoins() : null,
+                  onJoinLeague: _leagueInvite && services.leagueInviteAllowed
+                      ? () {
+                          Navigator.of(context)
+                              .pushReplacementNamed(RouteNames.rankings);
+                        }
+                      : null,
                 );
               },
             ),

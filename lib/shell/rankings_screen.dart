@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/core/route_names.dart';
 import 'package:tangle/online/calendar.dart';
 import 'package:tangle/online/online_models.dart';
 import 'package:tangle/progression/player_save.dart';
@@ -329,6 +330,19 @@ class _LeagueTab extends StatelessWidget {
                 ),
               ),
             ),
+            if (!league.joined) ...<Widget>[
+              const SizedBox(height: 12),
+              ChunkyButton(
+                label: s.leaguePlayToJoin,
+                icon: Icons.play_arrow_rounded,
+                height: 52,
+                fontSize: 18,
+                onPressed: () {
+                  Navigator.of(context)
+                      .pushReplacementNamed(RouteNames.gameplay);
+                },
+              ),
+            ],
             const SizedBox(height: 10),
             for (final BoardEntry member in league.members) ...<Widget>[
               if (member.rank == league.promoteCount + 1 &&

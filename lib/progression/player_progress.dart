@@ -673,6 +673,23 @@ class PlayerProgress extends ChangeNotifier {
     return true;
   }
 
+  /// Records a league invite for today when the last one is at least
+  /// [everyDays] days old, or there was none. Returns whether to show it.
+  bool takeLeagueInvite({required int everyDays}) {
+    final String now = today;
+    final String? last = save.leagueInviteDate;
+    if (last != null &&
+        DateTime.parse('${now}T00:00:00Z')
+                .difference(DateTime.parse('${last}T00:00:00Z'))
+                .inDays <
+            everyDays) {
+      return false;
+    }
+    save = save.copyWith(leagueInviteDate: now);
+    _persist();
+    return true;
+  }
+
   void markHintSeen() {
     if (save.hintSeen) {
       return;
