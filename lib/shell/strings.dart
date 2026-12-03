@@ -568,6 +568,17 @@ class Strings {
     'Esto borra tus rankings, tu puesto en la liga y la copia en la nube. '
         'No se puede deshacer.',
   );
+  String get leagueInviteTitle =>
+      _t('Compete in the weekly league!', '¡Compite en la liga semanal!');
+  String leagueInviteBody(int score) => _t(
+    'Your $score points could already climb a group of real players. '
+        'Move up a division each week and win coins.',
+    'Con tus $score puntos ya podrías escalar en un grupo de jugadores '
+        'reales. Sube de división cada semana y gana monedas.',
+  );
+  String get leagueInviteCta => _t('Join the league', 'Entrar en la liga');
+  String get leaguePlayToJoin => _t('Play to join', 'Juega para entrar');
+  String get newTag => _t('NEW', 'NUEVO');
   String get leagueTab => _t('League', 'Liga');
   String get weekTab => _t('Week', 'Semana');
   String get allTimeTab => _t('All time', 'Siempre');

@@ -111,6 +111,32 @@ class TangleServices {
   /// True when this build can talk to the rankings backend.
   bool get rankingsAvailable => online.available;
 
+  /// How many results screens may invite the player to the leagues.
+  static const int leagueInviteLimit = 3;
+
+  /// True while the player has not answered the leagues question and this
+  /// build can reach the backend. Drives the menu dot.
+  bool get leagueInvitePending =>
+      rankingsAvailable &&
+      progress.save.rankingsConsent == RankingsConsent.unasked;
+
+  /// Whether this results screen should invite the player to the leagues.
+  ///
+  /// Call once per finished round. Records the invite, so it shows on the
+  /// first [leagueInviteLimit] results only, never without a backend, and
+  /// never once the player has said yes or no.
+  bool takeLeagueInvite() {
+    if (!leagueInvitePending) {
+      return false;
+    }
+    for (var i = 1; i <= leagueInviteLimit; i++) {
+      if (progress.firstTimeTip('league_invite_$i')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Stores the rankings choice. Joining is what first contacts the server.
   Future<void> setRankingsConsent(bool granted) async {
     progress.setRankingsConsent(granted);

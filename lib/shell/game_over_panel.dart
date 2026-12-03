@@ -67,6 +67,7 @@ class GameOverPanel extends StatelessWidget {
     this.details = const GameOverDetails(),
     this.onContinue,
     this.onDoubleCoins,
+    this.onJoinLeague,
     super.key,
   });
 
@@ -78,6 +79,9 @@ class GameOverPanel extends StatelessWidget {
   final GameOverDetails details;
   final VoidCallback? onContinue;
   final VoidCallback? onDoubleCoins;
+
+  /// Shows the league invite when set. Opens the leagues.
+  final VoidCallback? onJoinLeague;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +198,10 @@ class GameOverPanel extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          if (onJoinLeague != null) ...<Widget>[
+                            const SizedBox(height: 16),
+                            _LeagueInvite(score: score, onJoin: onJoinLeague!),
+                          ],
                           const SizedBox(height: 18),
                           Row(
                             children: <Widget>[
@@ -507,6 +515,68 @@ class _Banner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Points a new player at the weekly league, right where their score is.
+class _LeagueInvite extends StatelessWidget {
+  const _LeagueInvite({required this.score, required this.onJoin});
+
+  final int score;
+  final VoidCallback onJoin;
+
+  @override
+  Widget build(BuildContext context) {
+    final Strings s = Strings.of(context);
+    return TangleCard(
+      padding: const EdgeInsets.all(14),
+      color: const Color(0xFF1E2A5E),
+      border: TangleColors.sky,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.leaderboard_rounded,
+                color: TangleColors.sky,
+                size: 30,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  s.leagueInviteTitle,
+                  style: const TextStyle(
+                    color: TangleColors.cream,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.leagueInviteBody(score),
+            style: const TextStyle(
+              color: TangleColors.mist,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ChunkyButton(
+            label: s.leagueInviteCta,
+            icon: Icons.emoji_events_rounded,
+            tone: ButtonTone.sky,
+            height: 48,
+            fontSize: 17,
+            onPressed: onJoin,
+          ),
+        ],
       ),
     );
   }

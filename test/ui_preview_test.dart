@@ -370,6 +370,62 @@ void main() {
     await shot(tester, '18_name');
   });
 
+  testWidgets('league invite after the first round', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    final FakeOnline online = previewOnline();
+    final LeagueView full = online.leagueView!;
+    online.leagueView = LeagueView(
+      division: Division.bronze,
+      members: <BoardEntry>[
+        for (final BoardEntry e in full.members)
+          if (!e.isMe)
+            BoardEntry(
+              uid: e.uid,
+              name: e.name,
+              score: e.score ~/ 6,
+              rank: e.rank < 4 ? e.rank : e.rank - 1,
+              isMe: false,
+            ),
+      ],
+      weekEndsAt: full.weekEndsAt,
+      promoteCount: 3,
+      demoteCount: 0,
+    );
+    online.result = null;
+    await boot(
+      tester,
+      save: const PlayerSave.initial().copyWith(hintSeen: true),
+      online: online,
+    );
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final TanglePlayfield game = playfield(tester);
+    autoplay(game, 25);
+    for (var i = 0; i < 3; i++) {
+      game.round.objects.clear();
+      game.round.spawn(color: ObjectColor.red, position: 0.3);
+      game.pressContainer(9000 + i, ObjectColor.blue);
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await shot(tester, '19_league_invite');
+    await tester.tap(find.text(lang == 'es' ? 'Menú' : 'Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await shot(tester, '20_menu_league_tag');
+    await tester.tap(
+      find.bySemanticsLabel(
+        lang == 'es' ? 'Ligas y ranking' : 'Leagues & ranking',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(lang == 'es' ? 'Participar' : 'Join').last);
+    await tester.pumpAndSettle();
+    await shot(tester, '21_league_play_to_join');
+  });
+
   testWidgets('settings', (tester) async {
     if (!on) return;
     await fonts(tester);
