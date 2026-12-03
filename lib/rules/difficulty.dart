@@ -57,6 +57,16 @@ class DifficultyStep {
   /// `RoundConfig.swapGap`). Each swap is announced first.
   final bool swaps;
 
+  /// True when the step adds something the player has to learn or juggle:
+  /// a color, a belt, a wave size, a special object, or swaps. The round
+  /// brings these in one at a time.
+  bool get isNovelty =>
+      colors != null ||
+      lanes != null ||
+      wave != null ||
+      unlock != null ||
+      swaps;
+
   bool get changesSpeed => beltSpeed != null;
 
   bool get changesInterval => spawnInterval != null;
@@ -90,12 +100,21 @@ class DifficultyCursor {
   /// Steps applied by the latest [catchUp], in order. Cleared on each call.
   final List<DifficultyStep> fresh = <DifficultyStep>[];
 
-  /// Applies every step whose time is at or before [elapsedSeconds].
-  void catchUp(double elapsedSeconds) {
+  /// Applies every step whose time is at or before [elapsedSeconds], but at
+  /// most [maxNovelties] novelty steps (see [DifficultyStep.isNovelty]). The
+  /// rest wait, in order, for a later call.
+  void catchUp(double elapsedSeconds, {int maxNovelties = 1 << 30}) {
     fresh.clear();
+    var novelties = 0;
     while (applied < steps.length &&
         elapsedSeconds >= steps[applied].atSeconds) {
       final DifficultyStep step = steps[applied];
+      if (step.isNovelty) {
+        if (novelties >= maxNovelties) {
+          break;
+        }
+        novelties += 1;
+      }
       final double? speed = step.beltSpeed;
       final double? interval = step.spawnInterval;
       if (speed != null) {
@@ -152,9 +171,11 @@ const int maxLanes = 4;
 /// - 22 s wild objects. 35 s a fourth color (green). 45 s a second belt.
 /// - 60 s objects start arriving two at a time on different belts.
 /// - 78 s bombs. 100 s a fifth color (purple). 110 s a third belt.
-/// - 130 s coins. 140 s containers start swapping places.
-/// - 150 s chameleons. 165 s waves of three. 180 s a fourth belt.
-/// - 250 s waves of four.
+/// - 130 s coins. 150 s chameleons. 165 s waves of three. 180 s a fourth belt.
+/// - 210 s containers start swapping places. 250 s waves of four.
+///
+/// The round never brings two of these in together: each waits until the
+/// previous one has had `RoundConfig.noveltyGap` seconds of play.
 const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 22, unlock: ObjectKind.wild),
   DifficultyStep(atSeconds: 35, colors: 4),
@@ -164,9 +185,9 @@ const List<DifficultyStep> defaultDifficultySteps = <DifficultyStep>[
   DifficultyStep(atSeconds: 100, colors: 5),
   DifficultyStep(atSeconds: 110, lanes: 3),
   DifficultyStep(atSeconds: 130, unlock: ObjectKind.coin),
-  DifficultyStep(atSeconds: 140, swaps: true),
   DifficultyStep(atSeconds: 150, unlock: ObjectKind.chameleon),
   DifficultyStep(atSeconds: 165, wave: 3),
   DifficultyStep(atSeconds: 180, lanes: 4),
+  DifficultyStep(atSeconds: 210, swaps: true),
   DifficultyStep(atSeconds: 250, wave: 4),
 ];

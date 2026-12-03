@@ -235,6 +235,7 @@ void main() {
         spawnInterval: 1000,
         speedGrowth: 0,
         gapGrowth: 0,
+        noveltyGap: 0,
         difficultySteps: <DifficultyStep>[
           DifficultyStep(atSeconds: 1, colors: 4),
           DifficultyStep(atSeconds: 5, unlock: ObjectKind.wild),

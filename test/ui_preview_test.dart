@@ -228,16 +228,22 @@ void main() {
     await reach(35.1, '03_new_color');
     await reach(48, '04_two_belts');
     await reach(110.1, '10_three_belts');
-    await reach(140.1, '12_swap_unlock');
+    await reach(200, '11_four_belts');
+    while (!game.round.swapsActive) {
+      autoplay(game, 0.05);
+      game.round.lives = 3;
+    }
+    for (var i = 0; i < 14; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await shot(tester, '12_swap_unlock');
     // Play until two containers are warned, well into the warning.
-    while (game.round.pendingSwap == null ||
-        game.round.swapWarningLeft > 1.2) {
+    while (game.round.pendingSwap == null || game.round.swapWarningLeft > 1.2) {
       autoplay(game, 0.05);
       game.round.lives = 3;
     }
     await tester.pump(const Duration(milliseconds: 30));
     await shot(tester, '12_swap_warning');
-    await reach(200, '11_four_belts');
   });
 
   testWidgets('results', (tester) async {

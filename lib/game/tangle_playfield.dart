@@ -617,6 +617,8 @@ RoundSnapshot _capture(Round round) {
     nextMilestone: next,
     swapSerial: round.swapSerial,
     swapWarningSerial: round.swapWarningSerial,
+    lastUnlockKey: round.lastUnlockKey,
+    lastUnlockAnnounced: round.lastUnlockAnnounced,
   );
 }
 

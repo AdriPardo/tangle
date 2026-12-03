@@ -33,7 +33,9 @@ class Round {
     this.config = const RoundConfig(),
     Random? random,
     List<ObjectColor>? scriptedColors,
+    Set<String>? knownNovelties,
   }) : _random = random ?? Random(),
+       knownNovelties = knownNovelties ?? <String>{},
        _scriptedColors = scriptedColors == null
            ? null
            : List<ObjectColor>.of(scriptedColors),
@@ -56,6 +58,12 @@ class Round {
 
   final RoundConfig config;
   final Random _random;
+
+  /// Novelties the player has already been shown a banner for, by
+  /// [noveltyKey]. Those arrive without stopping the belts; only the first
+  /// time ever gets the freeze and the banner. The round adds each key it
+  /// announces.
+  final Set<String> knownNovelties;
   final List<ObjectColor>? _scriptedColors;
   final SpawnSchedule _schedule;
   final DifficultyCursor _difficulty;
@@ -69,6 +77,9 @@ class Round {
   double _swapsStartedAt = 0;
   double _swapWarnUntil = -1;
   (ObjectColor, ObjectColor)? _pendingSwap;
+
+  /// Real playing time before which nothing new may arrive.
+  double _calmUntil = -1;
 
   int score;
   int lives;
@@ -106,6 +117,13 @@ class Round {
   int unlockSerial = 0;
   RoundUnlock lastUnlock = RoundUnlock.none;
   ObjectKind? lastUnlockedKind;
+
+  /// [noveltyKey] of the latest unlock, or null.
+  String? lastUnlockKey;
+
+  /// True when the latest unlock was new to the player and deserves a
+  /// banner; false when it arrived quietly.
+  bool lastUnlockAnnounced = false;
 
   final List<int> _sortedByColor = List<int>.filled(
     ObjectColor.values.length,
@@ -167,6 +185,10 @@ class Round {
   /// How much faster than the opening the belts run now, from the endless
   /// speed growth alone. 1 at the start, 2 after 200 s of schedule.
   double get speedMultiplier => 1 + config.speedGrowth * _pace.clock;
+
+  /// Belt speed now as a multiple of a new player's opening speed: the
+  /// faster start times the endless growth, without slow motion or relief.
+  double get topSpeed => _pace.config.startSpeed * speedMultiplier;
 
   /// Gap between spawns right now, including any relief after a mistake.
   double get spawnInterval {
@@ -286,6 +308,7 @@ class Round {
     _swapsStartedAt = 0;
     _swapWarnUntil = -1;
     _pendingSwap = null;
+    _calmUntil = -1;
     swapSerial = 0;
     swapWarningSerial = 0;
     _scriptIndex = 0;
@@ -311,6 +334,8 @@ class Round {
     unlockSerial = 0;
     lastUnlock = RoundUnlock.none;
     lastUnlockedKind = null;
+    lastUnlockKey = null;
+    lastUnlockAnnounced = false;
     _sortedByColor.fillRange(0, _sortedByColor.length, 0);
     _slowUntil = -1;
     _feverUntil = -1;
@@ -465,9 +490,16 @@ class Round {
     }
     elapsed += dt;
     final double intervalBefore = spawnInterval;
+    // One new thing at a time: nothing new during a swap warning or while
+    // the last novelty is still settling in.
+    final bool calm = elapsed >= _calmUntil && _pendingSwap == null;
     _difficulty.catchUp(
       _pace.advance(dt, lives: lives, startingLives: config.startingLives),
+      maxNovelties: calm ? 1 : 0,
     );
+    if (_difficulty.fresh.any((DifficultyStep step) => step.isNovelty)) {
+      _calmUntil = elapsed + config.noveltyGap;
+    }
     if (spawnInterval != intervalBefore) {
       _schedule.retarget(spawnInterval);
     }
@@ -506,6 +538,7 @@ class Round {
       difficultyStep: difficultyStep,
       difficultyClock: _pace.clock,
       averagePace: _pace.averagePace,
+      topSpeed: topSpeed,
       livesLostToMisses: livesLostToMisses,
       livesLostToWrongTaps: livesLostToWrongTaps,
       livesLostToBombs: livesLostToBombs,
@@ -606,12 +639,19 @@ class Round {
           max(config.minSwapGap, config.swapGap - config.swapGapShrink * since);
       return;
     }
-    if (_pace.clock < _nextSwapAt) {
+    if (_pace.clock < _nextSwapAt || elapsed < _calmUntil) {
       return;
     }
-    final int first = _random.nextInt(_order.length);
-    final int second =
-        (first + 1 + _random.nextInt(_order.length - 1)) % _order.length;
+    final int first;
+    final int second;
+    if (swapSerial < config.gentleSwaps) {
+      // Neighbors first: the shortest move to follow.
+      first = _random.nextInt(_order.length - 1);
+      second = first + 1;
+    } else {
+      first = _random.nextInt(_order.length);
+      second = (first + 1 + _random.nextInt(_order.length - 1)) % _order.length;
+    }
     _pendingSwap = (_order[first], _order[second]);
     _swapWarnUntil = elapsed + config.swapWarningSeconds;
     swapWarningSerial += 1;
@@ -625,7 +665,17 @@ class Round {
       }
     }
     for (final DifficultyStep step in _difficulty.fresh) {
-      if (step.colors != null || step.lanes != null || step.wave != null) {
+      final String? key = noveltyKey(step);
+      if (key != null) {
+        lastUnlockKey = key;
+        lastUnlockAnnounced = knownNovelties.add(key);
+      }
+      if (lastUnlockAnnounced &&
+          (step.colors != null ||
+              step.lanes != null ||
+              step.wave != null ||
+              step.swaps)) {
+        // Only something never seen before stops the belts for a banner.
         _freezeLeft = config.unlockFreezeSeconds;
       }
       if (step.colors != null) {
@@ -647,9 +697,7 @@ class Round {
         _forcedKind = step.unlock;
         unlockSerial += 1;
       } else if (step.swaps) {
-        // Stop the belts for the banner, then give a few seconds before the
-        // first swap is even announced.
-        _freezeLeft = config.unlockFreezeSeconds;
+        // A few seconds pass before the first swap is even announced.
         lastUnlock = RoundUnlock.swap;
         lastUnlockedKind = null;
         unlockSerial += 1;
@@ -657,6 +705,31 @@ class Round {
         _nextSwapAt = _pace.clock + config.firstSwapDelay;
       }
     }
+  }
+
+  /// Stable name of what [step] adds, such as `color_4` or `lane_2`, or null
+  /// for a step that only changes speed or spawn gap.
+  String? noveltyKey(DifficultyStep step) {
+    final int? colors = step.colors;
+    final int? lanes = step.lanes;
+    final int? wave = step.wave;
+    final ObjectKind? kind = step.unlock;
+    if (colors != null) {
+      return 'color_$colors';
+    }
+    if (lanes != null) {
+      return 'lane_$lanes';
+    }
+    if (wave != null) {
+      return 'wave_$wave';
+    }
+    if (kind != null) {
+      return 'kind_${kind.name}';
+    }
+    if (step.swaps) {
+      return 'swaps';
+    }
+    return null;
   }
 
   void _resolveExits() {

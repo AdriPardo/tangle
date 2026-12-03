@@ -41,8 +41,10 @@ class RoundConfig {
     this.waveChance = 0.4,
     this.unlockFreezeSeconds = 2.2,
     this.missGraceSeconds = 1.2,
-    this.firstSwapDelay = 5,
-    this.swapGap = 16,
+    this.noveltyGap = 8,
+    this.firstSwapDelay = 6,
+    this.gentleSwaps = 3,
+    this.swapGap = 20,
     this.swapGapShrink = 0.04,
     this.minSwapGap = 9,
     this.swapWarningSeconds = 2.4,
@@ -102,6 +104,16 @@ class RoundConfig {
   /// single slip could otherwise let two or three objects out at once and end
   /// the round in a blink. Wrong taps always cost a life.
   final double missGraceSeconds;
+
+  /// Seconds of play (announcement freezes do not count) after something new
+  /// arrives before the next new thing may. A step that comes due sooner
+  /// waits its turn, so novelties never pile up, even when the adaptive pace
+  /// runs the schedule fast. Swap warnings wait for it too.
+  final double noveltyGap;
+
+  /// The first this-many swaps only trade neighbors. Later swaps may trade
+  /// any two containers.
+  final int gentleSwaps;
 
   /// Once a step turns swaps on, the first swap is announced this many
   /// seconds of difficulty clock after the unlock banner.

@@ -12,10 +12,13 @@ import 'package:tangle/rules/round_result.dart';
 ///
 /// - A new or struggling player starts slower (pace 0.8) and the schedule
 ///   adapts gently.
-/// - A strong player starts faster: the schedule runs up to pace 1.3, skips
-///   up to 20 s of the slow opening, and the belts run up to 30 % faster
-///   from the first second (35 % when on a hot streak). A new player, with
-///   no rounds yet, always starts at normal speed.
+/// - A strong player starts faster: the schedule runs up to pace 1.3 and
+///   skips up to 20 s of the slow opening.
+/// - The belts start near the speed the player already handles: 75 % of
+///   [PlayerSave.comfortSpeed], the top speed their recent rounds reached,
+///   up to 2.2 times the opening speed. Only speed jumps ahead; new colors,
+///   belts, and objects still arrive one at a time from the start. A new
+///   player, with no rounds yet, always starts at normal speed.
 /// - After two short rounds in a row the next one is a mercy round: slower,
 ///   no head start, longer breathers after a mistake.
 /// - After three rounds in a row well past the rating, the next one starts a
@@ -27,6 +30,12 @@ class SkillModel {
 
   /// Weight of the latest round in the moving average.
   static const double weight = 0.3;
+
+  /// Share of [PlayerSave.comfortSpeed] the next round starts at.
+  static const double comfortShare = 0.75;
+
+  /// Fastest start, as a multiple of the opening speed.
+  static const double maxStartSpeed = 2.2;
 
   /// A round below this fraction of the rating counts as tough.
   static const double toughBelow = 0.7;
@@ -56,6 +65,7 @@ class SkillModel {
       <double>[200, 1.2],
       <double>[260, 1.3],
     ]);
+    final double comfort = save.comfortSpeed;
     if (isMercy(save)) {
       return PaceConfig(
         adaptive: true,
@@ -63,12 +73,18 @@ class SkillModel {
         minPace: 0.5,
         maxPace: 1.3,
         breatherSeconds: 7,
+        // Still not back to the crawl they have long outgrown.
+        startSpeed: (comfort * 0.6).clamp(1.0, 1.6).toDouble(),
       );
     }
+    speed = math.max(
+      speed,
+      (comfort * comfortShare).clamp(1.0, maxStartSpeed).toDouble(),
+    );
     if (isHot(save)) {
       start += 0.1;
       head = (head + 5).clamp(0, 24).toDouble();
-      speed = math.min(1.35, speed + 0.05);
+      speed = math.min(maxStartSpeed + 0.1, speed + 0.05);
     }
     return PaceConfig(
       adaptive: true,
@@ -85,6 +101,11 @@ class SkillModel {
       return save;
     }
     final double reach = result.reachedClock;
+    final double oldComfort = save.comfortSpeed;
+    final double comfort = oldComfort <= 0
+        ? result.topSpeed
+        : oldComfort * (1 - weight) + result.topSpeed * weight;
+    save = save.copyWith(comfortSpeed: comfort);
     final double old = save.skillRating;
     if (old <= 0) {
       return save.copyWith(skillRating: reach, toughRounds: 0, hotRounds: 0);

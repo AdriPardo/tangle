@@ -27,6 +27,8 @@ class RoundSnapshot {
     this.nextMilestone,
     this.swapSerial = 0,
     this.swapWarningSerial = 0,
+    this.lastUnlockKey,
+    this.lastUnlockAnnounced = false,
   });
 
   final int score;
@@ -62,6 +64,12 @@ class RoundSnapshot {
   /// Rises each time a swap is announced.
   final int swapWarningSerial;
 
+  /// Name of the latest unlock, such as `color_4`.
+  final String? lastUnlockKey;
+
+  /// True when the latest unlock is new to the player and gets a banner.
+  final bool lastUnlockAnnounced;
+
   @override
   bool operator ==(Object other) {
     return other is RoundSnapshot &&
@@ -87,7 +95,9 @@ class RoundSnapshot {
         other.lastUnlockedKind == lastUnlockedKind &&
         other.nextMilestone == nextMilestone &&
         other.swapSerial == swapSerial &&
-        other.swapWarningSerial == swapWarningSerial;
+        other.swapWarningSerial == swapWarningSerial &&
+        other.lastUnlockKey == lastUnlockKey &&
+        other.lastUnlockAnnounced == lastUnlockAnnounced;
   }
 
   @override
@@ -115,5 +125,7 @@ class RoundSnapshot {
     nextMilestone,
     swapSerial,
     swapWarningSerial,
+    lastUnlockKey,
+    lastUnlockAnnounced,
   ]);
 }

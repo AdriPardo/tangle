@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangle/game/playfield_layout.dart';
 import 'package:tangle/game/tangle_playfield.dart';
+import 'package:tangle/rules/adaptive_pace.dart';
 import 'package:tangle/rules/classification.dart';
 import 'package:tangle/rules/difficulty.dart';
 import 'package:tangle/rules/object_color.dart';
@@ -20,6 +21,7 @@ Round swapping({double warning = 2, double gap = 10, int colors = 3}) {
       beltSpeed: 0.01,
       spawnInterval: 600,
       openingColors: colors,
+      noveltyGap: 0,
       firstSwapDelay: 1,
       swapGap: gap,
       swapGapShrink: 0,
@@ -150,12 +152,33 @@ void main() {
       expect(round.binOrder, ObjectColor.values.sublist(0, 3));
     });
 
+    test('the first swaps only trade neighbors', () {
+      final Round round = swapping(gap: 2, warning: 0.5, colors: 5);
+      var checked = 0;
+      while (round.swapSerial < 3) {
+        final List<ObjectColor> before = round.binOrder;
+        final int serial = round.swapSerial;
+        run(round, 0.05);
+        if (round.swapSerial != serial) {
+          final List<int> moved = <int>[
+            for (var i = 0; i < before.length; i++)
+              if (before[i] != round.binOrder[i]) i,
+          ];
+          expect(moved, hasLength(2));
+          expect(moved[1] - moved[0], 1);
+          checked += 1;
+        }
+      }
+      expect(checked, 3);
+    });
+
     test('a color unlocked after swaps joins on the right', () {
       final Round round = Round(
         random: Random(3),
         config: const RoundConfig(
           beltSpeed: 0.01,
           spawnInterval: 600,
+          noveltyGap: 0,
           firstSwapDelay: 0.5,
           swapWarningSeconds: 0.5,
           swapGap: 100,
@@ -234,5 +257,81 @@ void main() {
         closeTo(game.layout.frames[round.slotOf(color)].left, 0.5),
       );
     }
+  });
+
+  group('one novelty at a time', () {
+    test('steps that come due together arrive one by one', () {
+      final Round round = Round(
+        config: const RoundConfig(
+          beltSpeed: 0.01,
+          spawnInterval: 600,
+          unlockFreezeSeconds: 1,
+          noveltyGap: 8,
+          difficultySteps: <DifficultyStep>[
+            DifficultyStep(atSeconds: 5, colors: 4),
+            DifficultyStep(atSeconds: 5, lanes: 2),
+            DifficultyStep(atSeconds: 6, unlock: ObjectKind.bomb),
+          ],
+        ),
+      )..begin();
+      run(round, 5.05);
+      expect(round.activeColors, 4);
+      expect(round.lanes, 1);
+      expect(round.difficultyStep, 1);
+      // The freeze, then 8 s of play before the belt arrives.
+      run(round, 1 + 7.5);
+      expect(round.lanes, 1);
+      run(round, 1);
+      expect(round.lanes, 2);
+      expect(round.unlockedKinds, isEmpty);
+      run(round, 1 + 8.5);
+      expect(round.unlockedKinds, contains(ObjectKind.bomb));
+    });
+
+    test('only something never seen before stops the belts', () {
+      Round make(Set<String> known) => Round(
+        knownNovelties: known,
+        config: const RoundConfig(
+          beltSpeed: 0.01,
+          spawnInterval: 600,
+          difficultySteps: <DifficultyStep>[
+            DifficultyStep(atSeconds: 1, colors: 4),
+          ],
+        ),
+      )..begin();
+      final Round fresh = make(<String>{});
+      run(fresh, 1.05);
+      expect(fresh.lastUnlockAnnounced, isTrue);
+      expect(fresh.frozen, isTrue);
+      expect(fresh.knownNovelties, contains('color_4'));
+
+      final Round known = make(<String>{'color_4'});
+      run(known, 1.05);
+      expect(known.activeColors, 4);
+      expect(known.lastUnlockAnnounced, isFalse);
+      expect(known.frozen, isFalse);
+    });
+
+    test('a head start does not unlock several things at once', () {
+      final Round round = Round(
+        config: const RoundConfig(
+          beltSpeed: 0.01,
+          spawnInterval: 600,
+          pace: PaceConfig(headStartSeconds: 60),
+        ),
+      )..begin();
+      round.tick(0.02);
+      expect(round.difficultyStep, 1);
+      expect(round.unlockSerial, 1);
+    });
+
+    test('the default schedule spaces swaps away from other novelties', () {
+      final int index = defaultDifficultySteps.indexWhere(
+        (DifficultyStep s) => s.swaps,
+      );
+      final double at = defaultDifficultySteps[index].atSeconds;
+      expect(at - defaultDifficultySteps[index - 1].atSeconds, greaterThan(20));
+      expect(defaultDifficultySteps[index + 1].atSeconds - at, greaterThan(20));
+    });
   });
 }

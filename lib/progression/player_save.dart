@@ -85,6 +85,7 @@ class PlayerSave {
     this.rankingsConsent = RankingsConsent.unasked,
     this.rankingsEverOn = false,
     this.skillRating = 0,
+    this.comfortSpeed = 0,
     this.toughRounds = 0,
     this.hotRounds = 0,
     this.seenTips = const <String>[],
@@ -132,6 +133,7 @@ class PlayerSave {
       rankingsConsent = RankingsConsent.unasked,
       rankingsEverOn = false,
       skillRating = 0,
+      comfortSpeed = 0,
       toughRounds = 0,
       hotRounds = 0,
       seenTips = const <String>[],
@@ -202,6 +204,11 @@ class PlayerSave {
   /// round (a moving average). 0 before the first round.
   final double skillRating;
 
+  /// Typical top belt speed this player reaches in an endless round, as a
+  /// multiple of the opening speed (a moving average). 0 before the first
+  /// round. The next round can start near it.
+  final double comfortSpeed;
+
   /// Endless rounds in a row that ended well below [skillRating].
   final int toughRounds;
 
@@ -268,6 +275,7 @@ class PlayerSave {
     RankingsConsent? rankingsConsent,
     bool? rankingsEverOn,
     double? skillRating,
+    double? comfortSpeed,
     int? toughRounds,
     int? hotRounds,
     List<String>? seenTips,
@@ -315,6 +323,7 @@ class PlayerSave {
       rankingsConsent: rankingsConsent ?? this.rankingsConsent,
       rankingsEverOn: rankingsEverOn ?? this.rankingsEverOn,
       skillRating: skillRating ?? this.skillRating,
+      comfortSpeed: comfortSpeed ?? this.comfortSpeed,
       toughRounds: toughRounds ?? this.toughRounds,
       hotRounds: hotRounds ?? this.hotRounds,
       seenTips: seenTips ?? this.seenTips,
@@ -363,6 +372,7 @@ class PlayerSave {
       'rankingsConsent': rankingsConsent.name,
       'rankingsEverOn': rankingsEverOn,
       'skillRating': skillRating,
+      'comfortSpeed': comfortSpeed,
       'toughRounds': toughRounds,
       'hotRounds': hotRounds,
       'seenTips': seenTips,
@@ -471,6 +481,7 @@ class PlayerSave {
       rankingsConsent: RankingsConsent.parse(json['rankingsConsent']),
       rankingsEverOn: json['rankingsEverOn'] == true,
       skillRating: _nonNegativeDouble(json, 'skillRating'),
+      comfortSpeed: _nonNegativeDouble(json, 'comfortSpeed'),
       toughRounds: _nonNegativeInt(json, 'toughRounds'),
       hotRounds: _nonNegativeInt(json, 'hotRounds'),
       seenTips: _stringList(json, 'seenTips'),

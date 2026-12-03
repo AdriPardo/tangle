@@ -63,6 +63,21 @@ RoundConfig tutorialConfig() {
   );
 }
 
+/// Saved tip id for a novelty key. Special objects keep their older
+/// `kind_*` ids so players who already saw them are not told again.
+String noveltyTip(String key) => key.startsWith('kind_') ? key : 'novelty_$key';
+
+/// Novelties [save] has already announced, as round novelty keys.
+Set<String> knownNovelties(PlayerSave save) {
+  return <String>{
+    for (final String tip in save.seenTips)
+      if (tip.startsWith('novelty_'))
+        tip.substring('novelty_'.length)
+      else if (tip.startsWith('kind_'))
+        tip,
+  };
+}
+
 /// The play route: HUD, belts, pause, tutorial, unlock banners, and results.
 class GameplayScreen extends StatefulWidget {
   const GameplayScreen({super.key});
@@ -122,9 +137,11 @@ class _GameplayScreenState extends State<GameplayScreen>
     final PlayerSave save = services.progress.save;
     _tutorial = !save.hintSeen && _mode == GameMode.endless;
     final Strings s = Strings.of(context);
+    final Set<String> known = knownNovelties(save);
     final Round round = switch (_mode) {
       GameMode.daily => Round(
         random: math.Random(dateSeed(services.progress.today)),
+        knownNovelties: known,
       ),
       GameMode.endless when _tutorial => Round(
         config: tutorialConfig(),
@@ -136,9 +153,11 @@ class _GameplayScreenState extends State<GameplayScreen>
           ObjectColor.red,
           ObjectColor.yellow,
         ],
+        knownNovelties: known,
       ),
       GameMode.endless => Round(
         config: RoundConfig(pace: services.progress.paceForNextRound()),
+        knownNovelties: known,
       ),
     };
     final TanglePlayfield game = TanglePlayfield(
@@ -360,6 +379,14 @@ class _GameplayScreenState extends State<GameplayScreen>
   }
 
   void _announce(TangleServices services, RoundSnapshot snapshot) {
+    final String? key = snapshot.lastUnlockKey;
+    if (!snapshot.lastUnlockAnnounced || key == null) {
+      // Already known: it slides in without a banner. A light tick is enough.
+      services.haptics.fire(HapticCue.tap);
+      return;
+    }
+    // Each novelty gets its banner once, ever.
+    services.progress.firstTimeTip(noveltyTip(key));
     final Strings s = Strings.of(context);
     final _Splash? splash = switch (snapshot.lastUnlock) {
       RoundUnlock.color => _Splash(
@@ -449,11 +476,6 @@ class _GameplayScreenState extends State<GameplayScreen>
       _ => null,
     };
     if (notice == null) {
-      return;
-    }
-    // Each special object is explained once, ever.
-    final ObjectKind? kind = snapshot.lastUnlockedKind;
-    if (kind != null && !services.progress.firstTimeTip('kind_${kind.name}')) {
       return;
     }
     services.audio.play(AudioCue.unlock);
