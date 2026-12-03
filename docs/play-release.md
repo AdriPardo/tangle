@@ -28,6 +28,32 @@ keyPassword=...
 
 ## Upload key, once
 
+The usual path is to create the key on your own machine and store it with `gh`. The bootstrap workflow remains if you would rather not run `keytool` locally.
+
+```bash
+read -s ANDROID_KEYSTORE_PASSWORD
+echo
+read -s ANDROID_KEY_PASSWORD
+echo
+export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD
+keytool -genkeypair -keystore upload.jks -storetype JKS \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload \
+  -dname "CN=TANGLE, OU=Tangle, O=Tangle, C=US" \
+  -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD"
+base64 -w0 upload.jks | gh secret set ANDROID_UPLOAD_KEYSTORE --repo AdriPardo/tangle
+printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo AdriPardo/tangle
+printf '%s' "$ANDROID_KEY_PASSWORD" | gh secret set ANDROID_KEY_PASSWORD --repo AdriPardo/tangle
+printf '%s' upload | gh secret set ANDROID_KEY_ALIAS --repo AdriPardo/tangle
+shred -u upload.jks 2>/dev/null || rm -f upload.jks
+unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD
+```
+
+`base64 -w0` is GNU base64. On macOS, use `base64 < upload.jks | tr -d '\n'` instead of `base64 -w0 upload.jks`.
+
+The alias is `upload`. Do not print the passwords or the keystore. `gh secret set` reads the value from stdin.
+
+### Bootstrap, if you do not generate the key yourself
+
 1. Create `ANDROID_BOOTSTRAP_PASSWORD` (a password you keep) **or** `SECRETS_ADMIN_TOKEN` (a token that can write repository secrets).
 2. Actions → **Android keystore bootstrap** → **Run workflow**. Once. If `ANDROID_UPLOAD_KEYSTORE` already exists, the job refuses to make another key.
 3. When a token was set, the four signing secrets exist and there is no artifact. Stop here.
