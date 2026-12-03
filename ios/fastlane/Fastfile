@@ -222,12 +222,18 @@ end
 
 # sigh's fallback names look like "TANGLE App Store 1796295283". Those are unused
 # once the named profile is valid. Deleting a profile does not revoke its certificate.
-def delete_stray_timestamped_profiles
+def delete_stray_timestamped_profiles(profile_name)
+  # A failed repair leaves sigh on a timestamped profile. That file is what
+  # this build signs with, so it must stay. Only sweep leftovers once the
+  # named profile is the one in use.
+  return unless profile_name == PROFILE_NAME
+
   pattern = /\A#{Regexp.escape(PROFILE_NAME)} \d+\z/
   Spaceship::ConnectAPI::Profile.all(
     filter: { name: PROFILE_NAME, profileType: "IOS_APP_STORE" },
     includes: "bundleId"
   ).each do |profile|
+    next if profile.name == profile_name
     next unless profile.name&.match?(pattern)
     bundle = profile.bundle_id&.identifier
     if bundle != BUNDLE_ID
@@ -308,7 +314,7 @@ def install_distribution_signing(api_key)
     UI.user_error!("sigh did not return an App Store profile name.")
   end
   UI.message("Using App Store profile #{profile_name}.")
-  delete_stray_timestamped_profiles
+  delete_stray_timestamped_profiles(profile_name)
 
   signing = {
     use_automatic_signing: false,
