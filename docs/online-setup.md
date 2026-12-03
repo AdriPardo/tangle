@@ -40,8 +40,9 @@ Proyecto: `tangle-75a6f` (el mismo de la analítica).
    objeto (240), objetos por segundo, combos y perfectos que no superen los
    objetos clasificados, fecha de la ronda diaria.
 3. Límites: 2 s entre rondas y 600 rondas al día por jugador.
-4. App Check (DeviceCheck en iOS, Play Integrity en Android) para que solo la
-   app auténtica pueda llamar a las funciones.
+4. App Check usa App Attest en iOS (con DeviceCheck de reserva) y Play
+   Integrity en Android. La exigencia sigue apagada hasta que las métricas
+   muestren peticiones verificadas.
 5. Las rondas rechazadas quedan en la colección `flags` para revisarlas. Para
    expulsar a alguien en silencio, en Firestore pon `banned: true` en su
    documento `players/{uid}`: la app cree que todo va bien pero sus rondas no
@@ -106,21 +107,29 @@ Hecho en las dos plataformas.
 
 ## 5. App Check
 
+La app usa **App Attest** en iOS (con DeviceCheck de reserva) y **Play Integrity**
+en Android. Las compilaciones de depuración usan el proveedor de depuración.
+La exigencia (`ENFORCE_APP_CHECK`) sigue apagada hasta que las métricas
+muestren peticiones verificadas.
+
 1. **Compilación → App Check → Apps**.
-2. iOS: **DeviceCheck**. Crea una clave en Apple Developer → **Keys** → «+»
-   → marca **DeviceCheck**, descarga el `.p8` y súbelo con su Key ID y el
-   Team ID.
+2. iOS: registra **App Attest**. El entitlement del Runner ya pide el entorno
+   `production`. DeviceCheck queda como reserva si App Attest no está
+   disponible.
 3. Android: **Play Integrity**. En Play Console → **Probar y publicar →
    Integridad de la app → API Play Integrity**, vincula el proyecto de Google
-   Cloud de Firebase. El SHA-256 del paso 3.5 ya sirve.
+   Cloud de Firebase. El SHA-256 de la clave de firma de Play ya sirve.
 4. Deja que la app envíe tokens unos días (pantalla **Métricas** de App
    Check). Cuando casi todo salga como «verificado», crea
    `backend/functions/.env` con `ENFORCE_APP_CHECK=true` y vuelve a desplegar.
    Desde ese momento las llamadas sin token se rechazan.
 
-En las compilaciones de depuración la app usa el proveedor de depuración: el
-token sale en el log de Xcode/Android Studio y se registra en App Check →
-**Administrar tokens de depuración**.
+En las compilaciones de depuración el token sale en el log de Xcode o Android
+Studio y se registra en App Check → **Administrar tokens de depuración**.
+
+Añadir App Attest al App ID invalida el perfil `TANGLE App Store`. El lane de
+TestFlight ya regenera ese perfil si no es válido, con el certificado de
+distribución que ya existe.
 
 ## 6. Desplegar el backend
 
