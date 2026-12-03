@@ -16,6 +16,7 @@ import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round.dart';
 import 'package:tangle/rules/round_config.dart';
 import 'package:tangle/rules/round_event.dart';
+import 'package:tangle/rules/round_result.dart';
 import 'package:tangle/rules/round_snapshot.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
@@ -491,7 +492,19 @@ class _GameplayScreenState extends State<GameplayScreen>
     final List<MissionStatus> missions = progress.missions();
     final List<MissionStatus> weekly = progress.weeklyMissions();
     final next = progress.nearestChallenge(done.result);
+    final RoundResult result = done.result;
+    final int lost =
+        result.livesLostToMisses +
+        result.livesLostToWrongTaps +
+        result.livesLostToBombs;
     return GameOverDetails(
+      livesLostLine: lost == 0
+          ? null
+          : Strings.of(context).livesLost(
+              missed: result.livesLostToMisses,
+              wrong: result.livesLostToWrongTaps,
+              bombs: result.livesLostToBombs,
+            ),
       newBest: done.newBest,
       previousBest: done.previousBest,
       xpGained: done.xpGained,

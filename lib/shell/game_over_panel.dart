@@ -27,9 +27,13 @@ class GameOverDetails {
     this.title,
     this.weeklyDone = const <MissionDefinition>[],
     this.achievementsReached = const <({String id, int tier})>[],
+    this.livesLostLine,
   });
 
   final List<MissionDefinition> weeklyDone;
+
+  /// One line on why the round ended, or null.
+  final String? livesLostLine;
 
   /// Achievement tiers reached this round, ready to claim.
   final List<({String id, int tier})> achievementsReached;
@@ -167,6 +171,19 @@ class GameOverPanel extends StatelessWidget {
                               color: TangleColors.mist,
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        if (details.livesLostLine != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              details.livesLostLine!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: TangleColors.mist,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         const SizedBox(height: 18),

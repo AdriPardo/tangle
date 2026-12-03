@@ -142,13 +142,13 @@ void main() {
       expect(round.spawn()!.color, ObjectColor.green);
       // The belts stand still while the new color is announced.
       expect(round.frozen, isTrue);
-      round.tick(2);
+      round.tick(2.2);
       expect(round.frozen, isFalse);
       round.tick(1);
       expect(round.lanes, 2);
       expect(round.lastUnlock, RoundUnlock.lane);
       expect(round.laneSpeed(1), greaterThan(round.laneSpeed(0)));
-      round.tick(2);
+      round.tick(2.2);
       round.tick(1);
       expect(round.unlockedKinds, contains(ObjectKind.bomb));
       expect(round.lastUnlockedKind, ObjectKind.bomb);

@@ -254,7 +254,7 @@ void main() {
     expect(round.classify(lead.color).verdict, ClassificationVerdict.ignored);
     expect(round.lives, 3);
 
-    round.tick(0.6);
+    round.tick(0.8);
     expect(round.frozen, isFalse);
     round.tick(0.1);
     expect(lead.position, greaterThan(atFreeze));
@@ -263,5 +263,50 @@ void main() {
     round.tick(5);
     expect(round.unlockedKinds, contains(ObjectKind.wild));
     expect(round.frozen, isFalse);
+  });
+
+  test('objects escaping together cost one life, not the round', () {
+    final Round round = Round(
+      config: const RoundConfig(
+        beltSpeed: 0.5,
+        spawnInterval: 1000,
+        speedGrowth: 0,
+        gapGrowth: 0,
+        openingLanes: 3,
+        difficultySteps: <DifficultyStep>[],
+      ),
+    );
+    for (var lane = 0; lane < 3; lane++) {
+      round.spawn(color: ObjectColor.red, lane: lane, position: 0.9);
+    }
+    round.tick(0.5);
+    expect(round.isGameOver, isFalse);
+    expect(round.lives, 2);
+    expect(round.livesLostToMisses, 1);
+    expect(round.combo, 0);
+
+    // Once the grace is over, the next escape costs a life again.
+    round.tick(1.5);
+    round.spawn(color: ObjectColor.red, position: 0.95);
+    round.tick(0.2);
+    expect(round.lives, 1);
+    expect(round.livesLostToMisses, 2);
+  });
+
+  test('the result says why lives were lost', () {
+    final Round round = Round(
+      config: const RoundConfig(
+        spawnInterval: 1000,
+        difficultySteps: <DifficultyStep>[],
+      ),
+    );
+    round.spawn(color: ObjectColor.red, position: 0.5);
+    round.classify(ObjectColor.blue);
+    round.spawn(color: ObjectColor.red, position: 0.5, kind: ObjectKind.bomb);
+    round.classify(ObjectColor.red);
+    final result = round.toResult();
+    expect(result.livesLostToWrongTaps, 1);
+    expect(result.livesLostToBombs, 1);
+    expect(result.livesLostToMisses, 0);
   });
 }

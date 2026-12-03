@@ -140,7 +140,7 @@ void main() {
     expect(round.isGameOver, isFalse);
   });
 
-  test('three objects leaving together end the round', () {
+  test('three objects leaving together cost one life', () {
     final Round round = timedRound();
     round.spawn(color: ObjectColor.red, position: 0.5);
     round.spawn(color: ObjectColor.blue, position: 0.6);
@@ -148,8 +148,8 @@ void main() {
 
     round.tick(0.5);
 
-    expect(round.lives, 0);
-    expect(round.isGameOver, isTrue);
+    expect(round.lives, 2);
+    expect(round.isGameOver, isFalse);
     expect(round.score, 0);
     expect(round.objects, isEmpty);
   });

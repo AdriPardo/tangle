@@ -26,6 +26,9 @@ class RoundResult {
     this.mode = 'endless',
     this.difficultyClock,
     this.averagePace = 1,
+    this.livesLostToMisses = 0,
+    this.livesLostToWrongTaps = 0,
+    this.livesLostToBombs = 0,
   });
 
   final int score;
@@ -52,6 +55,12 @@ class RoundResult {
 
   /// Average speed of the schedule over the round (1 is real time).
   final double averagePace;
+
+  /// Why lives were lost: objects that reached the end, a bin of the wrong
+  /// color, and tapping while a bomb was the front object.
+  final int livesLostToMisses;
+  final int livesLostToWrongTaps;
+  final int livesLostToBombs;
 
   double get reachedClock => difficultyClock ?? durationSeconds;
 

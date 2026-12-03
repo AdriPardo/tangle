@@ -50,6 +50,8 @@ Score math lives on `Round` and `ComboTable`. Extra milestones are added on `Rou
 
 ## 6. Lives and combos
 
+When an object reaches the end and costs a life, any other object that escapes in the next 1.2 seconds clears the combo but costs no life (`RoundConfig.missGraceSeconds`), so a wave across several belts cannot end the round in one blink. Wrong taps always cost a life. The results screen says how the lives were lost (objects that reached the end, wrong containers, bombs tapped).
+
 - The player starts with 3 lives.
 - Each mistake spends one life. A wrong color and an object that reaches the end unsorted are both mistakes. Either one resets the combo to 0.
 - Consecutive correct sorts raise the combo.

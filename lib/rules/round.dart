@@ -106,6 +106,12 @@ class Round {
   bool get slowMotionActive => elapsed < _slowUntil;
 
   double _freezeLeft = 0;
+  double _graceUntil = -1;
+
+  /// Lives lost so far, by cause.
+  int livesLostToMisses = 0;
+  int livesLostToWrongTaps = 0;
+  int livesLostToBombs = 0;
 
   /// True while the belts stand still for a new color, belt, or wave.
   bool get frozen => _freezeLeft > 0;
@@ -220,6 +226,10 @@ class Round {
     lives = config.startingLives;
     _status = RoundStatus.playing;
     _freezeLeft = 0;
+    _graceUntil = -1;
+    livesLostToMisses = 0;
+    livesLostToWrongTaps = 0;
+    livesLostToBombs = 0;
     _objects.clear();
     _scoreMarks.clear();
     _schedule.reset(interval: config.spawnInterval);
@@ -445,6 +455,9 @@ class Round {
       difficultyStep: difficultyStep,
       difficultyClock: _pace.clock,
       averagePace: _pace.averagePace,
+      livesLostToMisses: livesLostToMisses,
+      livesLostToWrongTaps: livesLostToWrongTaps,
+      livesLostToBombs: livesLostToBombs,
       scoreMarks: List<ScoreMark>.of(_scoreMarks),
       gameOver: isGameOver,
       perfectSorts: perfectSorts,
@@ -577,11 +590,25 @@ class Round {
     }
     combo = 0;
     cleanStreak = 0;
-    mistakes += 1;
     lastEventMilestone = false;
     lastEventPerfect = false;
     _feverUntil = -1;
+    if (exited && elapsed < _graceUntil) {
+      // Part of the same slip: the combo is gone, the life is not.
+      lastEvent = RoundEvent.miss;
+      eventSerial += 1;
+      return;
+    }
+    mistakes += 1;
     _pace.noteMistake();
+    if (exited) {
+      livesLostToMisses += 1;
+      _graceUntil = elapsed + config.missGraceSeconds;
+    } else if (event == RoundEvent.bomb) {
+      livesLostToBombs += 1;
+    } else {
+      livesLostToWrongTaps += 1;
+    }
     lives -= 1;
     if (lives <= 0) {
       lives = 0;
