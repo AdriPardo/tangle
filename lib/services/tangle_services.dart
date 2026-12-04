@@ -74,6 +74,10 @@ class TangleServices {
           current: () => this.progress.save.analyticsConsent,
           answer: setAnalyticsConsent,
         ),
+        AdConsentStep(
+          undecided: adConsentUndecided,
+          request: requestAdConsent,
+        ),
       ],
     );
   }
