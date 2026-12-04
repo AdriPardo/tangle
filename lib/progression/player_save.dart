@@ -67,8 +67,8 @@ enum NotificationsConsent {
 /// lifetime stats, achievement tiers, the player title, weekly missions, and
 /// the daily shop deal. Missing fields migrate to defaults.
 ///
-/// [adsRemoved] is a local presentation flag. The store is the source of truth
-/// and a later restore must overwrite it. This build does not contact a store.
+/// [adsRemoved] is set when the store confirms or restores the remove-ads
+/// product. Ads read it; the purchase service writes it.
 class PlayerSave {
   const PlayerSave({
     required this.saveVersion,
@@ -119,6 +119,8 @@ class PlayerSave {
     this.notificationsConsent = NotificationsConsent.unasked,
     this.notificationAskDate,
     this.notificationAsks = 0,
+    this.ownedProducts = const <String>[],
+    this.grantedPurchases = const <String>[],
     this.migrated = false,
   });
 
@@ -171,6 +173,8 @@ class PlayerSave {
       notificationsConsent = NotificationsConsent.unasked,
       notificationAskDate = null,
       notificationAsks = 0,
+      ownedProducts = const <String>[],
+      grantedPurchases = const <String>[],
       migrated = false;
 
   final int saveVersion;
@@ -276,6 +280,14 @@ class PlayerSave {
   /// How many times the results screen has offered notifications.
   final int notificationAsks;
 
+  /// Store products that are bought once and kept, such as remove-ads or the
+  /// starter pack. A restore from the store adds to this list.
+  final List<String> ownedProducts;
+
+  /// Store transaction ids already paid into this save, newest last, so a
+  /// purchase the store reports twice is granted once.
+  final List<String> grantedPurchases;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -330,6 +342,8 @@ class PlayerSave {
     NotificationsConsent? notificationsConsent,
     String? notificationAskDate,
     int? notificationAsks,
+    List<String>? ownedProducts,
+    List<String>? grantedPurchases,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -382,6 +396,8 @@ class PlayerSave {
       notificationsConsent: notificationsConsent ?? this.notificationsConsent,
       notificationAskDate: notificationAskDate ?? this.notificationAskDate,
       notificationAsks: notificationAsks ?? this.notificationAsks,
+      ownedProducts: ownedProducts ?? this.ownedProducts,
+      grantedPurchases: grantedPurchases ?? this.grantedPurchases,
     );
   }
 
@@ -435,6 +451,8 @@ class PlayerSave {
       'notificationsConsent': notificationsConsent.name,
       'notificationAskDate': notificationAskDate,
       'notificationAsks': notificationAsks,
+      'ownedProducts': ownedProducts,
+      'grantedPurchases': grantedPurchases,
     };
   }
 
@@ -561,6 +579,8 @@ class PlayerSave {
         'notificationAskDate',
       ),
       notificationAsks: _nonNegativeInt(json, 'notificationAsks'),
+      ownedProducts: _stringList(json, 'ownedProducts'),
+      grantedPurchases: _stringList(json, 'grantedPurchases'),
       migrated: migrated,
     );
   }

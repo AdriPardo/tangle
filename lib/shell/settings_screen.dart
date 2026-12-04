@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/challenges.dart';
 import 'package:tangle/progression/player_save.dart';
+import 'package:tangle/services/purchases.dart';
 import 'package:tangle/shell/account_card.dart';
+import 'package:tangle/shell/store_section.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
@@ -247,26 +249,38 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (ReleaseFlags.realMoney) ...<Widget>[
+          if (services != null &&
+              ReleaseFlags.realMoney &&
+              services.purchases.available) ...<Widget>[
             const SizedBox(height: 12),
-            Text(
-              save.adsRemoved
-                  ? 'Interstitials are marked off on this device.'
-                  : 'Interstitials are still allowed between rounds.',
-              style: const TextStyle(
-                color: TangleColors.mist,
-                fontSize: 14,
-                height: 1.35,
+            if (save.adsRemoved && ReleaseFlags.ads)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  s.adsRemovedNote,
+                  style: const TextStyle(
+                    color: TangleColors.mint,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'adsRemoved is a local presentation flag. The store must restore '
-              'it later. This build does not sell or restore purchases.',
-              style: TextStyle(
-                color: TangleColors.mist,
-                fontSize: 14,
-                height: 1.35,
+            TangleCard(
+              onTap: () async {
+                final PurchaseService purchases = services.purchases;
+                await purchases.restore();
+                final PurchaseNotice? notice = purchases.notice.value;
+                purchases.notice.value = null;
+                if (notice != null && context.mounted) {
+                  showPurchaseNotice(context, notice);
+                }
+              },
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.restore_rounded, color: TangleColors.sky),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(s.restorePurchases, style: label)),
+                ],
               ),
             ),
           ],

@@ -20,6 +20,14 @@ TANGLE shows Google AdMob ads: rewarded videos you choose to watch (one more lif
 
 You can play with no network connection; then no ads are shown.
 
+## Notifications
+
+The game asks whether you want reminders (streak, league close, new missions, league result). If you say no, nothing is sent. If you say yes, reminders are scheduled on the phone, and Firebase Cloud Messaging creates an install identifier. If you play in the leagues, that identifier and your language are stored on your account for the weekly result. Turning notifications off in the game removes the identifier. You can also turn them off in the phone's settings.
+
+## In-app purchases
+
+You can buy coins, bundles and "Remove ads". The App Store or Google Play handles the payment; we never see your card, name or email. The store tells the game only which product you bought and a transaction id, kept in your save so a purchase is never granted twice. If you allowed anonymous stats, the product you bought is sent too.
+
 ## Children
 
 The game does not knowingly collect data from anyone, including children.

@@ -2,15 +2,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/shop.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
-import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/haptics.dart';
 import 'package:tangle/shell/cosmetic_tile.dart';
+import 'package:tangle/shell/store_section.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_page.dart';
@@ -18,8 +17,8 @@ import 'package:tangle/shell/tangle_primary_button.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
-/// Boosters and looks for coins. The euro catalog is included only when
-/// [ReleaseFlags.realMoney] is on.
+/// Boosters and looks for coins, plus real-money offers and coin packs once
+/// the store returns prices (see [StoreSection]).
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
@@ -136,6 +135,7 @@ class ShopScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: <Widget>[
           if (services != null) _DealCard(save: save),
+          if (services != null) StoreSection(services: services),
           SectionTitle(s.boosters),
           boosterRow(BoosterItem.secondChance),
           boosterRow(BoosterItem.slowMotion),
@@ -157,31 +157,6 @@ class ShopScreen extends StatelessWidget {
               style: const TextStyle(color: TangleColors.mist, fontSize: 13),
             ),
           ),
-          if (ReleaseFlags.realMoney) ...<Widget>[
-            SectionTitle(s.store),
-            const Text(
-              'The store is not connected. Prices are catalog data. '
-              'Remove-ads is a local flag until the store restores it. '
-              'No subscriptions.',
-              style: TextStyle(
-                color: TangleColors.mist,
-                fontSize: 14,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (final StoreProduct product in storeCatalog) ...<Widget>[
-              Text(
-                '${product.title} · ${product.priceLabel}',
-                style: const TextStyle(
-                  color: TangleColors.cream,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ],
         ],
       ),
     );
