@@ -9,8 +9,8 @@
 /// Google Play returns a price for them, so a build without products set up
 /// in the stores shows nothing. Remove-ads is listed only while [ads] is on.
 ///
-/// Stays off until those products exist in the stores. The purchase code is
-/// in the app either way.
+/// The products already exist in App Store Connect and Google Play. A build
+/// without store prices still hides the paid section.
 abstract final class ReleaseFlags {
   static bool get ads => _ads;
 
@@ -18,5 +18,5 @@ abstract final class ReleaseFlags {
 
   static bool get realMoney => _realMoney;
 
-  static const bool _realMoney = false;
+  static const bool _realMoney = true;
 }
