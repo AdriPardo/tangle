@@ -4,6 +4,7 @@ import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_app.dart';
@@ -94,13 +95,11 @@ void main() {
     expect(AnalyticsConsent.parse('maybe'), AnalyticsConsent.unasked);
   });
 
-  testWidgets('the menu asks once and Yes turns sending on', (tester) async {
+  Future<TangleServices> openApp(WidgetTester tester, _FakeSink sink) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
-    final _FakeSink sink = _FakeSink();
     final TangleServices services = TangleServices(
       progress: PlayerProgress(),
       analytics: ConsentedAnalytics(sink: sink),
@@ -111,41 +110,56 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    return services;
+  }
 
-    expect(find.text(Strings.english.consentTitle), findsOneWidget);
+  testWidgets('the splash asks once and Yes turns sending on', (tester) async {
+    final _FakeSink sink = _FakeSink();
+    final TangleServices services = await openApp(tester, sink);
+
+    expect(find.text(Strings.english.analyticsPermissionTitle), findsOneWidget);
+    expect(find.text(Strings.english.play), findsNothing);
     await tester.tap(find.text(Strings.english.consentYes));
     await tester.pump();
     await tester.pump();
+    await tester.pump();
 
+    expect(find.text(Strings.english.analyticsPermissionTitle), findsNothing);
+    expect(find.text(Strings.english.play), findsOneWidget);
     expect(find.text(Strings.english.consentTitle), findsNothing);
     expect(services.progress.save.analyticsConsent, AnalyticsConsent.granted);
     expect(sink.enabledCalls, contains(true));
     expect(sink.sent, contains(AnalyticsEvent.analyticsAllowed));
   });
 
-  testWidgets('No hides the card and sends nothing', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
+  testWidgets('Not now sends nothing and the menu asks again later', (
+    tester,
+  ) async {
     final _FakeSink sink = _FakeSink();
-    final TangleServices services = TangleServices(
-      progress: PlayerProgress(),
-      analytics: ConsentedAnalytics(sink: sink),
-      trackSession: false,
-    );
-    await tester.pumpWidget(
-      TangleApp(services: services, locale: const Locale('en')),
-    );
+    final TangleServices services = await openApp(tester, sink);
+
+    await tester.tap(find.text(Strings.english.notNow));
+    await tester.pump();
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.text(Strings.english.consentNo));
-    await tester.pump();
-
+    // Straight to the menu, with no second question at cold start.
+    expect(find.text(Strings.english.play), findsOneWidget);
     expect(find.text(Strings.english.consentTitle), findsNothing);
-    expect(services.progress.save.analyticsConsent, AnalyticsConsent.denied);
+    expect(services.progress.save.analyticsConsent, AnalyticsConsent.unasked);
     expect(sink.sent, isEmpty);
+
+    // A few rounds later, back from a round, the menu asks again.
+    final PermissionFlow flow = services.permissions;
+    expect(await flow.laterQuestion(playedThisSession: true), isNull);
+    services.progress.save = services.progress.save.copyWith(
+      totalGames: PermissionFlow.laterMinGames,
+    );
+    expect(await flow.laterQuestion(playedThisSession: false), isNull);
+    // Same day as the "not now": still too soon.
+    expect(await flow.laterQuestion(playedThisSession: true), isNull);
+
+    // The splash does not ask again on the next launch.
+    expect(await flow.launchQueue(), isEmpty);
   });
 }

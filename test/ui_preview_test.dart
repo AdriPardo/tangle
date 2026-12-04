@@ -18,9 +18,11 @@ import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/tangle_app.dart';
 import 'package:tangle/shell/tangle_theme.dart';
+import 'package:tangle/shell/tangle_widgets.dart';
 
 import 'online_test.dart' show FakeOnline;
 import 'purchases_test.dart' show FakeStore;
@@ -191,6 +193,105 @@ void main() {
     await fonts(tester);
     await boot(tester, save: veteran);
     await shot(tester, '01_menu');
+  });
+
+  testWidgets('splash intro', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    AmbientMotion.enabled = true;
+    addTearDown(() => AmbientMotion.enabled = false);
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final TangleServices services = TangleServices(trackSession: false);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        child: TangleApp(
+          services: services,
+          theme: tangleTheme(fontFamily: 'Roboto'),
+          locale: Locale(lang),
+        ),
+      ),
+    );
+    await tester.pump();
+    var elapsed = 0;
+    for (final int ms in <int>[60, 300, 700, 1100, 1300, 1600, 2000, 2480]) {
+      await tester.pump(Duration(milliseconds: ms - elapsed));
+      elapsed = ms;
+      await shot(tester, '20_splash_${ms.toString().padLeft(4, '0')}');
+    }
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('splash permission cards', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    AmbientMotion.enabled = true;
+    addTearDown(() => AmbientMotion.enabled = false);
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final TangleServices services = TangleServices(
+      analytics: ConsentedAnalytics(sink: _PreviewSink()),
+      trackSession: false,
+    );
+    services.permissions
+      ..register(
+        NotificationPermissionStep(
+          undecided: () => true,
+          request: () async => true,
+        ),
+      )
+      ..register(
+        AdConsentStep(undecided: () async => true, request: () async {}),
+      );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        child: TangleApp(
+          services: services,
+          theme: tangleTheme(fontFamily: 'Roboto'),
+          locale: Locale(lang),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 800));
+    await shot(tester, '21_permission_stats');
+    await tester.tap(find.text(lang == 'es' ? 'Ahora no' : 'Not now'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await shot(tester, '22_permission_notifications');
+    await tester.tap(find.text(lang == 'es' ? 'Ahora no' : 'Not now'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await shot(tester, '23_permission_ads');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('postponed question back in the menu', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    final TangleServices services = await boot(
+      tester,
+      save: veteran.copyWith(
+        seenTips: <String>[
+          PermissionFlow.launchTip(PermissionKind.analytics),
+          'permission_later_analytics_2026-01-01',
+        ],
+      ),
+      analytics: ConsentedAnalytics(sink: _PreviewSink()),
+    );
+    services.adSession.noteRoundStarted();
+    services.adSession.noteRoundFinished();
+    services.progress.rememberTip('preview_refresh');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await shot(tester, '24_permission_later_menu');
   });
 
   testWidgets('first-launch stats question', (tester) async {
