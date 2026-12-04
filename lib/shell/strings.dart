@@ -468,6 +468,32 @@ class Strings {
   );
   String get consentYes => _t('Yes, share', 'Sí, compartir');
   String get consentNo => _t('No, thanks', 'No, gracias');
+
+  // Splash and permission cards.
+  String get splashTapToSkip => _t('Tap to skip', 'Toca para saltar');
+  String permissionStep(int index, int count) =>
+      _t('$index of $count', '$index de $count');
+  String get permissionContinue => _t('Continue', 'Continuar');
+  String get analyticsPermissionTitle =>
+      _t('Help us make Tangle better', 'Ayúdanos a mejorar Tangle');
+  String get analyticsPermissionBody => _t(
+    'Share anonymous game stats, like how long rounds last, so we can tune the difficulty. No name and no tracking. You can change it in Settings.',
+    'Comparte estadísticas anónimas, como cuánto duran las rondas, para ajustar la dificultad. Sin nombre y sin rastreo. Puedes cambiarlo en Ajustes.',
+  );
+  String get notificationsPermissionTitle =>
+      _t('Want a heads-up?', '¿Te avisamos?');
+  String get notificationsPermissionBody => _t(
+    'We let you know when your streak is in danger, new missions arrive or someone passes you in your league. Few alerts, never spam.',
+    'Te avisamos cuando tu racha esté en peligro, lleguen misiones nuevas o alguien te adelante en la liga. Pocos avisos y nunca spam.',
+  );
+  String get notificationsPermissionYes =>
+      _t('Yes, let me know', 'Sí, avísame');
+  String get adsPermissionTitle =>
+      _t('Free thanks to ads', 'Gratis gracias a los anuncios');
+  String get adsPermissionBody => _t(
+    'Tangle is free because it shows some ads. Next, you can choose whether they fit your tastes. Whatever you pick, you will not see more ads.',
+    'Tangle es gratis porque muestra algunos anuncios. A continuación puedes elegir si se ajustan a tus gustos. Elijas lo que elijas, no verás más anuncios.',
+  );
   String get replayTutorial =>
       _t('Show the tutorial again', 'Ver el tutorial otra vez');
   String get tutorialReset => _t(

@@ -19,6 +19,7 @@ import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/haptics.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/rewards.dart';
 
 /// The shell's handles for save, audio, analytics, and the ad/store seams.
@@ -61,6 +62,16 @@ class TangleServices {
         const AnalyticsEvent(name: AnalyticsEvent.sessionStarted),
       );
     }
+    permissions = PermissionFlow(
+      progress: this.progress,
+      steps: <PermissionStep>[
+        AnalyticsPermissionStep(
+          available: () => analyticsAvailable,
+          current: () => this.progress.save.analyticsConsent,
+          answer: setAnalyticsConsent,
+        ),
+      ],
+    );
   }
 
   final PlayerProgress progress;
@@ -81,6 +92,18 @@ class TangleServices {
   final ValueNotifier<SaveConflict?> saveConflict =
       ValueNotifier<SaveConflict?>(null);
 
+  /// When and in what order the app asks for permissions. The splash asks
+  /// the first time; the menu asks again later after a "not now".
+  late final PermissionFlow permissions;
+
+  final Completer<void> _ready = Completer<void>();
+
+  /// Completes once the saved profile is loaded, so the splash knows whether
+  /// this is a first launch. A graph built without [attachPlatformSave]
+  /// (tests, previews) is ready at once.
+  Future<void> get ready => _attaching ? _ready.future : Future<void>.value();
+  bool _attaching = false;
+
   Timer? _uploadTimer;
   String? _lastUploaded;
   bool _watchingSave = false;
@@ -90,6 +113,17 @@ class TangleServices {
   /// The widget tree does not wait on this. Until it returns, the in-memory
   /// defaults are what the menu shows.
   Future<void> attachPlatformSave() async {
+    _attaching = true;
+    try {
+      await _attachPlatformSave();
+    } finally {
+      if (!_ready.isCompleted) {
+        _ready.complete();
+      }
+    }
+  }
+
+  Future<void> _attachPlatformSave() async {
     final SaveRepository repository = await openSaveRepository();
     progress.attachRepository(repository);
     await progress.load();
