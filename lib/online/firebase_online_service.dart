@@ -560,6 +560,21 @@ class FirebaseOnlineService extends OnlineService {
   }
 
   @override
+  Future<void> setPushToken(String? token, {required String language}) async {
+    try {
+      if (!await _ready()) {
+        return;
+      }
+      await _call('setPushToken', <String, Object?>{
+        'token': token,
+        'language': language,
+      });
+    } on Object catch (error) {
+      debugPrint('push token not stored: $error');
+    }
+  }
+
+  @override
   Future<bool> deleteAccount({bool startFresh = true}) async {
     try {
       if (!await _ready()) {

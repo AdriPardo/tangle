@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/notifications/reminder_plan.dart';
 import 'package:tangle/online/online_models.dart';
 import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
@@ -13,7 +14,7 @@ import 'package:tangle/rules/object_color.dart';
 ///
 /// The device language picks the set. Anything that is not Spanish uses
 /// English. Keep the two lists in step: each getter has both.
-class Strings {
+class Strings implements ReminderCopy {
   const Strings._(this.es);
 
   static const Strings english = Strings._(false);
@@ -460,6 +461,66 @@ class Strings {
   String get vibration => _t('Vibration', 'Vibración');
   String get statsSharing =>
       _t('Share anonymous stats', 'Compartir estadísticas anónimas');
+  String get notificationsSetting => _t('Notifications', 'Notificaciones');
+  String get notificationsBlocked => _t(
+    'Notifications are off for Tangle in your phone settings.',
+    'Las notificaciones de Tangle están desactivadas en los ajustes del teléfono.',
+  );
+  @override
+  String get notificationChannel =>
+      _t('Reminders and leagues', 'Recordatorios y ligas');
+  @override
+  String reminderTitle(PlannedReminder r) => switch (r.kind) {
+    ReminderKind.streak => _t(
+      'Your ${r.streak}-day streak 🔥',
+      'Tu racha de ${r.streak} días 🔥',
+    ),
+    ReminderKind.leagueClosing => _t(
+      'The league closes in a few hours',
+      'La liga cierra en unas horas',
+    ),
+    ReminderKind.weeklyMissions => _t(
+      'New weekly missions',
+      'Misiones semanales nuevas',
+    ),
+    ReminderKind.comeBack1 => _t('One more round?', '¿Otra ronda?'),
+    ReminderKind.comeBack3 => _t(
+      'The belts miss you',
+      'Las cintas te echan de menos',
+    ),
+    ReminderKind.comeBack7 => _t('Been a while!', '¡Cuánto tiempo!'),
+  };
+  @override
+  String reminderBody(PlannedReminder r, {required int bestScore}) =>
+      switch (r.kind) {
+        ReminderKind.streak => _t(
+          'Claim today\'s reward before midnight to keep it going.',
+          'Recoge el premio de hoy antes de medianoche para no perderla.',
+        ),
+        ReminderKind.leagueClosing => _t(
+          'Play a round and climb before the week ends.',
+          'Juega una ronda y sube puestos antes del cierre.',
+        ),
+        ReminderKind.weeklyMissions => _t(
+          'Fresh rewards are waiting for you this week.',
+          'Hay recompensas nuevas esperándote esta semana.',
+        ),
+        ReminderKind.comeBack1 =>
+          bestScore > 0
+              ? _t(
+                  'Your best is $bestScore. Can you beat it today?',
+                  'Tu récord es $bestScore. ¿Lo superas hoy?',
+                )
+              : _t('The belt is waiting for you.', 'La cinta te espera.'),
+        ReminderKind.comeBack3 => _t(
+          'Your daily reward is waiting. One quick round and done.',
+          'Tu premio diario te espera. Una ronda rápida y listo.',
+        ),
+        ReminderKind.comeBack7 => _t(
+          'Your coins and progress are still here. Come back any time.',
+          'Tus monedas y tu progreso siguen aquí. Vuelve cuando quieras.',
+        ),
+      };
   String get consentTitle =>
       _t('Help improve Tangle?', '¿Nos ayudas a mejorar Tangle?');
   String get consentBody => _t(

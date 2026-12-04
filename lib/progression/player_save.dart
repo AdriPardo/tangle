@@ -39,6 +39,25 @@ enum RankingsConsent {
   }
 }
 
+/// Whether the player wants reminders and league news on this phone.
+///
+/// [granted] means the player said yes in the game. The phone's own setting
+/// can still block them; the game then simply shows nothing.
+enum NotificationsConsent {
+  unasked,
+  granted,
+  denied;
+
+  static NotificationsConsent parse(Object? raw) {
+    for (final NotificationsConsent value in values) {
+      if (value.name == raw) {
+        return value;
+      }
+    }
+    return unasked;
+  }
+}
+
 /// Versioned local profile.
 ///
 /// Version 1 stored the original field set. Version 2 adds audio levels, the
@@ -97,6 +116,9 @@ class PlayerSave {
     this.weeklyClaimed = const <bool>[],
     this.dealDate,
     this.leagueInviteDate,
+    this.notificationsConsent = NotificationsConsent.unasked,
+    this.notificationAskDate,
+    this.notificationAsks = 0,
     this.migrated = false,
   });
 
@@ -146,6 +168,9 @@ class PlayerSave {
       weeklyClaimed = const <bool>[],
       dealDate = null,
       leagueInviteDate = null,
+      notificationsConsent = NotificationsConsent.unasked,
+      notificationAskDate = null,
+      notificationAsks = 0,
       migrated = false;
 
   final int saveVersion;
@@ -241,6 +266,16 @@ class PlayerSave {
   /// Local date the results screen last invited the player to the leagues.
   final String? leagueInviteDate;
 
+  /// The player's answer about notifications. A phone's choice: a cloud
+  /// profile never overrides it.
+  final NotificationsConsent notificationsConsent;
+
+  /// Local date the results screen last offered notifications.
+  final String? notificationAskDate;
+
+  /// How many times the results screen has offered notifications.
+  final int notificationAsks;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -292,6 +327,9 @@ class PlayerSave {
     List<bool>? weeklyClaimed,
     String? dealDate,
     String? leagueInviteDate,
+    NotificationsConsent? notificationsConsent,
+    String? notificationAskDate,
+    int? notificationAsks,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -341,6 +379,9 @@ class PlayerSave {
       weeklyClaimed: weeklyClaimed ?? this.weeklyClaimed,
       dealDate: dealDate ?? this.dealDate,
       leagueInviteDate: leagueInviteDate ?? this.leagueInviteDate,
+      notificationsConsent: notificationsConsent ?? this.notificationsConsent,
+      notificationAskDate: notificationAskDate ?? this.notificationAskDate,
+      notificationAsks: notificationAsks ?? this.notificationAsks,
     );
   }
 
@@ -391,6 +432,9 @@ class PlayerSave {
       'weeklyClaimed': weeklyClaimed,
       'dealDate': dealDate,
       'leagueInviteDate': leagueInviteDate,
+      'notificationsConsent': notificationsConsent.name,
+      'notificationAskDate': notificationAskDate,
+      'notificationAsks': notificationAsks,
     };
   }
 
@@ -509,6 +553,14 @@ class PlayerSave {
         json['leagueInviteDate'],
         'leagueInviteDate',
       ),
+      notificationsConsent: NotificationsConsent.parse(
+        json['notificationsConsent'],
+      ),
+      notificationAskDate: _optionalDate(
+        json['notificationAskDate'],
+        'notificationAskDate',
+      ),
+      notificationAsks: _nonNegativeInt(json, 'notificationAsks'),
       migrated: migrated,
     );
   }

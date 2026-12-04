@@ -113,6 +113,17 @@ async function playRound(user, score, extra) {
   assert.equal((await call(ana, 'setName', { name: 'mierda' })).error, 'INVALID_ARGUMENT');
   assert.deepEqual(await call(ana, 'setName', { name: '  Ana  Pro ' }), { name: 'Ana Pro' });
 
+  // Push address: stored on the player, cleared with null, junk refused.
+  const fid = 'cKx9-AbCdEfGhIjKlMnOpQ';
+  assert.deepEqual(await call(bob, 'setPushToken', { token: fid, language: 'es' }), { stored: true });
+  const bobPush = (await read(bob, `players/${bob.uid}`)).body.fields.push.mapValue.fields;
+  assert.equal(bobPush.address.stringValue, fid);
+  assert.equal(bobPush.language.stringValue, 'es');
+  assert.equal((await call(bob, 'setPushToken', { token: 'x y' })).error, 'INVALID_ARGUMENT');
+  assert.deepEqual(await call(ana, 'setPushToken', { token: fid, language: 'en' }), { stored: true });
+  assert.deepEqual(await call(ana, 'setPushToken', { token: null }), { stored: false });
+  assert.equal((await read(ana, `players/${ana.uid}`)).body.fields.push, undefined);
+
   // Rules: boards are readable, nothing is writable, players are private.
   const board = await read(ana, 'leaderboards/alltime/entries');
   assert.equal(board.status, 200);

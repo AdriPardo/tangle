@@ -119,6 +119,34 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (services != null && services.notificationsAvailable)
+                  Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.notifications_active_rounded,
+                        color: TangleColors.sun,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(s.notificationsSetting, style: label),
+                      ),
+                      Switch(
+                        value: services.notificationsOn,
+                        onChanged: (bool on) async {
+                          final ScaffoldMessengerState? messenger =
+                              ScaffoldMessenger.maybeOf(context);
+                          final bool allowed = await services.setNotifications(
+                            on,
+                          );
+                          if (on && !allowed) {
+                            messenger?.showSnackBar(
+                              SnackBar(content: Text(s.notificationsBlocked)),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 if (services != null && services.analyticsAvailable)
                   Row(
                     children: <Widget>[

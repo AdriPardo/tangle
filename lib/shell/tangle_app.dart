@@ -39,11 +39,18 @@ class TangleApp extends StatefulWidget {
 class _TangleAppState extends State<TangleApp> {
   late final TangleServices _services = widget.services ?? TangleServices();
   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+  late final _TopRoute _topRoute = _TopRoute(_openNotificationRoute);
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _services.saveConflict.addListener(_askAboutSave);
+    _services.openRoute.addListener(_openNotificationRoute);
+    _lifecycle = AppLifecycleListener(
+      onPause: () => unawaited(_services.appPaused()),
+      onResume: () => unawaited(_services.appResumed()),
+    );
     if (widget.services == null) {
       unawaited(_services.attachPlatformSave());
     }
@@ -52,7 +59,30 @@ class _TangleAppState extends State<TangleApp> {
   @override
   void dispose() {
     _services.saveConflict.removeListener(_askAboutSave);
+    _services.openRoute.removeListener(_openNotificationRoute);
+    _lifecycle.dispose();
     super.dispose();
+  }
+
+  /// Opens the screen a tapped notification points at, once the menu is up.
+  void _openNotificationRoute() {
+    final String? wanted = _services.openRoute.value;
+    final String? top = _topRoute.name;
+    if (wanted == null || top == null || top == RouteNames.bootstrap) {
+      return;
+    }
+    _services.openRoute.value = null;
+    final String? name = switch (wanted) {
+      'rankings' => RouteNames.rankings,
+      'missions' => RouteNames.missions,
+      _ => null,
+    };
+    if (name == null || name == top) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_navigator.currentState?.pushNamed(name));
+    });
   }
 
   void _askAboutSave() {
@@ -64,10 +94,14 @@ class _TangleAppState extends State<TangleApp> {
 
   @override
   Widget build(BuildContext context) {
+    _services.reminderCopy = Strings.forLocale(
+      widget.locale ?? WidgetsBinding.instance.platformDispatcher.locale,
+    );
     return TangleScope(
       services: _services,
       child: MaterialApp(
         navigatorKey: _navigator,
+        navigatorObservers: <NavigatorObserver>[_topRoute],
         title: ProductInfo.name,
         debugShowCheckedModeBanner: false,
         theme: widget.theme ?? tangleTheme(),
@@ -110,4 +144,33 @@ class _TangleAppState extends State<TangleApp> {
       ),
     );
   }
+}
+
+/// Remembers the name of the route on top, and calls [onChange] when it moves.
+class _TopRoute extends NavigatorObserver {
+  _TopRoute(this.onChange);
+
+  final VoidCallback onChange;
+  String? name;
+
+  void _set(Route<dynamic>? route) {
+    name = route?.settings.name;
+    onChange();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _set(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _set(newRoute);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _set(previousRoute);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _set(previousRoute);
 }

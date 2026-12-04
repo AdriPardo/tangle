@@ -368,6 +368,7 @@ void main() {
       'lib/services/firebase_analytics_sink.dart',
       'lib/services/firebase_bootstrap.dart',
       'lib/online/firebase_online_service.dart',
+      'lib/notifications/firebase_push_platform.dart',
     };
     for (final FileSystemEntity entity in Directory(
       'lib',

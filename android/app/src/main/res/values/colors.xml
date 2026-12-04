@@ -2,4 +2,5 @@
 <resources>
     <color name="ink">#FF1B2430</color>
 	<color name="ic_launcher_background">#06142c</color>
+    <color name="notification_accent">#FFFFC83D</color>
 </resources>

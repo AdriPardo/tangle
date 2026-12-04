@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:tangle/core/release_flags.dart';
+import 'package:tangle/notifications/firebase_push_platform.dart';
+import 'package:tangle/notifications/push_platform.dart';
+import 'package:tangle/notifications/reminder_plan.dart';
 import 'package:tangle/online/cloud_save.dart';
 import 'package:tangle/online/firebase_online_service.dart';
 import 'package:tangle/online/online_models.dart';
@@ -36,8 +39,10 @@ class TangleServices {
     AdSession? adSession,
     HapticDirector? haptics,
     OnlineService? online,
+    PushPlatform? push,
     bool trackSession = true,
   }) : progress = progress ?? PlayerProgress(),
+       push = push ?? createPush(),
        online = online ?? createOnline(),
        haptics = haptics ?? HapticDirector(),
        analytics = analytics ?? createAnalytics(),
@@ -76,6 +81,20 @@ class TangleServices {
   /// Rankings, leagues, the account and the cloud save.
   final OnlineService online;
 
+  /// The phone's notifications: permission, reminders, Cloud Messaging.
+  final PushPlatform push;
+
+  /// Words for local reminders. The app sets it from the device language;
+  /// until then no reminder is scheduled.
+  ReminderCopy? reminderCopy;
+
+  /// Screen a tapped notification asks for (`rankings`, `missions`). The app
+  /// opens it and sets this back to null.
+  final ValueNotifier<String?> openRoute = ValueNotifier<String?>(null);
+
+  StreamSubscription<String>? _tokenRefresh;
+  StreamSubscription<String?>? _openedSub;
+
   /// Set when an account's progress and this phone's differ and the player
   /// must pick one. The app shows a dialog while it is not null.
   final ValueNotifier<SaveConflict?> saveConflict =
@@ -102,6 +121,163 @@ class TangleServices {
     if (rankingsOptedIn && online.available) {
       unawaited(startOnline());
     }
+    if (push.available) {
+      _openedSub ??= push.opened.listen(_onNotificationOpened);
+      if (notificationsOn) {
+        unawaited(_startNotifications());
+      }
+    }
+  }
+
+  // Notifications. When to ask lives in the splash/permission flow; these are
+  // the calls it uses.
+
+  /// True when this build can show notifications (false in tests and on
+  /// desktop).
+  bool get notificationsAvailable => push.available;
+
+  /// True when the player said yes in the game.
+  bool get notificationsOn =>
+      progress.save.notificationsConsent == NotificationsConsent.granted;
+
+  /// True while the player has never answered about notifications.
+  bool get notificationPermissionUndecided =>
+      notificationsAvailable &&
+      progress.save.notificationsConsent == NotificationsConsent.unasked;
+
+  /// True on a first launch: undecided and never offered before.
+  bool get shouldAskNotificationsAtLaunch =>
+      notificationPermissionUndecided && progress.save.notificationAsks == 0;
+
+  /// Shows the system prompt and stores the answer. Safe to call more than
+  /// once; never throws. True when notifications are allowed.
+  Future<bool> requestNotificationPermission() async {
+    if (!notificationsAvailable) {
+      return false;
+    }
+    final bool allowed = await push.requestPermission();
+    progress.setNotificationsConsent(allowed);
+    analytics.track(
+      AnalyticsEvent(
+        name: allowed
+            ? AnalyticsEvent.notificationsAllowed
+            : AnalyticsEvent.notificationsDenied,
+      ),
+    );
+    if (allowed) {
+      await _startNotifications();
+    }
+    return allowed;
+  }
+
+  /// Same as [requestNotificationPermission].
+  Future<bool> enableNotifications() => requestNotificationPermission();
+
+  /// The player said "not now" to the game's own card. Counts the offer so
+  /// the flow can space the next one out; the answer stays undecided.
+  void postponeNotifications() {
+    progress.noteNotificationAsk();
+  }
+
+  /// The settings switch. On asks the system again (Android re-prompts; iOS
+  /// only returns the saved answer). Off clears reminders and the token.
+  Future<bool> setNotifications(bool on) async {
+    if (on) {
+      return requestNotificationPermission();
+    }
+    progress.setNotificationsConsent(false);
+    await _tokenRefresh?.cancel();
+    _tokenRefresh = null;
+    await push.cancelScheduled();
+    await push.setTopics(subscribed: false, language: _language);
+    if (rankingsOptedIn) {
+      await online.setPushToken(null, language: _language);
+    }
+    return false;
+  }
+
+  String get _language =>
+      PlatformDispatcher.instance.locale.languageCode == 'es' ? 'es' : 'en';
+
+  Future<void> _startNotifications() async {
+    await push.start();
+    await push.setTopics(subscribed: true, language: _language);
+    await _sendPushToken();
+    _tokenRefresh ??= push.tokenRefresh.listen((String token) {
+      if (rankingsOptedIn && notificationsOn) {
+        unawaited(online.setPushToken(token, language: _language));
+      }
+    });
+  }
+
+  Future<void> _sendPushToken() async {
+    if (!notificationsOn || !rankingsOptedIn || !online.available) {
+      return;
+    }
+    final String? token = await push.token();
+    if (token != null) {
+      await online.setPushToken(token, language: _language);
+    }
+  }
+
+  void _onNotificationOpened(String? route) {
+    analytics.track(
+      AnalyticsEvent(
+        name: AnalyticsEvent.notificationOpened,
+        rewardType: route ?? 'menu',
+      ),
+    );
+    if (route != null && route.isNotEmpty) {
+      openRoute.value = route;
+    }
+  }
+
+  /// The reminders to leave for a player who leaves now.
+  List<LocalNote> reminderNotes(ReminderCopy copy) {
+    final DateTime now = progress.clock.now();
+    final PlayerSave save = progress.save;
+    final bool claimedToday = !progress.dailyAvailable();
+    final int liveStreak = claimedToday
+        ? save.dailyStreak
+        : progress.daily.streakAfterClaim(save, now) - 1;
+    final List<PlannedReminder> plan = planReminders(
+      ReminderInputs(
+        now: now,
+        dailyStreak: liveStreak,
+        dailyClaimedToday: claimedToday,
+        inLeague: rankingsOptedIn,
+      ),
+    );
+    return <LocalNote>[
+      for (final PlannedReminder reminder in plan)
+        LocalNote(
+          id: reminder.kind.id,
+          at: reminder.at,
+          title: copy.reminderTitle(reminder),
+          body: copy.reminderBody(reminder, bestScore: save.bestScore),
+          route: reminder.kind.route,
+        ),
+    ];
+  }
+
+  /// The app went to the background: leave reminders for later.
+  Future<void> appPaused() async {
+    final ReminderCopy? copy = reminderCopy;
+    if (!notificationsOn || !push.available || copy == null) {
+      return;
+    }
+    await push.schedule(
+      reminderNotes(copy),
+      channelName: copy.notificationChannel,
+    );
+  }
+
+  /// The player is back: reminders that have not fired are not needed.
+  Future<void> appResumed() async {
+    if (!notificationsOn || !push.available) {
+      return;
+    }
+    await push.cancelScheduled();
   }
 
   /// True only after the player joins leagues and rankings.
@@ -182,6 +358,9 @@ class TangleServices {
       progress.addListener(_scheduleUpload);
     }
     await syncCloudSave();
+    if (notificationsOn) {
+      await _sendPushToken();
+    }
   }
 
   /// Compares the account's progress with this phone's and acts on it.
@@ -206,6 +385,9 @@ class TangleServices {
   /// Rankings opt-in is this phone's choice. A cloud profile must not clear it.
   PlayerSave _keepRankingsChoice(PlayerSave incoming) {
     return incoming.copyWith(
+      notificationsConsent: progress.save.notificationsConsent,
+      notificationAskDate: progress.save.notificationAskDate,
+      notificationAsks: progress.save.notificationAsks,
       rankingsConsent: progress.save.rankingsConsent,
       rankingsEverOn: progress.save.rankingsEverOn || incoming.rankingsEverOn,
     );
@@ -401,6 +583,16 @@ Analytics createAnalytics() {
     local: createLocalAnalytics(),
     sink: options == null ? null : FirebaseAnalyticsSink(options),
   );
+}
+
+/// Notifications through Firebase when this platform has a configured
+/// project. Tests and desktop builds get the no-op.
+PushPlatform createPush() {
+  final options = FirebaseAnalyticsSink.optionsForPlatform();
+  if (options == null || Platform.environment.containsKey('FLUTTER_TEST')) {
+    return NoPushPlatform();
+  }
+  return FirebasePushPlatform(options);
 }
 
 /// Firebase rankings and accounts when this platform has a configured
