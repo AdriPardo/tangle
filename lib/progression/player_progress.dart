@@ -336,6 +336,26 @@ class PlayerProgress extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setNotificationsConsent(bool granted) {
+    save = save.copyWith(
+      notificationsConsent: granted
+          ? NotificationsConsent.granted
+          : NotificationsConsent.denied,
+    );
+    _persist();
+    notifyListeners();
+  }
+
+  /// Records that the player was offered notifications today.
+  void noteNotificationAsk() {
+    save = save.copyWith(
+      notificationAskDate: today,
+      notificationAsks: save.notificationAsks + 1,
+    );
+    _persist();
+    notifyListeners();
+  }
+
   void setHaptics(bool on) {
     save = save.copyWith(hapticsOn: on);
     _persist();

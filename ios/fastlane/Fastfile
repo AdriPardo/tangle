@@ -179,6 +179,23 @@ def ensure_sign_in_with_apple(api_key)
   )
 end
 
+# Adds Push Notifications to the App ID when it is missing. The profile is
+# regenerated below so it carries aps-environment. Sending still needs the
+# APNs key in Firebase (docs/notifications-setup.md).
+def ensure_push_notifications
+  bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+  UI.user_error!("App Store Connect has no bundle id #{BUNDLE_ID}.") unless bundle
+
+  push = Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS
+  if bundle.get_capabilities.any? { |capability| capability.capability_type == push }
+    UI.message("Push Notifications is already enabled for #{BUNDLE_ID}.")
+    return
+  end
+
+  UI.message("Enabling Push Notifications on #{BUNDLE_ID}.")
+  bundle.create_capability(push)
+end
+
 def fetch_app_store_profile(api_key, work, force:)
   get_provisioning_profile(
     api_key: api_key,
@@ -194,14 +211,21 @@ def fetch_app_store_profile(api_key, work, force:)
   )
 end
 
-def profile_has_apple_sign_in?(path)
+PROFILE_ENTITLEMENTS = {
+  "com.apple.developer.applesignin" => "Sign in with Apple",
+  "aps-environment" => "Push Notifications"
+}.freeze
+
+def profile_has_entitlements?(path)
   UI.user_error!("App Store profile was not written to #{path}.") unless File.exist?(path)
   decoded = sh("security", "cms", "-D", "-i", path)
-  has = decoded.include?("com.apple.developer.applesignin")
-  UI.message(
-    has ? "Profile includes Sign in with Apple." : "Profile has no Sign in with Apple entitlement."
-  )
-  has
+  missing = PROFILE_ENTITLEMENTS.reject { |key, _| decoded.include?(key) }
+  if missing.empty?
+    UI.message("Profile includes #{PROFILE_ENTITLEMENTS.values.join(' and ')}.")
+  else
+    UI.message("Profile is missing #{missing.values.join(' and ')}.")
+  end
+  missing.empty?
 end
 
 # An invalid profile is skipped by sigh, which then creates "TANGLE App Store <timestamp>".
@@ -291,18 +315,20 @@ def install_distribution_signing(api_key)
   end
 
   ensure_sign_in_with_apple(api_key)
+  ensure_push_notifications
   profile_path = File.join(work, "AppStore.mobileprovision")
   fetch_app_store_profile(api_key, work, force: named_profile_needs_repair?)
-  unless profile_has_apple_sign_in?(profile_path)
+  unless profile_has_entitlements?(profile_path)
     UI.message(
-      "Regenerating #{PROFILE_NAME} so it includes Sign in with Apple. " \
+      "Regenerating #{PROFILE_NAME} so it includes Sign in with Apple and Push Notifications. " \
         "The existing distribution certificate is kept."
     )
     fetch_app_store_profile(api_key, work, force: true)
-    unless profile_has_apple_sign_in?(profile_path)
+    unless profile_has_entitlements?(profile_path)
       UI.user_error!(
-        "#{PROFILE_NAME} still has no com.apple.developer.applesignin entitlement. " \
-          "Sign in with Apple was requested on #{BUNDLE_ID}, but the profile was not regenerated with it. " \
+        "#{PROFILE_NAME} still lacks an entitlement the app needs " \
+          "(#{PROFILE_ENTITLEMENTS.keys.join(', ')}). " \
+          "The capabilities were requested on #{BUNDLE_ID}, but the profile was not regenerated with them. " \
           "No certificate was created or revoked."
       )
     end

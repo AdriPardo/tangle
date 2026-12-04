@@ -5,6 +5,13 @@ import { dayKey, isPlausibleLocalDay, weekEnd, weekKey, weekStart } from '../src
 import { demotedCount, promotedCount, rewardFor, settleGroup } from '../src/rules/leagues';
 import { checkName, defaultName } from '../src/rules/names';
 import { judgeReport, parseReport, ReportError, type RunReport } from '../src/rules/scoring';
+import {
+  isDeadAddress,
+  isInstallationId,
+  leagueResultText,
+  parseAddress,
+  parseLanguage,
+} from '../src/rules/push';
 
 describe('calendar', () => {
   it('uses ISO weeks in UTC', () => {
@@ -138,5 +145,36 @@ describe('names', () => {
     assert.equal(defaultName('abc'), defaultName('abc'));
     assert.match(defaultName('abc'), /^Tangler \d{4}$/);
     assert.equal(checkName(defaultName('abc')).ok, true);
+  });
+});
+
+describe('push', () => {
+  it('tells FIDs from classic tokens', () => {
+    assert.ok(isInstallationId('cKx9-AbCdEfGhIjKlMnOpQ'));
+    assert.ok(!isInstallationId('cKx9-AbCdEfGhIjKlMnOpQ:APA91bHPRgkF3JUikC4ENAHEeMrd41Zxv3hVZjC9KtT8OvPVGJ-hQMRKRrZuJAEcl7B338qju59zJMjw2DELjzEvxwYv7hH5Ynpc1ODQ0aT4U4OFEeBCWmPpY'));
+  });
+
+  it('checks addresses and languages', () => {
+    assert.equal(parseAddress(null), null);
+    assert.equal(parseAddress('cKx9-AbCdEfGhIjKlMnOpQ'), 'cKx9-AbCdEfGhIjKlMnOpQ');
+    assert.throws(() => parseAddress('short'));
+    assert.throws(() => parseAddress('has spaces in it, which no token has'));
+    assert.equal(parseLanguage('es'), 'es');
+    assert.equal(parseLanguage('fr'), 'en');
+  });
+
+  it('writes the Monday league message', () => {
+    const up = leagueResultText({ rank: 2, outcome: 'up', nextDivision: 2, rewardCoins: 300 }, 'es');
+    assert.equal(up.title, '¡Subes a Oro! 🏆');
+    assert.match(up.body, /puesto 2.*300 monedas/);
+    const stay = leagueResultText({ rank: 14, outcome: 'stay', nextDivision: 0, rewardCoins: 0 }, 'en');
+    assert.equal(stay.title, 'You finished #14 in your league');
+    assert.doesNotMatch(stay.body, /coins/);
+  });
+
+  it('drops only addresses that are gone for good', () => {
+    assert.ok(isDeadAddress('messaging/registration-token-not-registered'));
+    assert.ok(!isDeadAddress('messaging/internal-error'));
+    assert.ok(!isDeadAddress(undefined));
   });
 });

@@ -1,5 +1,6 @@
 /**
- * TANGLE backend: global boards, weekly leagues and account tools.
+ * TANGLE backend: global boards, weekly leagues, league pushes and account
+ * tools.
  *
  * Every write to boards and leagues goes through these functions. The
  * Firestore rules let the app read boards and its own player data, and write
@@ -7,6 +8,7 @@
  */
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging, type Message } from 'firebase-admin/messaging';
 import {
   FieldValue,
   getFirestore,
@@ -32,6 +34,14 @@ import {
   type Member,
 } from './rules/leagues';
 import { checkName, defaultName } from './rules/names';
+import {
+  isDeadAddress,
+  isInstallationId,
+  leagueResultText,
+  parseAddress,
+  parseLanguage,
+  type Language,
+} from './rules/push';
 import { judgeReport, LIMITS, parseReport, ReportError } from './rules/scoring';
 
 initializeApp();
@@ -66,6 +76,8 @@ interface PlayerDoc {
   runsDay?: string;
   runsToday?: number;
   league?: { week: string; groupId: string; division: number };
+  /** Where to send league news. Only set after the player allowed it. */
+  push?: { address: string; language: Language; updatedAt: Timestamp };
 }
 
 function requireUser(request: CallableRequest): string {
@@ -305,6 +317,37 @@ export const setName = onCall(async (request) => {
   return { name: check.name };
 });
 
+/**
+ * Stores or clears where this player's phone gets pushes. The app calls it
+ * only after the player allowed notifications, and with null when they turn
+ * them off.
+ */
+export const setPushToken = onCall(async (request) => {
+  const uid = requireUser(request);
+  const data = (request.data ?? {}) as { token?: unknown; language?: unknown };
+  let address: string | null;
+  try {
+    address = parseAddress(data.token);
+  } catch {
+    throw new HttpsError('invalid-argument', 'token is not valid.');
+  }
+  if (address === null) {
+    await players().doc(uid).set({ push: FieldValue.delete() }, { merge: true });
+    return { stored: false };
+  }
+  await players().doc(uid).set(
+    {
+      push: {
+        address,
+        language: parseLanguage(data.language),
+        updatedAt: Timestamp.now(),
+      },
+    },
+    { merge: true },
+  );
+  return { stored: true };
+});
+
 /** Pays a finished week once. The app adds the coins to the local save. */
 export const claimLeagueResult = onCall(async (request) => {
   const uid = requireUser(request);
@@ -389,4 +432,82 @@ async function settleWeek(week: string): Promise<number> {
   }
   logger.info('week settled', { week, groups: open.size });
   return open.size;
+}
+
+/**
+ * Monday 09:00 UTC (10:00 in Spain), after closeWeek: tells each player with
+ * notifications on how last week went. Not at midnight, when the week closes.
+ */
+export const notifyLeagueResults = onSchedule(
+  { schedule: '0 9 * * 1', timeZone: 'Etc/UTC', timeoutSeconds: 540 },
+  async () => {
+    const week = weekKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    await sendLeagueResults(week);
+  },
+);
+
+const PUSH_BATCH = 100;
+
+async function sendLeagueResults(week: string): Promise<number> {
+  const settled = await groups(week).where('settled', '==', true).get();
+  const uids: string[] = [];
+  for (const group of settled.docs) {
+    const members = await group.ref.collection('members').select().get();
+    members.docs.forEach((doc) => uids.push(doc.id));
+  }
+  let sent = 0;
+  for (let i = 0; i < uids.length; i += PUSH_BATCH) {
+    const chunk = uids.slice(i, i + PUSH_BATCH);
+    const playerSnaps = await db.getAll(...chunk.map((uid) => players().doc(uid)));
+    const withPush = playerSnaps.filter((snap) => {
+      const push = (snap.data() as PlayerDoc | undefined)?.push;
+      return typeof push?.address === 'string';
+    });
+    if (withPush.length === 0) continue;
+    const resultSnaps = await db.getAll(
+      ...withPush.map((snap) => snap.ref.collection('leagueResults').doc(week)),
+    );
+    const outgoing: { uid: string; result: DocumentReference; message: Message }[] = [];
+    withPush.forEach((snap, index) => {
+      const result = resultSnaps[index];
+      if (!result.exists || result.get('claimed') === true || result.get('notified') === true) {
+        return;
+      }
+      const push = (snap.data() as PlayerDoc).push!;
+      const text = leagueResultText(
+        {
+          rank: (result.get('rank') as number | undefined) ?? 0,
+          outcome: (result.get('outcome') as 'up' | 'stay' | 'down' | undefined) ?? 'stay',
+          nextDivision: (result.get('nextDivision') as number | undefined) ?? 0,
+          rewardCoins: (result.get('rewardCoins') as number | undefined) ?? 0,
+        },
+        push.language,
+      );
+      const base = {
+        notification: text,
+        data: { route: 'rankings' },
+        android: { notification: { channelId: 'tangle_reminders' } },
+        apns: { payload: { aps: { sound: 'default' } } },
+      };
+      const message: Message = isInstallationId(push.address)
+        ? { ...base, fid: push.address }
+        : { ...base, token: push.address };
+      outgoing.push({ uid: snap.id, result: result.ref, message });
+    });
+    if (outgoing.length === 0) continue;
+    const response = await getMessaging().sendEach(outgoing.map((item) => item.message));
+    const writer = db.bulkWriter();
+    response.responses.forEach((reply, index) => {
+      const item = outgoing[index];
+      if (reply.success) {
+        sent += 1;
+        writer.update(item.result, { notified: true });
+      } else if (isDeadAddress(reply.error?.code)) {
+        writer.set(players().doc(item.uid), { push: FieldValue.delete() }, { merge: true });
+      }
+    });
+    await writer.close();
+  }
+  logger.info('league results pushed', { week, sent });
+  return sent;
 }

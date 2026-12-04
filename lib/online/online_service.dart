@@ -60,6 +60,10 @@ abstract class OnlineService extends ChangeNotifier {
   /// leaves the session signed out.
   Future<bool> deleteAccount({bool startFresh = true});
 
+  /// Stores this phone's Cloud Messaging token on the account, so the
+  /// server can send league results. Null removes it.
+  Future<void> setPushToken(String? token, {required String language}) async {}
+
   Future<CloudSave?> fetchCloudSave();
 
   Future<bool> uploadSave(PlayerSave save);

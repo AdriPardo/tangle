@@ -1,7 +1,6 @@
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/game/tangle_playfield.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round_snapshot.dart';
@@ -104,11 +103,9 @@ void main() {
       await tester.scrollUntilVisible(find.text('Tide').last, 300);
       expect(find.text('Tide'), findsWidgets);
       expect(find.text('250'), findsWidgets);
-      if (!ReleaseFlags.realMoney) {
-        expect(find.textContaining('The store is not connected'), findsNothing);
-        expect(find.textContaining('EUR'), findsNothing);
-        expect(find.textContaining('Remove ads'), findsNothing);
-      }
+      // The test store is offline, so no real-money product is listed.
+      expect(find.text('Coin packs'), findsNothing);
+      expect(find.textContaining('Remove ads'), findsNothing);
       await goBack(tester);
 
       await openRoute(tester, 'Looks');
@@ -125,11 +122,8 @@ void main() {
       expect(find.text('Music'), findsOneWidget);
       expect(find.text('Effects'), findsOneWidget);
       expect(find.text('Vibration'), findsOneWidget);
-      if (!ReleaseFlags.realMoney) {
-        expect(find.textContaining('Interstitial'), findsNothing);
-        expect(find.textContaining('adsRemoved'), findsNothing);
-        expect(find.textContaining('purchase'), findsNothing);
-      }
+      expect(find.textContaining('Interstitial'), findsNothing);
+      expect(find.text('Restore purchases'), findsNothing);
       await goBack(tester);
 
       await tester.tap(find.text('Play'));
