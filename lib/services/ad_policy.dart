@@ -1,13 +1,31 @@
 /// When an ad is allowed. This is pure data. It does not show anything.
 class AdPolicy {
-  const AdPolicy({this.interstitialEveryRounds = 2})
-    : assert(
-        interstitialEveryRounds > 0,
-        'interstitialEveryRounds must be positive',
-      );
+  const AdPolicy({
+    this.interstitialEveryRounds = 2,
+    this.minSecondsBetweenInterstitials = 0,
+    this.graceRounds = 0,
+  }) : assert(
+         interstitialEveryRounds > 0,
+         'interstitialEveryRounds must be positive',
+       );
+
+  /// What the store build uses: at most one interstitial every 3 rounds and
+  /// every 3 minutes, none in a new player's first 5 rounds, and none right
+  /// after the player chose to watch a rewarded video.
+  static const AdPolicy store = AdPolicy(
+    interstitialEveryRounds: 3,
+    minSecondsBetweenInterstitials: 180,
+    graceRounds: 5,
+  );
 
   /// Finished rounds required since the previous interstitial.
   final int interstitialEveryRounds;
+
+  /// Seconds required since the previous interstitial. 0 turns it off.
+  final int minSecondsBetweenInterstitials;
+
+  /// Lifetime rounds a new player gets with no interstitial at all.
+  final int graceRounds;
 
   /// Rewarded placements are opt-in and never run while a round is in progress.
   bool allowRewarded({required bool optedIn, required bool duringRound}) {
@@ -24,8 +42,21 @@ class AdPolicy {
     required bool previousWasInterstitial,
     required int roundsSinceInterstitial,
     required bool adsRemoved,
+    double? secondsSinceInterstitial,
+    int? lifetimeRounds,
+    bool watchedRewarded = false,
   }) {
     if (adsRemoved || coldStart || duringRound || !betweenRounds) {
+      return false;
+    }
+    if (watchedRewarded) {
+      return false;
+    }
+    if (lifetimeRounds != null && lifetimeRounds < graceRounds) {
+      return false;
+    }
+    if (secondsSinceInterstitial != null &&
+        secondsSinceInterstitial < minSecondsBetweenInterstitials) {
       return false;
     }
     if (previousWasInterstitial) {
@@ -44,10 +75,19 @@ class AdSession {
   bool duringRound = false;
   bool previousWasInterstitial = false;
   int roundsSinceInterstitial = 0;
+  DateTime? lastInterstitialAt;
+
+  /// Set when the player watched a rewarded video since the round ended.
+  bool watchedRewardedThisBreak = false;
 
   void noteRoundStarted() {
     coldStart = false;
     duringRound = true;
+    watchedRewardedThisBreak = false;
+  }
+
+  void noteRewardedWatched() {
+    watchedRewardedThisBreak = true;
   }
 
   void noteRoundFinished() {
@@ -63,8 +103,14 @@ class AdSession {
     required AdPolicy policy,
     required bool adsRemoved,
     required void Function() record,
+    int? lifetimeRounds,
+    DateTime? now,
   }) {
     final bool betweenRounds = !duringRound;
+    final DateTime? last = lastInterstitialAt;
+    final double? sinceLast = now == null || last == null
+        ? null
+        : now.difference(last).inMilliseconds / 1000;
     final bool allowed = policy.allowInterstitial(
       duringRound: duringRound,
       betweenRounds: betweenRounds,
@@ -72,6 +118,9 @@ class AdSession {
       previousWasInterstitial: previousWasInterstitial,
       roundsSinceInterstitial: roundsSinceInterstitial,
       adsRemoved: adsRemoved,
+      secondsSinceInterstitial: sinceLast,
+      lifetimeRounds: lifetimeRounds,
+      watchedRewarded: watchedRewardedThisBreak,
     );
     if (!allowed) {
       if (!coldStart && betweenRounds) {
@@ -81,6 +130,7 @@ class AdSession {
     }
     previousWasInterstitial = true;
     roundsSinceInterstitial = 0;
+    lastInterstitialAt = now ?? lastInterstitialAt;
     record();
     return true;
   }

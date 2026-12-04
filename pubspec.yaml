@@ -29,6 +29,10 @@ dependencies:
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
   in_app_purchase: ^3.3.1
+  # AdMob: rewarded and interstitial ads, plus Google UMP consent (GDPR).
+  google_mobile_ads: ^9.2.0
+  # iOS App Tracking Transparency prompt, asked once after the UMP form.
+  app_tracking_transparency: ^2.0.7
 
 dev_dependencies:
   flutter_test:

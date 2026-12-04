@@ -6,19 +6,19 @@ TANGLE (bundle id `com.tangleapp.game`) is an offline game. This page is the pri
 
 ## Data we collect
 
-We do not collect personal data. The game does not ask for an account. This release does not include an analytics SDK, an advertising SDK, or a payment SDK. It does not send gameplay, device identifiers, or contact details to us or to anyone else.
+We do not collect personal data. The game does not ask for an account. The game shows ads from Google AdMob (see Ads below). Apart from ads, it does not send gameplay, device identifiers, or contact details to us or to anyone else without your consent. The current, complete policy is docs/privacy/index.html.
 
 ## Data stored on your device
 
 The game writes a save file on your device so it can remember coins, scores, challenges, cosmetic choices, and sound settings. That file stays on the device. We cannot read it. Deleting the app deletes the file.
 
-## Tracking
+## Ads
 
-TANGLE does not track you across apps or websites. It does not use the advertising identifier.
+TANGLE shows Google AdMob ads: rewarded videos you choose to watch (one more life, double coins) and an occasional full-screen ad between rounds. Google receives device data such as the IP address, device model, language, a device or advertising identifier, and ad interactions. In the EEA, UK and Switzerland the game asks for consent with Google's form first (change it in Settings → Ad privacy). On iPhone the game asks for tracking permission; if you decline, Apple's advertising identifier is not used.
 
 ## Network
 
-You can play with no network connection. This release does not contact a server.
+You can play with no network connection; then no ads are shown.
 
 ## In-app purchases
 
@@ -30,7 +30,7 @@ The game does not knowingly collect data from anyone, including children.
 
 ## Changes
 
-A later version that adds purchases or ads will update this policy before that version ships.
+This policy is updated before any version that changes what data is shared ships.
 
 ## Contact
 

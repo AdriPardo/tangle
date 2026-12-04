@@ -167,6 +167,42 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (services != null &&
+              services.adPrivacyOptionsRequired) ...<Widget>[
+            const SizedBox(height: 12),
+            TangleCard(
+              onTap: () => services.showAdPrivacyOptions(),
+              child: Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.privacy_tip_rounded,
+                    color: TangleColors.sky,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(s.adPrivacy, style: label),
+                        Text(
+                          s.adPrivacyBody,
+                          style: const TextStyle(
+                            color: TangleColors.mist,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: TangleColors.mist,
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (services != null && services.online.available) ...<Widget>[
             SectionTitle(s.account),
             AccountCard(services: services),

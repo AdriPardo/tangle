@@ -13,13 +13,13 @@ void main() {
     expect(ProductInfo.applicationId, 'com.tangleapp.game');
   });
 
-  test('real money is on and ads stay behind their own flag', () {
+  test('ads and real money are on', () {
+    expect(ReleaseFlags.ads, isTrue);
     expect(
       ReleaseFlags.realMoney,
       isTrue,
       reason: 'The shop hides store products until the store prices them.',
     );
-    expect(ReleaseFlags.ads, isFalse);
   });
 
   test('reference layout is a portrait 1080 by 1920 frame', () {

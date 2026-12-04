@@ -14,6 +14,7 @@ import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/object_color.dart';
+import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
@@ -63,6 +64,7 @@ void main() {
     Analytics? analytics,
     OnlineService? online,
     FakeStore? store,
+    AdGateway? ads,
   }) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
@@ -73,6 +75,7 @@ void main() {
       analytics: analytics,
       online: online,
       storeBackend: store,
+      ads: ads,
       trackSession: false,
     );
     if (store != null) {
@@ -270,6 +273,33 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await shot(tester, '05_results');
+  });
+
+  testWidgets('ad offers', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(
+      tester,
+      save: veteran,
+      ads: LocalAdGateway(completeRewarded: true),
+    );
+    await tester.tap(find.bySemanticsLabel(lang == 'es' ? 'Jugar' : 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final TanglePlayfield game = playfield(tester);
+    autoplay(game, 70);
+    for (var i = 0; i < 3; i++) {
+      game.round.objects.clear();
+      game.round.spawn(color: ObjectColor.red, position: 0.3);
+      game.pressContainer(9000 + i, ObjectColor.blue);
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await shot(tester, '22_continue_offer');
+    await tester.tap(find.text(lang == 'es' ? 'No, gracias' : 'No, thanks'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await shot(tester, '23_results_double_coins');
   });
 
   testWidgets('pause', (tester) async {

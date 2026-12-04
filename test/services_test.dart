@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/rules/difficulty.dart';
 import 'package:tangle/rules/object_color.dart';
@@ -220,12 +219,13 @@ void main() {
     },
   );
 
-  test('interstitials run only when real-money and ads are enabled', () {
+  test('interstitials wait for the break between rounds', () async {
     final DebugAnalytics analytics = DebugAnalytics();
     final LocalAdGateway ads = LocalAdGateway(analytics: analytics);
     final TangleServices services = TangleServices(
       analytics: analytics,
       ads: ads,
+      adPolicy: const AdPolicy(interstitialEveryRounds: 2),
       trackSession: false,
     );
     const RoundSettlement settlement = RoundSettlement(
@@ -244,21 +244,64 @@ void main() {
       challengeIds: <String>[],
       challengeCoins: 0,
     );
+    Future<void> round() async {
+      services.noteRoundStarted();
+      services.noteRoundFinished(settlement);
+      await services.breakBetweenRounds();
+    }
+
+    // Finishing a round never shows an ad by itself; it only makes sure the
+    // consent flow has started.
     services.noteRoundStarted();
     services.noteRoundFinished(settlement);
+    expect(ads.shown, isEmpty);
+    expect(ads.starts, 1);
+    await services.breakBetweenRounds();
+    expect(ads.shown, isEmpty);
+
+    await round();
+    expect(ads.shown, <String>['interstitial']);
+
+    // A rewarded video in this break means no interstitial after it.
+    await round();
     services.noteRoundStarted();
     services.noteRoundFinished(settlement);
-    if (ReleaseFlags.ads) {
-      expect(ads.shown, <String>['interstitial']);
-    } else {
-      expect(ads.shown, isEmpty);
-      expect(
-        analytics.events.where(
-          (AnalyticsEvent event) => event.name == AnalyticsEvent.adImpression,
-        ),
-        isEmpty,
+    services.noteRewardedWatched();
+    await services.breakBetweenRounds();
+    expect(ads.shown, <String>['interstitial']);
+
+    // Remove ads stops interstitials for good.
+    services.progress.replaceSave(
+      services.progress.save.copyWith(adsRemoved: true),
+    );
+    for (int i = 0; i < 4; i += 1) {
+      await round();
+    }
+    expect(ads.shown, <String>['interstitial']);
+    expect(services.adsRemoved, isTrue);
+  });
+
+  test('store ad policy spares new players and spaces interstitials', () {
+    const AdPolicy policy = AdPolicy.store;
+    bool allow({int lifetime = 20, double? since, int rounds = 3}) {
+      return policy.allowInterstitial(
+        duringRound: false,
+        betweenRounds: true,
+        coldStart: false,
+        previousWasInterstitial: false,
+        roundsSinceInterstitial: rounds,
+        adsRemoved: false,
+        secondsSinceInterstitial: since,
+        lifetimeRounds: lifetime,
       );
     }
+
+    expect(allow(), isTrue);
+    expect(allow(lifetime: 4), isFalse);
+    expect(allow(lifetime: 5), isTrue);
+    expect(allow(rounds: 2), isFalse);
+    expect(allow(since: 60), isFalse);
+    expect(allow(since: 180), isTrue);
   });
 
   test('music and effects are independent and cues exist on disk', () async {
@@ -303,19 +346,27 @@ void main() {
 
   test('domain code does not reference an ad, purchase, or analytics SDK', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
-    expect(pubspec.contains('google_mobile_ads'), isFalse);
+    // AdMob is the one ad SDK, and only its gateway imports it.
+    expect(pubspec.contains('google_mobile_ads'), isTrue);
     // The store SDK is allowed in one file, behind the StoreBackend seam.
     expect(pubspec.contains('in_app_purchase'), isTrue);
     for (final FileSystemEntity entity in Directory(
       'lib',
     ).listSync(recursive: true)) {
-      if (entity is File &&
-          entity.path.endsWith('.dart') &&
-          !entity.path.endsWith('services/purchases.dart')) {
+      final String path = entity.path.replaceAll(r'\', '/');
+      if (entity is! File || !path.endsWith('.dart')) {
+        continue;
+      }
+      final String source = entity.readAsStringSync();
+      if (path != 'lib/services/admob_gateway.dart') {
+        expect(source.contains('package:google_mobile_ads'), isFalse);
+        expect(source.contains('package:app_tracking_transparency'), isFalse);
+      }
+      if (path != 'lib/services/purchases.dart') {
         expect(
-          entity.readAsStringSync().contains('package:in_app_purchase'),
+          source.contains('package:in_app_purchase'),
           isFalse,
-          reason: entity.path,
+          reason: path,
         );
       }
     }

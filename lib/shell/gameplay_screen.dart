@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:tangle/core/release_flags.dart';
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/game/presentation.dart';
 import 'package:tangle/game/tangle_playfield.dart';
@@ -19,10 +18,12 @@ import 'package:tangle/rules/round_config.dart';
 import 'package:tangle/rules/round_event.dart';
 import 'package:tangle/rules/round_result.dart';
 import 'package:tangle/rules/round_snapshot.dart';
+import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/haptics.dart';
 import 'package:tangle/services/tangle_services.dart';
+import 'package:tangle/shell/continue_offer.dart';
 import 'package:tangle/shell/game_over_panel.dart';
 import 'package:tangle/shell/pause_panel.dart';
 import 'package:tangle/shell/play_hud.dart';
@@ -95,6 +96,16 @@ class _GameplayScreenState extends State<GameplayScreen>
   bool _bound = false;
   bool _settled = false;
 
+  /// True while the "watch an ad to continue" offer covers a game over that
+  /// is not settled yet. Settling waits so a continued round counts as one.
+  bool _offeringContinue = false;
+
+  /// True while a rewarded video or an interstitial is on screen or loading.
+  bool _adBusy = false;
+
+  /// True once double coins was claimed for the current results.
+  bool _doubled = false;
+
   /// Whether this round's results invite the player to the leagues.
   bool _leagueInvite = false;
   bool _tutorial = false;
@@ -116,6 +127,15 @@ class _GameplayScreenState extends State<GameplayScreen>
   int? _countdown;
   Timer? _countdownTimer;
 
+  AdGateway? _ads;
+
+  /// A video finished loading or was used: refresh the ad buttons.
+  void _onAds() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   String get _modeName => _mode == GameMode.daily ? 'daily' : 'endless';
 
   @override
@@ -134,6 +154,7 @@ class _GameplayScreenState extends State<GameplayScreen>
       return;
     }
     _bound = true;
+    _ads = services.ads..addListener(_onAds);
     final Object? args = ModalRoute.of(context)?.settings.arguments;
     if (args is GameplayArgs) {
       _mode = args.mode;
@@ -197,6 +218,7 @@ class _GameplayScreenState extends State<GameplayScreen>
 
   @override
   void dispose() {
+    _ads?.removeListener(_onAds);
     WidgetsBinding.instance.removeObserver(this);
     _noticeTimer?.cancel();
     _splashTimer?.cancel();
@@ -330,23 +352,44 @@ class _GameplayScreenState extends State<GameplayScreen>
         ),
       );
     }
-    if (snapshot.isGameOver && !_settled) {
-      _settled = true;
-      if (_tutorial) {
-        _finishTutorial(services);
-        game.guide = false;
+    if (snapshot.isGameOver && !_settled && !_offeringContinue && !_adBusy) {
+      if (_canOfferContinue(services, game)) {
+        setState(() => _offeringContinue = true);
+        return;
       }
-      final RoundSettlement settlement = progress.finish(
-        game.round,
-        mode: _modeName,
-      );
-      services.noteRoundFinished(settlement);
-      _leagueInvite = services.takeLeagueInvite();
-      if (settlement.leveledUp) {
-        services.audio.play(AudioCue.levelUp);
-      }
-      setState(() => _settlement = settlement);
+      _settle(services, game);
     }
+  }
+
+  /// One continue per round, endless mode only (the daily run stays fair),
+  /// never during the tutorial, and only with a video ready to play.
+  bool _canOfferContinue(TangleServices services, TanglePlayfield game) {
+    return _mode == GameMode.endless &&
+        !_tutorial &&
+        !game.round.continueUsed &&
+        services.rewardedAvailable;
+  }
+
+  void _settle(TangleServices services, TanglePlayfield game) {
+    final PlayerProgress progress = services.progress;
+    if (_settled) {
+      return;
+    }
+    _settled = true;
+    if (_tutorial) {
+      _finishTutorial(services);
+      game.guide = false;
+    }
+    final RoundSettlement settlement = progress.finish(
+      game.round,
+      mode: _modeName,
+    );
+    services.noteRoundFinished(settlement);
+    _leagueInvite = services.takeLeagueInvite();
+    if (settlement.leveledUp) {
+      services.audio.play(AudioCue.levelUp);
+    }
+    setState(() => _settlement = settlement);
   }
 
   void _tutorialStep(TanglePlayfield game) {
@@ -519,6 +562,26 @@ class _GameplayScreenState extends State<GameplayScreen>
     }
   }
 
+  /// Leaves the results screen: an interstitial may play first (policy
+  /// permitting), then [next] runs.
+  Future<void> _leaveResults(void Function() next) async {
+    final TangleServices? services = _services;
+    if (services == null || _adBusy) {
+      return;
+    }
+    setState(() => _adBusy = true);
+    try {
+      await services.breakBetweenRounds();
+    } finally {
+      if (mounted) {
+        setState(() => _adBusy = false);
+      }
+    }
+    if (mounted) {
+      next();
+    }
+  }
+
   void _playAgain() {
     final TanglePlayfield? game = _game;
     final TangleServices? services = _services;
@@ -526,6 +589,8 @@ class _GameplayScreenState extends State<GameplayScreen>
       return;
     }
     _settled = false;
+    _offeringContinue = false;
+    _doubled = false;
     _leagueInvite = false;
     _seenEvent = 0;
     _seenMilestones = 0;
@@ -563,36 +628,85 @@ class _GameplayScreenState extends State<GameplayScreen>
     services.haptics.fire(HapticCue.milestone);
   }
 
+  /// The player chose to watch a video for one more life. On success the
+  /// round comes back paused and counts 3, 2, 1 like a resume.
   Future<void> _continue() async {
     final TanglePlayfield? game = _game;
     final TangleServices? services = _services;
-    if (game == null || services == null) {
+    if (game == null || services == null || _adBusy) {
       return;
     }
-    final bool restored = await services.rewards.continueRound(
-      gateway: services.ads,
-      analytics: services.analytics,
-      round: game.round,
-      optedIn: true,
-    );
-    if (!restored || !mounted) {
+    setState(() => _adBusy = true);
+    bool restored = false;
+    try {
+      restored = await services.rewards.continueRound(
+        gateway: services.ads,
+        analytics: services.analytics,
+        round: game.round,
+        optedIn: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _adBusy = false;
+          _offeringContinue = false;
+        });
+      }
+    }
+    if (!mounted) {
       return;
     }
+    if (!restored) {
+      _declineContinue();
+      return;
+    }
+    services.noteRewardedWatched();
     game.syncHud();
+    game.pauseRound();
+    _startCountdown();
+  }
+
+  /// No thanks, a timeout, or a video that did not finish: settle the round
+  /// and show the results.
+  void _declineContinue() {
+    final TanglePlayfield? game = _game;
+    final TangleServices? services = _services;
+    if (game == null || services == null || !mounted) {
+      return;
+    }
+    setState(() => _offeringContinue = false);
+    if (game.round.isGameOver) {
+      _settle(services, game);
+    }
   }
 
   Future<void> _doubleCoins() async {
     final TangleServices? services = _services;
-    if (services == null) {
+    if (services == null || _adBusy || _doubled) {
       return;
     }
-    await services.rewards.doubleCoins(
-      gateway: services.ads,
-      analytics: services.analytics,
-      progress: services.progress,
-      coinsEarned: services.progress.lastRoundCoins,
-      optedIn: true,
-    );
+    setState(() => _adBusy = true);
+    int added = 0;
+    try {
+      added = await services.rewards.doubleCoins(
+        gateway: services.ads,
+        analytics: services.analytics,
+        progress: services.progress,
+        coinsEarned: services.progress.lastRoundCoins,
+        optedIn: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _adBusy = false);
+      }
+    }
+    if (!mounted || added <= 0) {
+      return;
+    }
+    services.noteRewardedWatched();
+    services.audio.play(AudioCue.reward);
+    services.haptics.fire(HapticCue.milestone);
+    setState(() => _doubled = true);
   }
 
   GameOverDetails _details(PlayerProgress progress, RoundSettlement? done) {
@@ -647,8 +761,6 @@ class _GameplayScreenState extends State<GameplayScreen>
     }
     final Strings s = Strings.of(context);
     final PlayerSave save = services.progress.save;
-    final bool rewarded =
-        ReleaseFlags.ads && services.ads.offersRewardedPlacements;
     final int shownBest = _mode == GameMode.daily
         ? services.progress.dailyRunBest
         : save.bestScore;
@@ -794,22 +906,35 @@ class _GameplayScreenState extends State<GameplayScreen>
                 if (!snapshot.isGameOver) {
                   return const SizedBox.shrink();
                 }
+                if (_offeringContinue) {
+                  return ContinueOffer(
+                    score: snapshot.score,
+                    busy: _adBusy,
+                    onWatch: _continue,
+                    onDecline: _declineContinue,
+                  );
+                }
                 final RoundSettlement? done = _settlement;
                 final int coins =
                     done?.coinsAwarded ??
                     services.progress.lastRoundCoins +
                         services.progress.lastChallengeCoins;
+                final bool canDouble =
+                    services.rewardedAvailable &&
+                    !_doubled &&
+                    services.progress.lastRoundCoins > 0;
                 return GameOverPanel(
                   score: snapshot.score,
                   bestScore: shownBest,
-                  coinsEarned: coins,
+                  coinsEarned: _doubled
+                      ? coins + services.progress.lastRoundCoins
+                      : coins,
                   details: _details(services.progress, done),
-                  onPlayAgain: _playAgain,
-                  onMenu: () {
+                  onPlayAgain: () => _leaveResults(_playAgain),
+                  onMenu: () => _leaveResults(() {
                     Navigator.of(context).pop();
-                  },
-                  onContinue: rewarded ? () => _continue() : null,
-                  onDoubleCoins: rewarded ? () => _doubleCoins() : null,
+                  }),
+                  onDoubleCoins: canDouble ? () => _doubleCoins() : null,
                   onJoinLeague: _leagueInvite && services.leagueInviteAllowed
                       ? () {
                           Navigator.of(context)
