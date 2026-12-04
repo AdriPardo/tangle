@@ -46,7 +46,9 @@ if (missingReleaseSigning.isNotEmpty() && missingReleaseSigning.size < releaseSi
 
 android {
     namespace = "com.tangleapp.game"
-    compileSdk = 36
+    // 37 satisfies flutter_local_notifications 23 / androidx.core 1.19.
+    // The Play target stays 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -139,7 +139,7 @@ PlayerSave
 ## Platform
 
 - Portrait only. Android `android:screenOrientation="portrait"`. iOS `UISupportedInterfaceOrientations` is portrait. The Xcode target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`). The iPad orientation key stays so compatibility mode is portrait too. Runtime lock is `DeviceOrientation.portraitUp`, so upside-down is off as well.
-- Company name `Tangle`, product name `TANGLE`, version `1.0.2`.
+- Company name `Tangle`, product name `TANGLE`, version `1.0.3`.
 - Android `applicationId` and iOS bundle id are `com.tangleapp.game`. The Android namespace matches the same id. The Kotlin package is `com.tangleapp.game`.
 - The release manifest does not declare `INTERNET` itself. The Firebase plugins merge that permission into the release app, so rankings can connect after the player opts in. The debug and profile manifests still allow the Flutter tool's observatory.
 - No ads or IAP SDK. Firebase Analytics is linked behind `ConsentedAnalytics`: it starts only when `FirebaseConfig` has keys for the platform and the player answered yes, and it never reads the advertising identifier. `ReleaseFlags.realMoneyAndAds` is false, so the shell does not show the euro catalog, the disconnected-store notice, interstitial copy, or rewarded-ad buttons, and it does not call the interstitial gateway. Coin cosmetics stay.
