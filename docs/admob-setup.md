@@ -1,9 +1,17 @@
 # Anuncios con AdMob: qué hay que crear
 
-El juego ya lleva AdMob integrado con los **IDs de prueba de Google**. Con ellos
-salen anuncios marcados como "Test Ad", no se gana dinero y no hay riesgo de que
-AdMob bloquee la cuenta. Para ganar dinero hay que hacer lo siguiente antes de
-publicar.
+Los IDs reales de AdMob ya están configurados (cuenta
+`ca-app-pub-1413290666024098`). En las builds de **release** el juego carga
+esos bloques. En **debug** y **profile** sigue usando los IDs de prueba de
+Google, para que el desarrollo no sirva anuncios reales.
+
+Las apps de AdMob **aún no están vinculadas** a las fichas de las tiendas.
+Cuando TANGLE esté publicado, vincúlalas en AdMob para que termine la revisión
+de AdMob. Antes de probar una build de release en un dispositivo, regístralo
+como dispositivo de prueba (AdMob → Configuración → Dispositivos de prueba).
+
+Queda por hacer lo de abajo antes de publicar con anuncios de verdad: vincular
+las apps, mensajes de privacidad, `app-ads.txt` y las etiquetas de las tiendas.
 
 ## Qué hace el juego
 
@@ -35,42 +43,29 @@ primera partida. En los siguientes arranques, si ya está todo decidido, AdMob
 arranca en silencio. En Ajustes aparece "Privacidad de anuncios" cuando Google
 exige poder cambiar el consentimiento (EEE).
 
-## 1. Crear la cuenta y las apps en AdMob
+## 1. Cuenta y apps en AdMob
 
-1. Entra en <https://admob.google.com> con tu cuenta de Google y completa los
-   datos de pago y fiscales (sin eso no cobras).
-2. **Apps → Añadir app → iOS**. Si ya está en App Store, búscala; si no, di que
-   no está publicada y vincúlala después. Nombre: TANGLE.
-3. Repite con **Android** (`com.tangleapp.game`).
-4. Activa **Vincular a Firebase** en cada app y elige el proyecto `tangle-75a6f`
-   (opcional, para ver ingresos junto a la analítica).
+La cuenta y las dos apps (iOS y Android), con sus bloques intersticial y de
+recompensa, ya están creadas. IDs en el código:
 
-## 2. Crear los bloques de anuncios
+- App iOS (`GADApplicationIdentifier` en `ios/Runner/Info.plist`):
+  `ca-app-pub-1413290666024098~8478918836`
+- App Android (`APPLICATION_ID` en `AndroidManifest.xml`):
+  `ca-app-pub-1413290666024098~5321051267`
+- Bloques (solo en release), en `lib/core/ad_config.dart`:
+  intersticial iOS `…/3226592159`, recompensa iOS `…/4419420174`,
+  intersticial Android `…/1701757490`, recompensa Android `…/2550758558`.
 
-En cada app (iOS y Android) crea dos bloques:
+Pendiente:
 
-| Bloque | Formato | Nombre sugerido |
-| --- | --- | --- |
-| Intersticial | Intersticial | `tangle_between_rounds` |
-| Recompensa | Bonificado (Rewarded) | `tangle_reward` (recompensa: 1 "life") |
-
-Copia los IDs (`ca-app-pub-XXXX/YYYY`) en `lib/core/ad_config.dart`:
-
-```dart
-static const String _androidInterstitial = 'ca-app-pub-.../...';
-static const String _androidRewarded = 'ca-app-pub-.../...';
-static const String _iosInterstitial = 'ca-app-pub-.../...';
-static const String _iosRewarded = 'ca-app-pub-.../...';
-```
-
-Y los **IDs de app** (llevan `~` en vez de `/`):
-
-- iOS: `ios/Runner/Info.plist`, clave `GADApplicationIdentifier`.
-- Android: `android/app/src/main/AndroidManifest.xml`, meta-data
-  `com.google.android.gms.ads.APPLICATION_ID`.
-
-Mientras pruebas con IDs reales, **no toques tus propios anuncios**: añade tu
-móvil en AdMob → Configuración → Dispositivos de prueba.
+1. Completar los datos de pago y fiscales en AdMob (sin eso no cobras).
+2. **Vincular cada app a su ficha** de App Store / Play cuando estén
+   publicadas, para que termine la revisión de AdMob.
+3. (Opcional) **Vincular a Firebase** el proyecto `tangle-75a6f`, para ver
+   ingresos junto a la analítica.
+4. Antes de probar una release en un dispositivo, añádelo en
+   AdMob → Configuración → **Dispositivos de prueba**. No pulses tus propios
+   anuncios en un móvil que no esté registrado.
 
 ## 3. Privacidad y mensajes (AdMob → Privacidad y mensajes)
 
@@ -108,8 +103,10 @@ fichas de las tiendas). Sin ese archivo AdMob reduce los anuncios que sirve.
 
 ## 7. Comprobar antes de publicar
 
-- En `lib/core/ad_config.dart`, `AdConfig.usingTestUnits` debe ser false en las
-  dos plataformas.
+- En una build de **release**, `AdConfig.usingTestUnits` es false en las dos
+  plataformas (en debug y profile sigue en true, a propósito).
 - En TestFlight / prueba interna: perder una partida debe ofrecer "¿Una vida
   más?" y, al cabo de unas rondas, salir un intersticial al pulsar "Otra vez".
+  Usa un dispositivo de prueba mientras AdMob no haya terminado de revisar las
+  apps.
 - Tras comprar "Quitar anuncios" no deben salir intersticiales.

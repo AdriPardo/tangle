@@ -1,18 +1,22 @@
 import 'dart:io';
 
-/// AdMob ids. Every empty production id falls back to Google's public test
-/// id, so a build without real ids shows "Test Ad" creatives and earns
-/// nothing, but never breaks AdMob policy.
+import 'package:flutter/foundation.dart';
+
+/// AdMob ids. Release builds use the real units. Debug and profile builds
+/// keep Google's public test units so development never serves real ads.
 ///
-/// To go live, create the app and the two ad units in AdMob (see
-/// docs/admob-setup.md), paste the ids below, and replace the test app ids
-/// in ios/Runner/Info.plist and android/app/src/main/AndroidManifest.xml.
+/// App ids in ios/Runner/Info.plist and
+/// android/app/src/main/AndroidManifest.xml are the real ones. See
+/// docs/admob-setup.md.
 abstract final class AdConfig {
-  // Production ad units. Leave empty to keep test ads.
-  static const String _androidInterstitial = '';
-  static const String _androidRewarded = '';
-  static const String _iosInterstitial = '';
-  static const String _iosRewarded = '';
+  // Production ad units. Used only in release builds.
+  static const String _androidInterstitial =
+      'ca-app-pub-1413290666024098/1701757490';
+  static const String _androidRewarded =
+      'ca-app-pub-1413290666024098/2550758558';
+  static const String _iosInterstitial =
+      'ca-app-pub-1413290666024098/3226592159';
+  static const String _iosRewarded = 'ca-app-pub-1413290666024098/4419420174';
 
   // Google's public test units. Safe to load as often as you like.
   static const String testAndroidInterstitial =
@@ -26,6 +30,8 @@ abstract final class AdConfig {
 
   static bool get _ios => Platform.isIOS;
 
+  static bool get _useRealUnits => kReleaseMode;
+
   static String get interstitialUnit => _ios
       ? _pick(_iosInterstitial, testIosInterstitial)
       : _pick(_androidInterstitial, testAndroidInterstitial);
@@ -34,10 +40,13 @@ abstract final class AdConfig {
       ? _pick(_iosRewarded, testIosRewarded)
       : _pick(_androidRewarded, testAndroidRewarded);
 
-  /// True while this platform still uses a test unit.
-  static bool get usingTestUnits => _ios
-      ? _iosInterstitial.isEmpty || _iosRewarded.isEmpty
-      : _androidInterstitial.isEmpty || _androidRewarded.isEmpty;
+  /// True in debug and profile, or when a production id is still missing.
+  static bool get usingTestUnits =>
+      !_useRealUnits ||
+      (_ios
+          ? _iosInterstitial.isEmpty || _iosRewarded.isEmpty
+          : _androidInterstitial.isEmpty || _androidRewarded.isEmpty);
 
-  static String _pick(String real, String test) => real.isEmpty ? test : real;
+  static String _pick(String real, String test) =>
+      _useRealUnits && real.isNotEmpty ? real : test;
 }
