@@ -1,11 +1,18 @@
 /// Switches for a store build. Change a value here to bring a feature back.
 ///
-/// [realMoneyAndAds] covers the euro catalog, the "store is not connected"
-/// notice, interstitial copy, rewarded-ad buttons, and interstitial calls.
-/// The coin cosmetic shop does not read it. Leave it false until StoreKit
-/// and an ads SDK actually complete purchases and placements.
+/// [realMoney] shows the real-money shop (coin packs, bundles, remove-ads)
+/// and "Restore purchases". Products appear only once the App Store or
+/// Google Play returns a price for them, so a build without products set up
+/// in the stores shows nothing.
+///
+/// [ads] covers interstitials, rewarded-ad buttons, and their copy. The
+/// remove-ads product is listed only while [ads] is on.
 abstract final class ReleaseFlags {
-  static bool get realMoneyAndAds => _realMoneyAndAds;
+  static bool get realMoney => _realMoney;
 
-  static const bool _realMoneyAndAds = false;
+  static const bool _realMoney = true;
+
+  static bool get ads => _ads;
+
+  static const bool _ads = false;
 }

@@ -16,9 +16,9 @@ import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/ad_policy.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
-import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/haptics.dart';
+import 'package:tangle/services/purchases.dart';
 import 'package:tangle/services/rewards.dart';
 
 /// The shell's handles for save, audio, analytics, and the ad/store seams.
@@ -30,7 +30,7 @@ class TangleServices {
     Analytics? analytics,
     AdGateway? ads,
     AudioDirector? audio,
-    StoreGateway? store,
+    StoreBackend? storeBackend,
     AdPolicy? adPolicy,
     RewardService? rewards,
     AdSession? adSession,
@@ -46,16 +46,16 @@ class TangleServices {
        rewards = rewards ?? const RewardService(),
        adSession = adSession ?? AdSession(),
        ads =
-           ads ?? LocalAdGateway(analytics: analytics ?? const NoOpAnalytics()),
-       store =
-           store ??
-           StoreGateway(analytics: analytics ?? const NoOpAnalytics()) {
+           ads ??
+           LocalAdGateway(analytics: analytics ?? const NoOpAnalytics()) {
     if (ads == null) {
       this.ads = LocalAdGateway(analytics: this.analytics);
     }
-    if (store == null) {
-      this.store = StoreGateway(analytics: this.analytics);
-    }
+    purchases = PurchaseService(
+      progress: this.progress,
+      backend: storeBackend ?? createStoreBackend(),
+      analytics: this.analytics,
+    );
     if (trackSession) {
       this.analytics.track(
         const AnalyticsEvent(name: AnalyticsEvent.sessionStarted),
@@ -68,7 +68,13 @@ class TangleServices {
   AdGateway ads;
   final AudioDirector audio;
   final HapticDirector haptics;
-  StoreGateway store;
+
+  /// Real-money shop: coin packs, bundles, and remove-ads.
+  late final PurchaseService purchases;
+
+  /// True once the player owns remove-ads. Ads read this; listen to
+  /// [progress] to react when it changes.
+  bool get adsRemoved => progress.save.adsRemoved;
   final AdPolicy adPolicy;
   final RewardService rewards;
   final AdSession adSession;
@@ -99,6 +105,9 @@ class TangleServices {
     );
     haptics.enabled = progress.save.hapticsOn;
     await _applyConsent();
+    if (ReleaseFlags.realMoney) {
+      unawaited(purchases.start());
+    }
     if (rankingsOptedIn && online.available) {
       unawaited(startOnline());
     }
@@ -368,7 +377,7 @@ class TangleServices {
         ),
       );
     }
-    if (ReleaseFlags.realMoneyAndAds) {
+    if (ReleaseFlags.ads) {
       adSession.considerInterstitial(
         policy: adPolicy,
         adsRemoved: progress.save.adsRemoved,

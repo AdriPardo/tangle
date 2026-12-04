@@ -20,6 +20,10 @@ TANGLE does not track you across apps or websites. It does not use the advertisi
 
 You can play with no network connection. This release does not contact a server.
 
+## In-app purchases
+
+You can buy coins, bundles and "Remove ads". The App Store or Google Play handles the payment; we never see your card, name or email. The store tells the game only which product you bought and a transaction id, kept in your save so a purchase is never granted twice. If you allowed anonymous stats, the product you bought is sent too.
+
 ## Children
 
 The game does not knowingly collect data from anyone, including children.

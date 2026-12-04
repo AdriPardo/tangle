@@ -13,14 +13,13 @@ void main() {
     expect(ProductInfo.applicationId, 'com.tangleapp.game');
   });
 
-  test('first store release keeps real-money and ads off', () {
+  test('real money is on and ads stay behind their own flag', () {
     expect(
-      ReleaseFlags.realMoneyAndAds,
-      isFalse,
-      reason:
-          'Turn ReleaseFlags on only with StoreKit and an ads SDK, '
-          'then update this test.',
+      ReleaseFlags.realMoney,
+      isTrue,
+      reason: 'The shop hides store products until the store prices them.',
     );
+    expect(ReleaseFlags.ads, isFalse);
   });
 
   test('reference layout is a portrait 1080 by 1920 frame', () {

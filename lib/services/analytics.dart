@@ -28,6 +28,7 @@ class AnalyticsEvent {
   // Firebase reserves `ad_impression`, so this one has its own name.
   static const String adImpression = 'ad_shown';
   static const String adRewardCompleted = 'ad_reward_completed';
+  static const String purchaseStarted = 'purchase_started';
   static const String purchaseCompleted = 'purchase_completed';
 
   final String name;

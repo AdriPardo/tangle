@@ -648,7 +648,7 @@ class _GameplayScreenState extends State<GameplayScreen>
     final Strings s = Strings.of(context);
     final PlayerSave save = services.progress.save;
     final bool rewarded =
-        ReleaseFlags.realMoneyAndAds && services.ads.offersRewardedPlacements;
+        ReleaseFlags.ads && services.ads.offersRewardedPlacements;
     final int shownBest = _mode == GameMode.daily
         ? services.progress.dailyRunBest
         : save.bestScore;

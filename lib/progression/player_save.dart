@@ -48,8 +48,8 @@ enum RankingsConsent {
 /// lifetime stats, achievement tiers, the player title, weekly missions, and
 /// the daily shop deal. Missing fields migrate to defaults.
 ///
-/// [adsRemoved] is a local presentation flag. The store is the source of truth
-/// and a later restore must overwrite it. This build does not contact a store.
+/// [adsRemoved] is set when the store confirms or restores the remove-ads
+/// product. Ads read it; the purchase service writes it.
 class PlayerSave {
   const PlayerSave({
     required this.saveVersion,
@@ -97,6 +97,8 @@ class PlayerSave {
     this.weeklyClaimed = const <bool>[],
     this.dealDate,
     this.leagueInviteDate,
+    this.ownedProducts = const <String>[],
+    this.grantedPurchases = const <String>[],
     this.migrated = false,
   });
 
@@ -146,6 +148,8 @@ class PlayerSave {
       weeklyClaimed = const <bool>[],
       dealDate = null,
       leagueInviteDate = null,
+      ownedProducts = const <String>[],
+      grantedPurchases = const <String>[],
       migrated = false;
 
   final int saveVersion;
@@ -241,6 +245,14 @@ class PlayerSave {
   /// Local date the results screen last invited the player to the leagues.
   final String? leagueInviteDate;
 
+  /// Store products that are bought once and kept, such as remove-ads or the
+  /// starter pack. A restore from the store adds to this list.
+  final List<String> ownedProducts;
+
+  /// Store transaction ids already paid into this save, newest last, so a
+  /// purchase the store reports twice is granted once.
+  final List<String> grantedPurchases;
+
   /// True when [decode] lifted an older [saveVersion]. Not written to disk.
   final bool migrated;
 
@@ -292,6 +304,8 @@ class PlayerSave {
     List<bool>? weeklyClaimed,
     String? dealDate,
     String? leagueInviteDate,
+    List<String>? ownedProducts,
+    List<String>? grantedPurchases,
   }) {
     return PlayerSave(
       saveVersion: ProductInfo.saveVersion,
@@ -341,6 +355,8 @@ class PlayerSave {
       weeklyClaimed: weeklyClaimed ?? this.weeklyClaimed,
       dealDate: dealDate ?? this.dealDate,
       leagueInviteDate: leagueInviteDate ?? this.leagueInviteDate,
+      ownedProducts: ownedProducts ?? this.ownedProducts,
+      grantedPurchases: grantedPurchases ?? this.grantedPurchases,
     );
   }
 
@@ -391,6 +407,8 @@ class PlayerSave {
       'weeklyClaimed': weeklyClaimed,
       'dealDate': dealDate,
       'leagueInviteDate': leagueInviteDate,
+      'ownedProducts': ownedProducts,
+      'grantedPurchases': grantedPurchases,
     };
   }
 
@@ -509,6 +527,8 @@ class PlayerSave {
         json['leagueInviteDate'],
         'leagueInviteDate',
       ),
+      ownedProducts: _stringList(json, 'ownedProducts'),
+      grantedPurchases: _stringList(json, 'grantedPurchases'),
       migrated: migrated,
     );
   }

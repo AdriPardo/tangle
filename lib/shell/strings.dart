@@ -249,6 +249,43 @@ class Strings {
     'Frena las cintas unos segundos.',
   );
   String get store => _t('Store', 'Tienda de pago');
+  String get storeOffers => _t('Special offers', 'Ofertas especiales');
+  String get storeCoins => _t('Coin packs', 'Packs de monedas');
+  String get removeAdsTitle => _t('Remove ads', 'Quitar anuncios');
+  String get removeAdsDetail => _t(
+    'No more ads between rounds. Bonus videos stay optional.',
+    'Sin anuncios entre rondas. Los vídeos con premio siguen siendo opcionales.',
+  );
+  String get starterPackTitle => _t('Starter pack', 'Pack de inicio');
+  String get boosterCrateTitle => _t('Booster crate', 'Caja de potenciadores');
+  String get onceOnly => _t('Only once', 'Solo una vez');
+  String coinsAmount(int coins) => _t('$coins coins', '$coins monedas');
+  String livesAmount(int count) =>
+      _t('$count extra lives', '$count vidas extra');
+  String slowAmount(int count) =>
+      _t('$count slow-motions', '$count cámaras lentas');
+  String bonusPercent(int percent) =>
+      _t('+$percent% free', '+$percent% gratis');
+  String get bestValue => _t('Best value', 'Más popular');
+  String get purchaseBought =>
+      _t('Purchase complete. Enjoy!', '¡Compra completada! A disfrutar.');
+  String get purchasePending => _t(
+    'Payment pending. You will get it as soon as it is approved.',
+    'Pago pendiente. Lo recibirás en cuanto se apruebe.',
+  );
+  String get purchaseFailed => _t(
+    'The purchase did not go through. You were not charged.',
+    'La compra no se ha completado. No se te ha cobrado nada.',
+  );
+  String get purchasesRestored =>
+      _t('Purchases restored', 'Compras restauradas');
+  String get storeUnavailable => _t(
+    'The store is not available right now.',
+    'La tienda no está disponible ahora mismo.',
+  );
+  String get restorePurchases => _t('Restore purchases', 'Restaurar compras');
+  String get adsRemovedNote =>
+      _t('Ads removed. Thank you!', 'Anuncios quitados. ¡Gracias!');
 
   String cosmeticDetail(Cosmetic cosmetic) {
     if (!es) {
