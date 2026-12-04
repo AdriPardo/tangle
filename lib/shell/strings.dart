@@ -222,7 +222,23 @@ class Strings {
       _t('New look unlocked', 'Nuevo aspecto desbloqueado');
   String get boostersAdded => _t('Boosters added', 'Potenciadores añadidos');
   String get continueLabel => _t('Continue', 'Continuar');
-  String get doubleCoins => _t('Double coins', 'Doblar monedas');
+  String get doubleCoins =>
+      _t('Double coins · watch ad', 'Doblar monedas · ver anuncio');
+
+  // Ads.
+  String get continueOfferTitle => _t('One more life?', '¿Una vida más?');
+  String continueOfferBody(int score) => _t(
+    'Watch a short video and keep going from $score points.',
+    'Mira un vídeo corto y sigue desde $score puntos.',
+  );
+  String get continueWithAd =>
+      _t('Continue · watch ad', 'Continuar · ver anuncio');
+  String get adPrivacy => _t('Ad privacy', 'Privacidad de anuncios');
+  String get adPrivacyBody => _t(
+    'Change how ads may use your data.',
+    'Cambia cómo pueden usar tus datos los anuncios.',
+  );
+  String get noThanks => _t('No, thanks', 'No, gracias');
 
   // Shop and collection.
   String get shopNote => _t(
