@@ -2,7 +2,7 @@
 
 Tangle vende con dinero real a través de la App Store (StoreKit) y Google Play Billing, con el paquete `in_app_purchase`. El código vive en `lib/services/purchases.dart` (servicio y conexión con la tienda) y `lib/services/catalog.dart` (qué se vende y qué da cada producto).
 
-La tienda de pago solo aparece cuando `ReleaseFlags.realMoney` está activo y la App Store o Google Play devuelven precio para los productos. Hoy `realMoney` sigue en false, así que la app se ve igual que antes. El precio que ve el jugador siempre lo pone la tienda, en su moneda.
+La tienda de pago aparece cuando `ReleaseFlags.realMoney` está activo (ya lo está) y la App Store o Google Play devuelven precio para los productos. Sin precios de la tienda, esa sección no se muestra. El precio que ve el jugador siempre lo pone la tienda, en su moneda.
 
 ## Productos
 

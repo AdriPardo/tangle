@@ -21,7 +21,7 @@ Done:
 - Versioned local JSON save, coins, about 30 challenges, daily rewards, cosmetics, and two boosters
 - Original short tones, separate music and effect volumes, and a one-line first-run hint
 - Analytics interface, ad-placement policy, and a store catalog. Nothing calls a vendor SDK
-- Real-money catalog and ads copy stay behind `ReleaseFlags.realMoneyAndAds`, which is false until StoreKit and an ads SDK exist. The coin shop stays
+- Ads and the real-money shop are on (`ReleaseFlags.ads` and `ReleaseFlags.realMoney`). Paid products appear only after the App Store or Google Play returns a price. The coin shop stays
 
 Not in this build, on purpose:
 
@@ -57,7 +57,7 @@ Connect a phone or start an emulator, then:
 flutter run
 ```
 
-The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangleapp.game`. The company name is Tangle. The version is `1.0.3` (`1.0.3+1` in `pubspec.yaml`).
+The app is portrait only. The iOS target is iPhone only. Android `applicationId` and the iOS bundle id are `com.tangleapp.game`. The company name is Tangle. The version is `1.0.4` (`1.0.4+1` in `pubspec.yaml`).
 
 Desktop, web, and a checked-in Flutter SDK are out of scope. Generate those platforms later only if a decision says so.
 
