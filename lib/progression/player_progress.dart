@@ -673,6 +673,14 @@ class PlayerProgress extends ChangeNotifier {
     return true;
   }
 
+  /// [firstTimeTip] for marks that change what screens show, such as a
+  /// postponed permission question: listeners rebuild.
+  void rememberTip(String id) {
+    if (firstTimeTip(id)) {
+      notifyListeners();
+    }
+  }
+
   /// Records a league invite for today when the last one is at least
   /// [everyDays] days old, or there was none. Returns whether to show it.
   bool takeLeagueInvite({required int everyDays}) {
