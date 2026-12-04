@@ -17,11 +17,13 @@ import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/progression/save_store.dart';
 import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/ad_policy.dart';
+import 'package:tangle/services/admob_gateway.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/haptics.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/rewards.dart';
 
 /// The shell's handles for save, audio, analytics, and the ad/store seams.
@@ -47,7 +49,7 @@ class TangleServices {
        haptics = haptics ?? HapticDirector(),
        analytics = analytics ?? createAnalytics(),
        audio = audio ?? AudioDirector(),
-       adPolicy = adPolicy ?? const AdPolicy(),
+       adPolicy = adPolicy ?? AdPolicy.store,
        rewards = rewards ?? const RewardService(),
        adSession = adSession ?? AdSession(),
        ads =
@@ -56,7 +58,10 @@ class TangleServices {
            store ??
            StoreGateway(analytics: analytics ?? const NoOpAnalytics()) {
     if (ads == null) {
-      this.ads = LocalAdGateway(analytics: this.analytics);
+      this.ads = createAds(
+        analytics: this.analytics,
+        onFullScreenChanged: _muteForAd,
+      );
     }
     if (store == null) {
       this.store = StoreGateway(analytics: this.analytics);
@@ -66,6 +71,21 @@ class TangleServices {
         const AnalyticsEvent(name: AnalyticsEvent.sessionStarted),
       );
     }
+    permissions = PermissionFlow(
+      progress: this.progress,
+      steps: <PermissionStep>[
+        AnalyticsPermissionStep(
+          available: () => analyticsAvailable,
+          current: () => this.progress.save.analyticsConsent,
+          answer: setAnalyticsConsent,
+        ),
+        NotificationPermissionStep(
+          undecided: () => notificationPermissionUndecided,
+          request: requestNotificationPermission,
+          later: postponeNotifications,
+        ),
+      ],
+    );
   }
 
   final PlayerProgress progress;
@@ -100,6 +120,18 @@ class TangleServices {
   final ValueNotifier<SaveConflict?> saveConflict =
       ValueNotifier<SaveConflict?>(null);
 
+  /// When and in what order the app asks for permissions. The splash asks
+  /// the first time; the menu asks again later after a "not now".
+  late final PermissionFlow permissions;
+
+  final Completer<void> _ready = Completer<void>();
+
+  /// Completes once the saved profile is loaded, so the splash knows whether
+  /// this is a first launch. A graph built without [attachPlatformSave]
+  /// (tests, previews) is ready at once.
+  Future<void> get ready => _attaching ? _ready.future : Future<void>.value();
+  bool _attaching = false;
+
   Timer? _uploadTimer;
   String? _lastUploaded;
   bool _watchingSave = false;
@@ -109,6 +141,17 @@ class TangleServices {
   /// The widget tree does not wait on this. Until it returns, the in-memory
   /// defaults are what the menu shows.
   Future<void> attachPlatformSave() async {
+    _attaching = true;
+    try {
+      await _attachPlatformSave();
+    } finally {
+      if (!_ready.isCompleted) {
+        _ready.complete();
+      }
+    }
+  }
+
+  Future<void> _attachPlatformSave() async {
     final SaveRepository repository = await openSaveRepository();
     progress.attachRepository(repository);
     await progress.load();
@@ -118,6 +161,7 @@ class TangleServices {
     );
     haptics.enabled = progress.save.hapticsOn;
     await _applyConsent();
+    unawaited(_startAdsIfDecided());
     if (rankingsOptedIn && online.available) {
       unawaited(startOnline());
     }
@@ -550,16 +594,100 @@ class TangleServices {
         ),
       );
     }
-    if (ReleaseFlags.realMoneyAndAds) {
-      adSession.considerInterstitial(
-        policy: adPolicy,
-        adsRemoved: progress.save.adsRemoved,
-        record: () {
-          unawaited(ads.showInterstitial());
-        },
-      );
+    if (ReleaseFlags.ads) {
+      // Safety net: if no splash asked for ad consent yet, ask now that the
+      // first round is over. Later calls just wait on the first one.
+      unawaited(requestAdConsent());
     }
   }
+
+  // --- Ads -----------------------------------------------------------------
+
+  /// Runs the ad consent flow (UMP form where required, then ATT on iOS),
+  /// starts AdMob and preloads ads. Idempotent and never throws. Does
+  /// nothing in tests, on desktop, or with [ReleaseFlags.ads] off.
+  Future<void> requestAdConsent() async {
+    if (!ReleaseFlags.ads) {
+      return;
+    }
+    await ads.start();
+  }
+
+  /// True when [requestAdConsent] would show a prompt (UMP form still
+  /// required, or ATT never answered on iOS).
+  Future<bool> adConsentUndecided() async {
+    if (!ReleaseFlags.ads) {
+      return false;
+    }
+    return ads.consentUndecided();
+  }
+
+  /// On a later launch, consent is already decided, so AdMob can start with
+  /// no dialog at all. A pending prompt waits for the splash or round one.
+  Future<void> _startAdsIfDecided() async {
+    if (!ReleaseFlags.ads || await ads.consentUndecided()) {
+      return;
+    }
+    await ads.start();
+  }
+
+  /// True when the player bought "Remove ads". Rewarded videos stay on
+  /// offer because the player chooses them.
+  bool get adsRemoved => progress.save.adsRemoved;
+
+  /// True when a rewarded button should show on the results screen.
+  bool get rewardedAvailable =>
+      ReleaseFlags.ads && ads.offersRewardedPlacements;
+
+  /// True when settings must offer a way to change ad consent (GDPR).
+  bool get adPrivacyOptionsRequired =>
+      ReleaseFlags.ads && ads.privacyOptionsRequired;
+
+  Future<void> showAdPrivacyOptions() => ads.showPrivacyOptions();
+
+  /// Records a rewarded video, so no interstitial follows it in this break.
+  void noteRewardedWatched() => adSession.noteRewardedWatched();
+
+  /// Call on the way out of the results screen (play again or menu). Shows
+  /// an interstitial when the policy allows one and waits for it to close.
+  Future<void> breakBetweenRounds() async {
+    if (!ReleaseFlags.ads) {
+      return;
+    }
+    bool allowed = false;
+    adSession.considerInterstitial(
+      policy: adPolicy,
+      adsRemoved: adsRemoved,
+      lifetimeRounds: progress.save.totalGames,
+      now: DateTime.now(),
+      record: () => allowed = true,
+    );
+    if (allowed) {
+      await ads.showInterstitial();
+    }
+  }
+
+  void _muteForAd(bool showing) {
+    audio.setMusicVolume(showing ? 0 : progress.save.musicVolume);
+  }
+}
+
+/// AdMob on Android and iOS when ads are on. Tests, desktop and builds with
+/// ads off get the offline gateway, which never shows anything.
+AdGateway createAds({
+  required Analytics analytics,
+  void Function(bool showing)? onFullScreenChanged,
+}) {
+  final bool mobile = Platform.isAndroid || Platform.isIOS;
+  if (!ReleaseFlags.ads ||
+      !mobile ||
+      Platform.environment.containsKey('FLUTTER_TEST')) {
+    return LocalAdGateway(analytics: analytics);
+  }
+  return AdMobGateway(
+    analytics: analytics,
+    onFullScreenChanged: onFullScreenChanged,
+  );
 }
 
 Future<SaveRepository> openSaveRepository() async {

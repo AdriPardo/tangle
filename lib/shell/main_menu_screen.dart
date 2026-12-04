@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tangle/core/route_names.dart';
 import 'package:tangle/progression/player_progress.dart';
-import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
 import 'package:tangle/services/haptics.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/gameplay_screen.dart';
+import 'package:tangle/shell/permission_copy.dart';
 import 'package:tangle/shell/strings.dart';
 import 'package:tangle/shell/tangle_colors.dart';
 import 'package:tangle/shell/tangle_primary_button.dart';
@@ -98,13 +99,15 @@ class MainMenuScreen extends StatelessWidget {
                                 ),
                               ),
                             const SizedBox(height: 18),
-                            if (services != null &&
-                                services.analyticsAvailable &&
-                                progress!.save.analyticsConsent ==
-                                    AnalyticsConsent.unasked) ...<Widget>[
-                              _ConsentCard(services: services),
-                              const SizedBox(height: 12),
-                            ],
+                            if (services != null)
+                              _LaterPermission(
+                                // A fresh check after every round and answer.
+                                key: ValueKey<String>(
+                                  '${progress!.save.totalGames}/'
+                                  '${progress.save.seenTips.length}',
+                                ),
+                                services: services,
+                              ),
                             if (services != null) ...<Widget>[
                               _DailyCard(services: services),
                               const SizedBox(height: 12),
@@ -195,70 +198,119 @@ class MainMenuScreen extends StatelessWidget {
   }
 }
 
-/// One-time question about anonymous stats. Nothing is sent before a yes.
-class _ConsentCard extends StatelessWidget {
-  const _ConsentCard({required this.services});
+/// A permission question the player put off with "Not now", asked again
+/// at a good moment (see [PermissionFlow.laterQuestion]). Nothing shows
+/// when there is nothing to ask.
+class _LaterPermission extends StatefulWidget {
+  const _LaterPermission({required this.services, super.key});
 
   final TangleServices services;
 
   @override
+  State<_LaterPermission> createState() => _LaterPermissionState();
+}
+
+class _LaterPermissionState extends State<_LaterPermission> {
+  PermissionStep? _step;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final TangleServices services = widget.services;
+    services.permissions
+        .laterQuestion(playedThisSession: !services.adSession.coldStart)
+        .then((PermissionStep? step) {
+          if (mounted && step != null) {
+            setState(() => _step = step);
+          }
+        });
+  }
+
+  Future<void> _answer(bool accepted) async {
+    final PermissionStep? step = _step;
+    if (step == null || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    await widget.services.permissions.answer(step, accepted: accepted);
+    if (mounted) {
+      setState(() {
+        _step = null;
+        _busy = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final PermissionStep? step = _step;
+    if (step == null) {
+      return const SizedBox.shrink();
+    }
     final Strings s = Strings.of(context);
-    return TangleCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
+    final PermissionCopy copy = PermissionCopy.of(s, step.kind);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Reveal(
+        child: TangleCard(
+          border: copy.tint.withValues(alpha: 0.5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Icon(Icons.insights_rounded, color: TangleColors.sun),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  s.consentTitle,
-                  style: const TextStyle(
-                    color: TangleColors.cream,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+              Row(
+                children: <Widget>[
+                  Icon(copy.icon, color: copy.tint),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      copy.title,
+                      style: const TextStyle(
+                        color: TangleColors.cream,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                copy.body,
+                style: const TextStyle(
+                  color: TangleColors.mist,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
                 ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: ChunkyButton(
+                      label: s.notNow,
+                      tone: ButtonTone.night,
+                      height: 44,
+                      fontSize: 15,
+                      onPressed: _busy ? null : () => _answer(false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ChunkyButton(
+                      label: copy.yes,
+                      tone: ButtonTone.mint,
+                      height: 44,
+                      fontSize: 15,
+                      onPressed: _busy ? null : () => _answer(true),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            s.consentBody,
-            style: const TextStyle(
-              color: TangleColors.mist,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: ChunkyButton(
-                  label: s.consentNo,
-                  tone: ButtonTone.night,
-                  height: 44,
-                  fontSize: 15,
-                  onPressed: () => services.setAnalyticsConsent(false),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ChunkyButton(
-                  label: s.consentYes,
-                  tone: ButtonTone.mint,
-                  height: 44,
-                  fontSize: 15,
-                  onPressed: () => services.setAnalyticsConsent(true),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -593,12 +645,16 @@ class _DailyRunTile extends StatelessWidget {
                 size: 22,
               ),
               const SizedBox(width: 6),
-              Text(
-                s.letsGo,
-                style: const TextStyle(
-                  color: TangleColors.sky,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
+              Flexible(
+                child: Text(
+                  s.letsGo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: TangleColors.sky,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ],

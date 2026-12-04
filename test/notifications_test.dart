@@ -7,6 +7,7 @@ import 'package:tangle/progression/clock.dart';
 import 'package:tangle/progression/player_progress.dart';
 import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/services/analytics.dart';
+import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/tangle_services.dart';
 import 'package:tangle/shell/strings.dart';
 
@@ -241,6 +242,21 @@ void main() {
       push.openedController.add('rankings');
       await Future<void>.delayed(Duration.zero);
       expect(services.openRoute.value, 'rankings');
+    });
+
+    test('the splash flow offers notifications through the services', () async {
+      final FakePush push = FakePush();
+      final TangleServices services = build(push);
+      final PermissionStep step = services.permissions.steps.firstWhere(
+        (PermissionStep s) => s.kind == PermissionKind.notifications,
+      );
+      expect(await step.isPending(), isTrue);
+      await step.postpone();
+      expect(services.progress.save.notificationAsks, 1);
+      await step.accept();
+      expect(push.prompts, 1);
+      expect(services.notificationsOn, isTrue);
+      expect(await step.isPending(), isFalse);
     });
 
     test('tests and desktop get no notifications', () {

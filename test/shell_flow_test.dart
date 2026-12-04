@@ -104,7 +104,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Tide').last, 300);
       expect(find.text('Tide'), findsWidgets);
       expect(find.text('250'), findsWidgets);
-      if (!ReleaseFlags.realMoneyAndAds) {
+      if (!ReleaseFlags.realMoney) {
         expect(find.textContaining('The store is not connected'), findsNothing);
         expect(find.textContaining('EUR'), findsNothing);
         expect(find.textContaining('Remove ads'), findsNothing);
@@ -125,7 +125,7 @@ void main() {
       expect(find.text('Music'), findsOneWidget);
       expect(find.text('Effects'), findsOneWidget);
       expect(find.text('Vibration'), findsOneWidget);
-      if (!ReleaseFlags.realMoneyAndAds) {
+      if (!ReleaseFlags.realMoney) {
         expect(find.textContaining('Interstitial'), findsNothing);
         expect(find.textContaining('adsRemoved'), findsNothing);
         expect(find.textContaining('purchase'), findsNothing);

@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Firebase Analytics adds this permission. The game has no ads, so it is removed. -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <!-- AdMob needs the advertising id (AD_ID); the SDK adds the permission.
+         Analytics still does not collect it (see the meta-data below). -->
     <!-- Reminders and league news. Asked in the game, never at install. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Puts scheduled reminders back after the phone restarts. -->
@@ -10,6 +10,10 @@
         android:label="TANGLE"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- AdMob test app id. Replace with the real Android app id from AdMob before release. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
         <!-- Analytics stays off until the player says yes in the game. -->
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
