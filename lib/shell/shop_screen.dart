@@ -19,7 +19,7 @@ import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
 /// Boosters and looks for coins. The euro catalog is included only when
-/// [ReleaseFlags.realMoneyAndAds] is on.
+/// [ReleaseFlags.realMoney] is on.
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
 
@@ -157,7 +157,7 @@ class ShopScreen extends StatelessWidget {
               style: const TextStyle(color: TangleColors.mist, fontSize: 13),
             ),
           ),
-          if (ReleaseFlags.realMoneyAndAds) ...<Widget>[
+          if (ReleaseFlags.realMoney) ...<Widget>[
             SectionTitle(s.store),
             const Text(
               'The store is not connected. Prices are catalog data. '

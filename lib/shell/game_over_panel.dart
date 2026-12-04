@@ -343,6 +343,7 @@ class GameOverPanel extends StatelessWidget {
                           if (onDoubleCoins != null) ...<Widget>[
                             TangleSecondaryButton(
                               label: s.doubleCoins,
+                              icon: Icons.smart_display_rounded,
                               onPressed: onDoubleCoins!,
                             ),
                             const SizedBox(height: 10),
