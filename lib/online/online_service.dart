@@ -64,6 +64,10 @@ abstract class OnlineService extends ChangeNotifier {
   /// server can send league results. Null removes it.
   Future<void> setPushToken(String? token, {required String language}) async {}
 
+  /// The player left the leagues: the server stops seating them in the next
+  /// week's group on its own. Best effort.
+  Future<void> leaveLeagues() async {}
+
   Future<CloudSave?> fetchCloudSave();
 
   Future<bool> uploadSave(PlayerSave save);

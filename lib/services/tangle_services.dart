@@ -364,13 +364,20 @@ class TangleServices {
   }
 
   /// Stores the rankings choice. Joining is what first contacts the server.
+  ///
+  /// Once joined, the server keeps the player in the leagues week after week.
+  /// Leaving tells it to stop, so the next week starts without them.
   Future<void> setRankingsConsent(bool granted) async {
+    final bool wasIn = rankingsOptedIn;
     progress.setRankingsConsent(granted);
     if (granted) {
       if (online.available) {
         await startOnline();
       }
     } else {
+      if (wasIn && online.available) {
+        await online.leaveLeagues();
+      }
       await stopOnline();
     }
   }

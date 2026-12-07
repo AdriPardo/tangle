@@ -272,7 +272,11 @@ class _LeagueTab extends StatelessWidget {
       builder: (BuildContext context, _LeagueData data, VoidCallback reload) {
         final LeagueView league = data.league;
         final Color badge = divisionColors[league.division.index];
-        final int size = league.members.length;
+        // Players carried over from last week sit at 0 until they play. The
+        // week close ranks only players with points, like these zones.
+        final int size = league.members
+            .where((BoardEntry e) => e.score > 0)
+            .length;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: <Widget>[
@@ -349,11 +353,14 @@ class _LeagueTab extends StatelessWidget {
                   league.promoteCount > 0)
                 _ZoneLine(label: s.promotionZone, color: TangleColors.mint),
               if (league.demoteCount > 0 &&
+                  member.score > 0 &&
                   member.rank == size - league.demoteCount + 1)
                 _ZoneLine(label: s.demotionZone, color: TangleColors.coral),
               _Row(
                 entry: member,
-                accent: member.rank <= league.promoteCount
+                accent: member.score <= 0
+                    ? null
+                    : member.rank <= league.promoteCount
                     ? TangleColors.mint
                     : member.rank > size - league.demoteCount
                     ? TangleColors.coral

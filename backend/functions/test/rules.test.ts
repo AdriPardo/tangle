@@ -2,7 +2,15 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import { dayKey, isPlausibleLocalDay, weekEnd, weekKey, weekStart } from '../src/rules/calendar';
-import { demotedCount, promotedCount, rewardFor, settleGroup } from '../src/rules/leagues';
+import {
+  carriesOver,
+  demotedCount,
+  fillGroups,
+  GROUP_SIZE,
+  promotedCount,
+  rewardFor,
+  settleGroup,
+} from '../src/rules/leagues';
 import { checkName, defaultName } from '../src/rules/names';
 import { judgeReport, parseReport, ReportError, type RunReport } from '../src/rules/scoring';
 import {
@@ -176,5 +184,36 @@ describe('push', () => {
     assert.ok(isDeadAddress('messaging/registration-token-not-registered'));
     assert.ok(!isDeadAddress('messaging/internal-error'));
     assert.ok(!isDeadAddress(undefined));
+  });
+});
+
+describe('league carry-over', () => {
+  it('keeps players in the leagues week after week', () => {
+    assert.equal(carriesOver({ league: { week: '2026-W49' } }, '2026-W50'), true);
+    assert.equal(carriesOver({ leagueAuto: true }, '2026-W50'), true);
+  });
+
+  it('stops after leaving, for banned players and once seated', () => {
+    assert.equal(carriesOver({ leagueAuto: false }, '2026-W50'), false);
+    assert.equal(carriesOver({ banned: true }, '2026-W50'), false);
+    assert.equal(carriesOver({ league: { week: '2026-W50' } }, '2026-W50'), false);
+    assert.equal(carriesOver(undefined, '2026-W50'), false);
+  });
+
+  it('tops up the open group, then opens full ones', () => {
+    const uids = Array.from({ length: 70 }, (_, i) => `p${i}`);
+    const plan = fillGroups(uids, { groupId: 'g1', size: 25 });
+    assert.deepEqual(
+      plan.map((slot) => [slot.groupId, slot.uids.length, slot.sizeBefore]),
+      [
+        ['g1', 5, 25],
+        [null, GROUP_SIZE, 0],
+        [null, GROUP_SIZE, 0],
+        [null, 5, 0],
+      ],
+    );
+    assert.equal(plan.flatMap((slot) => slot.uids).length, 70);
+    assert.deepEqual(fillGroups(['a'], { groupId: 'g', size: GROUP_SIZE }).map((s) => s.groupId), [null]);
+    assert.deepEqual(fillGroups([], undefined), []);
   });
 });

@@ -30,8 +30,6 @@ import { dayKey, isPlausibleLocalDay, weekEnd, weekKey } from './rules/calendar'
 import {
   clampDivision,
   GROUP_SIZE,
-  settleGroup,
-  type Member,
 } from './rules/leagues';
 import { checkName, defaultName } from './rules/names';
 import {
@@ -43,6 +41,7 @@ import {
   type Language,
 } from './rules/push';
 import { judgeReport, LIMITS, parseReport, ReportError } from './rules/scoring';
+import { closeLeagueWeek } from './week_close';
 
 initializeApp();
 const db = getFirestore();
@@ -76,6 +75,11 @@ interface PlayerDoc {
   runsDay?: string;
   runsToday?: number;
   league?: { week: string; groupId: string; division: number };
+  /**
+   * False after the player left the leagues in the app: the week close no
+   * longer seats them in the next week. Their next round sets it back.
+   */
+  leagueAuto?: boolean;
   /** Where to send league news. Only set after the player allowed it. */
   push?: { address: string; language: Language; updatedAt: Timestamp };
 }
@@ -269,6 +273,10 @@ export const submitRun = onCall(async (request) => {
       memberRef = groups(week).doc(groupId).collection('members').doc(uid);
       tx.set(playerRef, { league: { week, groupId, division } }, { merge: true });
     }
+    if (player.leagueAuto === false) {
+      // Rounds are only sent while the player is in the leagues.
+      tx.set(playerRef, { leagueAuto: true }, { merge: true });
+    }
     memberPoints += report.score;
     memberRounds += 1;
     tx.set(memberRef!, {
@@ -348,6 +356,32 @@ export const setPushToken = onCall(async (request) => {
   return { stored: true };
 });
 
+/**
+ * The player left the leagues in the app. Stops the automatic seat in next
+ * week's group, and frees this week's seat if no round counted in it yet.
+ */
+export const leaveLeagues = onCall(async (request) => {
+  const uid = requireUser(request);
+  const week = weekKey(new Date());
+  const playerRef = players().doc(uid);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(playerRef);
+    const league = (snap.data() as PlayerDoc | undefined)?.league;
+    let freed = false;
+    if (league?.week === week) {
+      const memberRef = groups(week).doc(league.groupId).collection('members').doc(uid);
+      const member = await tx.get(memberRef);
+      if (!member.exists || ((member.get('points') as number | undefined) ?? 0) === 0) {
+        tx.delete(memberRef);
+        tx.set(playerRef, { league: FieldValue.delete() }, { merge: true });
+        freed = true;
+      }
+    }
+    tx.set(playerRef, { leagueAuto: false }, { merge: true });
+    return { left: true, freed };
+  });
+});
+
 /** Pays a finished week once. The app adds the coins to the local save. */
 export const claimLeagueResult = onCall(async (request) => {
   const uid = requireUser(request);
@@ -391,48 +425,17 @@ export const deleteAccount = onCall(async (request) => {
   return { deleted: true };
 });
 
-/** Closes last week's leagues every Monday: ranks, divisions and rewards. */
+/**
+ * Closes last week's leagues every Monday: ranks, divisions and rewards, then
+ * seats last week's players in this week's groups (see week_close.ts).
+ */
 export const closeWeek = onSchedule(
   { schedule: '5 0 * * 1', timeZone: 'Etc/UTC', timeoutSeconds: 540 },
   async () => {
-    const week = weekKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
-    await settleWeek(week);
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await closeLeagueWeek(db, weekKey(yesterday), weekKey(weekEnd(yesterday)));
   },
 );
-
-async function settleWeek(week: string): Promise<number> {
-  const open = await groups(week).where('settled', '==', false).get();
-  for (const group of open.docs) {
-    const division = clampDivision(group.get('division'));
-    const memberSnaps = await group.ref.collection('members').get();
-    const members: Member[] = memberSnaps.docs.map((doc) => ({
-      uid: doc.id,
-      points: (doc.get('points') as number | undefined) ?? 0,
-      updatedAt: (doc.get('updatedAt') as Timestamp | undefined)?.toMillis() ?? 0,
-    }));
-    const placements = settleGroup(members, division);
-    const writer = db.bulkWriter();
-    for (const placement of placements) {
-      writer.set(
-        players().doc(placement.uid),
-        { division: placement.nextDivision },
-        { merge: true },
-      );
-      writer.set(players().doc(placement.uid).collection('leagueResults').doc(week), {
-        ...placement,
-        week,
-        groupId: group.id,
-        groupSize: placements.length,
-        claimed: false,
-        settledAt: Timestamp.now(),
-      });
-    }
-    writer.update(group.ref, { settled: true, settledAt: Timestamp.now() });
-    await writer.close();
-  }
-  logger.info('week settled', { week, groups: open.size });
-  return open.size;
-}
 
 /**
  * Monday 09:00 UTC (10:00 in Spain), after closeWeek: tells each player with

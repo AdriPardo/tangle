@@ -148,18 +148,29 @@ async function playRound(user, score, extra) {
   assert.equal(await write(ana, savePath, okSave), 403);
   assert.equal(await write(bob, savePath, okSave), 403);
 
-  // closeWeek settles the week that holds "yesterday", which is this week
-  // on any day but Monday.
-  if (new Date().getUTCDay() === 1) {
-    console.log('Monday: skipping the week close check');
-    console.log('emulator smoke test passed');
-    return;
-  }
-  process.env.GCLOUD_PROJECT = PROJECT;
-  const fns = require('../lib/src/index.js');
-  await fns.closeWeek.run({});
+  // Carl plays and then leaves the leagues: he gets his result but no seat
+  // next week.
+  const carl = await anonymousUser();
+  assert.equal((await playRound(carl, 100)).result.accepted, true);
+  assert.deepEqual(await call(carl, 'leaveLeagues', {}), { left: true, freed: false });
 
-  const week = (await read(bob, `players/${bob.uid}`)).body.fields.league.mapValue.fields.week.stringValue;
+  // Close this week as the Monday job closes the last one, so the check runs
+  // on any day.
+  process.env.GCLOUD_PROJECT = PROJECT;
+  require('../lib/src/index.js');
+  const { getFirestore } = require('firebase-admin/firestore');
+  const { closeLeagueWeek } = require('../lib/src/week_close.js');
+  const { weekKey, weekEnd } = require('../lib/src/rules/calendar.js');
+  const now = new Date();
+  const nextWeek = weekKey(weekEnd(now));
+  const closed = await closeLeagueWeek(getFirestore(), weekKey(now), nextWeek);
+  assert.equal(closed.seated, 2, 'Ana and Bob carried over, Carl not');
+  assert.deepEqual(await closeLeagueWeek(getFirestore(), weekKey(now), nextWeek), {
+    groups: 0,
+    seated: 0,
+  }, 'a second run changes nothing');
+
+  const week = weekKey(now);
   const bobResult = await read(bob, `players/${bob.uid}/leagueResults/${week}`);
   assert.equal(bobResult.status, 200);
   assert.equal(bobResult.body.fields.rank.integerValue, '1');
@@ -169,6 +180,21 @@ async function playRound(user, score, extra) {
   assert.deepEqual(await call(bob, 'claimLeagueResult', { week }), { coins: 0 });
   const bobPlayer = await read(bob, `players/${bob.uid}`);
   assert.equal(bobPlayer.body.fields.division.integerValue, '1');
+  const bobSeat = bobPlayer.body.fields.league.mapValue.fields;
+  assert.equal(bobSeat.week.stringValue, nextWeek, 'Bob starts next week already in');
+  assert.equal(bobSeat.division.integerValue, '1', 'in the division he earned');
+  const bobMember = await read(
+    bob,
+    `leagues/${nextWeek}/groups/${bobSeat.groupId.stringValue}/members/${bob.uid}`,
+  );
+  assert.equal(bobMember.status, 200);
+  assert.equal(bobMember.body.fields.points.integerValue, '0');
+  const anaSeat = (await read(ana, `players/${ana.uid}`)).body.fields.league.mapValue.fields;
+  assert.equal(anaSeat.week.stringValue, nextWeek);
+  assert.equal(anaSeat.division.integerValue, '0');
+  const carlPlayer = (await read(carl, `players/${carl.uid}`)).body.fields;
+  assert.equal(carlPlayer.league.mapValue.fields.week.stringValue, week, 'Carl keeps only last week');
+  assert.equal(carlPlayer.leagueAuto.booleanValue, false);
 
   assert.deepEqual(await call(ana, 'deleteAccount', {}), { deleted: true });
   const after = await read(bob, 'leaderboards/alltime/entries');

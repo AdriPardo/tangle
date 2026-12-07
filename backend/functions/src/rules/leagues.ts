@@ -96,3 +96,41 @@ export function settleGroup(members: Member[], division: number): Placement[] {
     };
   });
 }
+
+/** What the week close reads from a player record. */
+export interface CarryOverInfo {
+  banned?: boolean;
+  /** False after the player left the leagues in the app. */
+  leagueAuto?: boolean;
+  league?: { week?: string };
+}
+
+/**
+ * True when a player who finished a week should start [nextWeek] already in a
+ * group, without having to play first. Not after they left the leagues, not
+ * when banned, and not twice.
+ */
+export function carriesOver(player: CarryOverInfo | undefined, nextWeek: string): boolean {
+  if (!player) return false;
+  if (player.banned === true || player.leagueAuto === false) return false;
+  return player.league?.week !== nextWeek;
+}
+
+/** Puts [players] into groups of [GROUP_SIZE], topping up [open] first. */
+export function fillGroups(
+  players: string[],
+  open: { groupId: string; size: number } | undefined,
+): { groupId: string | null; uids: string[]; sizeBefore: number }[] {
+  const out: { groupId: string | null; uids: string[]; sizeBefore: number }[] = [];
+  let index = 0;
+  if (open && open.size < GROUP_SIZE && players.length > 0) {
+    const take = Math.min(GROUP_SIZE - open.size, players.length);
+    out.push({ groupId: open.groupId, uids: players.slice(0, take), sizeBefore: open.size });
+    index = take;
+  }
+  while (index < players.length) {
+    out.push({ groupId: null, uids: players.slice(index, index + GROUP_SIZE), sizeBefore: 0 });
+    index += GROUP_SIZE;
+  }
+  return out;
+}
