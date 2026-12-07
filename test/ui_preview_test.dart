@@ -38,6 +38,17 @@ void main() {
   final bool on = Platform.environment['UI_PREVIEW'] == '1';
   final String dir = out ?? 'build/ui_preview';
   final String lang = Platform.environment['UI_PREVIEW_LANG'] ?? 'es';
+  // UI_PREVIEW_DEVICE=ipad13 | ipad11 | tablet | tablet_land | phone.
+  final String device = Platform.environment['UI_PREVIEW_DEVICE'] ?? 'phone';
+  final Size logical = switch (device) {
+    'ipad13' => const Size(1032, 1376),
+    'ipad11' => const Size(834, 1194),
+    'ipad_mini' => const Size(744, 1133),
+    'tablet' => const Size(800, 1280),
+    'tablet_land' => const Size(1280, 800),
+    _ => const Size(390, 844),
+  };
+  final String prefix = device == 'phone' ? lang : '${lang}_$device';
 
   Future<void> fonts(WidgetTester tester) async {
     final String root = Platform.environment['FLUTTER_ROOT']!;
@@ -68,7 +79,7 @@ void main() {
     FakeStore? store,
     AdGateway? ads,
   }) async {
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -110,7 +121,7 @@ void main() {
       () => image.toByteData(format: ui.ImageByteFormat.png),
     );
     image.dispose();
-    final File file = File('$dir/${lang}_$name.png');
+    final File file = File('$dir/${prefix}_$name.png');
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(data!.buffer.asUint8List());
   }
@@ -200,7 +211,7 @@ void main() {
     await fonts(tester);
     AmbientMotion.enabled = true;
     addTearDown(() => AmbientMotion.enabled = false);
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -230,7 +241,7 @@ void main() {
     await fonts(tester);
     AmbientMotion.enabled = true;
     addTearDown(() => AmbientMotion.enabled = false);
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
