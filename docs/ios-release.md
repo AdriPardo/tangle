@@ -110,11 +110,11 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 | Age rating | `fastlane/metadata/rating.json` answers none to every content question, which is 4+ |
 | Copyright | 2026 Adrián Pardo Moreno |
 | Price | Free, set by hand in App Store Connect. The lane does not send a price or a country list |
-| Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone, 1320×2868 |
+| Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone 1320×2868 (`iphone69_*`) and 13-inch iPad 2064×2752 (`ipad13_*`) |
 
 The store name is not the bare word TANGLE. Apple rejected that name because another app already uses it. The name on the home screen stays TANGLE.
 
-The six shots are the menu, a late round on four belts, a new-color splash, achievements, the coin shop with the daily deal, and daily plus weekly missions. None of them show an ad or a real-money purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
+The six shots are the menu, a late round on four belts, a new-color splash, achievements, the coin shop with the daily deal, and daily plus weekly missions. None of them show an ad or a real-money purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set. The app runs on iPad too, so App Store Connect also needs the 13-inch iPad set; it is captured on a 1032×1376 iPad screen, where `TabletFrame` scales the phone layouts up.
 
 Privacy and support are live. Do not use `tangle-app.pages.dev` without the `-5wa` suffix; that host belongs to someone else.
 

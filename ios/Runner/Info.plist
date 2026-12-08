@@ -98,6 +98,10 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<!-- Portrait-only on iPad needs full screen: without this key, App Store
+	     validation asks for every orientation (Split View / Slide Over). -->
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<key>FirebaseMessagingAutoInitEnabled</key>

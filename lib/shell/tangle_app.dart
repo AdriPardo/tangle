@@ -16,6 +16,7 @@ import 'package:tangle/shell/rankings_screen.dart';
 import 'package:tangle/shell/settings_screen.dart';
 import 'package:tangle/shell/shop_screen.dart';
 import 'package:tangle/shell/strings.dart';
+import 'package:tangle/shell/tablet_frame.dart';
 import 'package:tangle/shell/tangle_scope.dart';
 import 'package:tangle/shell/tangle_theme.dart';
 
@@ -113,7 +114,8 @@ class _TangleAppState extends State<TangleApp> {
           FallbackCupertinoLocalizationsDelegate(),
         ],
         // Large system text still applies, up to the size the chunky
-        // layouts can hold without clipping buttons or the HUD.
+        // layouts can hold without clipping buttons or the HUD. Tablets
+        // get the phone layouts scaled up to fill the screen.
         builder: (BuildContext context, Widget? child) {
           final MediaQueryData media = MediaQuery.of(context);
           return MediaQuery(
@@ -123,7 +125,7 @@ class _TangleAppState extends State<TangleApp> {
                 maxScaleFactor: 1.3,
               ),
             ),
-            child: child!,
+            child: TabletFrame(child: child!),
           );
         },
         initialRoute: RouteNames.bootstrap,

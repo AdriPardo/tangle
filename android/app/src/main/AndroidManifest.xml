@@ -6,8 +6,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Puts scheduled reminders back after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- appCategory "game": Android 16+ keeps games in portrait on tablets
+         and foldables. Wide windows still work: TabletFrame letterboxes. -->
     <application
         android:label="TANGLE"
+        android:appCategory="game"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Real AdMob Android app id. Unit ids stay on Google's test units in debug/profile. -->
