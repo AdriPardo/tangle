@@ -10,7 +10,7 @@ Proyecto: `tangle-75a6f` (el mismo de la analítica).
 
 | Pieza | Dónde |
 | --- | --- |
-| Cloud Functions (`startRun`, `submitRun`, `setName`, `claimLeagueResult`, `deleteAccount`, `closeWeek`) | `backend/functions/src/index.ts` |
+| Cloud Functions (`startRun`, `submitRun`, `setName`, `claimLeagueResult`, `leaveLeagues`, `deleteAccount`, `closeWeek`) | `backend/functions/src/index.ts` |
 | Reglas anti-trampas, ligas, nombres, semanas | `backend/functions/src/rules/` |
 | Reglas de Firestore e índices | `backend/firestore.rules`, `backend/firestore.indexes.json` |
 | Cliente | `lib/online/`, `lib/shell/rankings_screen.dart`, `lib/shell/account_card.dart` |
@@ -22,7 +22,12 @@ Proyecto: `tangle-75a6f` (el mismo de la analítica).
   todas las rondas de la semana. El lunes a las 00:05 UTC `closeWeek` cierra
   la semana: sube el 20 % de arriba, baja 1 de cada 6 de abajo (si el grupo
   tiene al menos 10) y deja una recompensa de monedas (de 30 a 1.650 según
-  puesto y división) que el jugador cobra en la pestaña Liga.
+  puesto y división) que el jugador cobra en la pestaña Liga. Después mete
+  a todos los que puntuaron esa semana en un grupo de la semana nueva, en la
+  división que ganaron, con 0 puntos: no hace falta volver a «Entrar en la
+  liga» ni jugar para entrar. Deja de hacerlo si el jugador sale de las ligas
+  (`leaveLeagues`, que también libera su sitio si aún no ha puntuado) o pasa
+  una semana entera sin jugar.
 - **Cuenta**: no se crea nada online hasta que el jugador acepta en
   «Ligas y ranking» o con el interruptor de Ajustes → Cuenta. Entonces se
   crea una cuenta anónima. Ahí se puede vincular con Google o Apple sin

@@ -32,9 +32,15 @@ class FakeOnline extends OnlineService {
   LeagueResult? result;
   LeagueView? leagueView;
   BoardView? boardView;
+  int leaves = 0;
 
   @override
   bool get available => true;
+
+  @override
+  Future<void> leaveLeagues() async {
+    leaves++;
+  }
 
   @override
   OnlineStatus get status => OnlineStatus.ready;
@@ -330,6 +336,18 @@ void main() {
       expect(services.progress.save.rankingsEverOn, isTrue);
     });
 
+    test('leaving tells the server to stop the weekly seat', () async {
+      final FakeOnline online = FakeOnline();
+      final TangleServices services = build(online);
+      await services.setRankingsConsent(false);
+      // Saying no before ever joining calls nothing.
+      expect(online.leaves, 0);
+      await services.setRankingsConsent(true);
+      expect(online.leaves, 0);
+      await services.setRankingsConsent(false);
+      expect(online.leaves, 1);
+    });
+
     test('linking uploads this phone', () async {
       final FakeOnline online = FakeOnline();
       final TangleServices services = build(
@@ -496,6 +514,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(services.progress.save.coins, before + 600);
       expect(find.text('Cobrar 600'), findsNothing);
+    });
+
+    testWidgets('a week carried over shows the group without the join button', (
+      tester,
+    ) async {
+      final FakeOnline online = FakeOnline()
+        ..leagueView = LeagueView(
+          division: Division.silver,
+          members: <BoardEntry>[
+            const BoardEntry(uid: 'u0', name: 'Jugador 0', score: 300, rank: 1),
+            for (var i = 1; i < 4; i++)
+              BoardEntry(
+                uid: 'u$i',
+                name: i == 3 ? 'Adri' : 'Jugador $i',
+                score: 0,
+                rank: i + 1,
+                isMe: i == 3,
+              ),
+          ],
+          weekEndsAt: DateTime.now().add(const Duration(days: 6)),
+          promoteCount: LeagueView.promotedFor(1, Division.silver),
+          demoteCount: LeagueView.demotedFor(1, Division.silver),
+        );
+      await pump(tester, online, const RankingsScreen(), save: rankingsOn);
+      expect(find.text('Liga Plata'), findsOneWidget);
+      expect(find.text('Adri (Tú)'), findsOneWidget);
+      expect(find.text(Strings.spanish.leaguePlayToJoin), findsNothing);
+      expect(find.text(Strings.spanish.leagueNotJoined), findsNothing);
+      expect(find.text('Zona de descenso'), findsNothing);
     });
 
     testWidgets('board tabs show the top and my row', (tester) async {

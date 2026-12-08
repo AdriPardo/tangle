@@ -762,9 +762,11 @@ class Strings implements ReminderCopy {
   );
   String leagueRules(int up, int down) => _t(
     'Top $up move up${down > 0 ? ', bottom $down move down' : ''}. '
-        'The week closes Monday 00:00 UTC.',
+        'The week closes Monday 00:00 UTC and you start the next one in your '
+        'new league automatically.',
     'Los $up primeros suben${down > 0 ? ' y los $down últimos bajan' : ''}. '
-        'La semana cierra el lunes a las 00:00 UTC.',
+        'La semana cierra el lunes a las 00:00 UTC y empiezas la siguiente en '
+        'tu nueva liga sin hacer nada.',
   );
   String get promotionZone => _t('Promotion zone', 'Zona de ascenso');
   String get demotionZone => _t('Demotion zone', 'Zona de descenso');
