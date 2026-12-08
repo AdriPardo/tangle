@@ -1,1 +1,1 @@
-First release. Sort colors on up to four belts. Achievements, titles, and weekly missions stay on this device.
+TANGLE now plays on tablets, with the layout scaled up to fill the screen. Weekly leagues now seat you in next week's league automatically. Improvements and fixes.
