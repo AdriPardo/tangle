@@ -26,6 +26,10 @@ import 'package:tangle/shell/tangle_theme.dart';
 /// ```bash
 /// STORE_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart
 /// ```
+///
+/// STORE_SCREENSHOTS_SET=apple or =play writes only that store's frames
+/// (default: both). Google Play tablet frames go to
+/// `android/fastlane/metadata/android/<locale>/images/` in fastlane's layout.
 void main() {
   testWidgets('writes App Store screenshots when asked', (tester) async {
     if (Platform.environment['STORE_SCREENSHOTS'] != '1') {
@@ -38,10 +42,30 @@ void main() {
       _LocaleShots(Locale('es'), 'es-ES', Strings.spanish),
     ];
 
-    const List<_Canvas> canvases = <_Canvas>[
+    final String only = Platform.environment['STORE_SCREENSHOTS_SET'] ?? '';
+    final List<_Canvas> canvases = <_Canvas>[
       // 6.9" iPhone and 13" iPad, the two sizes App Store Connect requires.
-      _Canvas('iphone69', Size(1320, 2868), Size(402, 874), 3),
-      _Canvas('ipad13', Size(2064, 2752), Size(1032, 1376), 2),
+      if (only != 'play') ...const <_Canvas>[
+        _Canvas('iphone69', Size(1320, 2868), Size(402, 874), 3),
+        _Canvas('ipad13', Size(2064, 2752), Size(1032, 1376), 2),
+      ],
+      // Google Play tablet sets, 7" and 10", portrait.
+      if (only != 'apple') ...const <_Canvas>[
+        _Canvas(
+          'play7',
+          Size(1200, 1920),
+          Size(600, 960),
+          2,
+          playFolder: 'sevenInchScreenshots',
+        ),
+        _Canvas(
+          'play10',
+          Size(1600, 2560),
+          Size(800, 1280),
+          2,
+          playFolder: 'tenInchScreenshots',
+        ),
+      ],
     ];
 
     for (final _LocaleShots locale in locales) {
@@ -140,8 +164,10 @@ void main() {
             app: app,
             title: shot.title,
             subtitle: shot.subtitle,
-            path:
-                'fastlane/screenshots/${locale.folder}/${canvas.prefix}_${shot.file}.png',
+            path: canvas.playFolder == null
+                ? 'fastlane/screenshots/${locale.folder}/${canvas.prefix}_${shot.file}.png'
+                : 'android/fastlane/metadata/android/${locale.folder}/images/'
+                      '${canvas.playFolder}/${shot.file}.png',
           );
           app.dispose();
         }
@@ -507,7 +533,16 @@ class _Shot {
 }
 
 class _Canvas {
-  const _Canvas(this.prefix, this.size, this.appSize, this.appPixelRatio);
+  const _Canvas(
+    this.prefix,
+    this.size,
+    this.appSize,
+    this.appPixelRatio, {
+    this.playFolder,
+  });
+
+  /// Set for Google Play frames: the fastlane `images/` subfolder.
+  final String? playFolder;
 
   final String prefix;
 
