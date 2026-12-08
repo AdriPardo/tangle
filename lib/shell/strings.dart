@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoLocalizations, DefaultCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tangle/notifications/reminder_plan.dart';
 import 'package:tangle/online/online_models.dart';
 import 'package:tangle/progression/achievements.dart';
 import 'package:tangle/progression/challenges.dart';
@@ -13,7 +14,7 @@ import 'package:tangle/rules/object_color.dart';
 ///
 /// The device language picks the set. Anything that is not Spanish uses
 /// English. Keep the two lists in step: each getter has both.
-class Strings {
+class Strings implements ReminderCopy {
   const Strings._(this.es);
 
   static const Strings english = Strings._(false);
@@ -265,6 +266,43 @@ class Strings {
     'Frena las cintas unos segundos.',
   );
   String get store => _t('Store', 'Tienda de pago');
+  String get storeOffers => _t('Special offers', 'Ofertas especiales');
+  String get storeCoins => _t('Coin packs', 'Packs de monedas');
+  String get removeAdsTitle => _t('Remove ads', 'Quitar anuncios');
+  String get removeAdsDetail => _t(
+    'No more ads between rounds. Bonus videos stay optional.',
+    'Sin anuncios entre rondas. Los vídeos con premio siguen siendo opcionales.',
+  );
+  String get starterPackTitle => _t('Starter pack', 'Pack de inicio');
+  String get boosterCrateTitle => _t('Booster crate', 'Caja de potenciadores');
+  String get onceOnly => _t('Only once', 'Solo una vez');
+  String coinsAmount(int coins) => _t('$coins coins', '$coins monedas');
+  String livesAmount(int count) =>
+      _t('$count extra lives', '$count vidas extra');
+  String slowAmount(int count) =>
+      _t('$count slow-motions', '$count cámaras lentas');
+  String bonusPercent(int percent) =>
+      _t('+$percent% free', '+$percent% gratis');
+  String get bestValue => _t('Best value', 'Más popular');
+  String get purchaseBought =>
+      _t('Purchase complete. Enjoy!', '¡Compra completada! A disfrutar.');
+  String get purchasePending => _t(
+    'Payment pending. You will get it as soon as it is approved.',
+    'Pago pendiente. Lo recibirás en cuanto se apruebe.',
+  );
+  String get purchaseFailed => _t(
+    'The purchase did not go through. You were not charged.',
+    'La compra no se ha completado. No se te ha cobrado nada.',
+  );
+  String get purchasesRestored =>
+      _t('Purchases restored', 'Compras restauradas');
+  String get storeUnavailable => _t(
+    'The store is not available right now.',
+    'La tienda no está disponible ahora mismo.',
+  );
+  String get restorePurchases => _t('Restore purchases', 'Restaurar compras');
+  String get adsRemovedNote =>
+      _t('Ads removed. Thank you!', 'Anuncios quitados. ¡Gracias!');
 
   String cosmeticDetail(Cosmetic cosmetic) {
     if (!es) {
@@ -476,6 +514,66 @@ class Strings {
   String get vibration => _t('Vibration', 'Vibración');
   String get statsSharing =>
       _t('Share anonymous stats', 'Compartir estadísticas anónimas');
+  String get notificationsSetting => _t('Notifications', 'Notificaciones');
+  String get notificationsBlocked => _t(
+    'Notifications are off for Tangle in your phone settings.',
+    'Las notificaciones de Tangle están desactivadas en los ajustes del teléfono.',
+  );
+  @override
+  String get notificationChannel =>
+      _t('Reminders and leagues', 'Recordatorios y ligas');
+  @override
+  String reminderTitle(PlannedReminder r) => switch (r.kind) {
+    ReminderKind.streak => _t(
+      'Your ${r.streak}-day streak 🔥',
+      'Tu racha de ${r.streak} días 🔥',
+    ),
+    ReminderKind.leagueClosing => _t(
+      'The league closes in a few hours',
+      'La liga cierra en unas horas',
+    ),
+    ReminderKind.weeklyMissions => _t(
+      'New weekly missions',
+      'Misiones semanales nuevas',
+    ),
+    ReminderKind.comeBack1 => _t('One more round?', '¿Otra ronda?'),
+    ReminderKind.comeBack3 => _t(
+      'The belts miss you',
+      'Las cintas te echan de menos',
+    ),
+    ReminderKind.comeBack7 => _t('Been a while!', '¡Cuánto tiempo!'),
+  };
+  @override
+  String reminderBody(PlannedReminder r, {required int bestScore}) =>
+      switch (r.kind) {
+        ReminderKind.streak => _t(
+          'Claim today\'s reward before midnight to keep it going.',
+          'Recoge el premio de hoy antes de medianoche para no perderla.',
+        ),
+        ReminderKind.leagueClosing => _t(
+          'Play a round and climb before the week ends.',
+          'Juega una ronda y sube puestos antes del cierre.',
+        ),
+        ReminderKind.weeklyMissions => _t(
+          'Fresh rewards are waiting for you this week.',
+          'Hay recompensas nuevas esperándote esta semana.',
+        ),
+        ReminderKind.comeBack1 =>
+          bestScore > 0
+              ? _t(
+                  'Your best is $bestScore. Can you beat it today?',
+                  'Tu récord es $bestScore. ¿Lo superas hoy?',
+                )
+              : _t('The belt is waiting for you.', 'La cinta te espera.'),
+        ReminderKind.comeBack3 => _t(
+          'Your daily reward is waiting. One quick round and done.',
+          'Tu premio diario te espera. Una ronda rápida y listo.',
+        ),
+        ReminderKind.comeBack7 => _t(
+          'Your coins and progress are still here. Come back any time.',
+          'Tus monedas y tu progreso siguen aquí. Vuelve cuando quieras.',
+        ),
+      };
   String get consentTitle =>
       _t('Help improve Tangle?', '¿Nos ayudas a mejorar Tangle?');
   String get consentBody => _t(
@@ -664,9 +762,11 @@ class Strings {
   );
   String leagueRules(int up, int down) => _t(
     'Top $up move up${down > 0 ? ', bottom $down move down' : ''}. '
-        'The week closes Monday 00:00 UTC.',
+        'The week closes Monday 00:00 UTC and you start the next one in your '
+        'new league automatically.',
     'Los $up primeros suben${down > 0 ? ' y los $down últimos bajan' : ''}. '
-        'La semana cierra el lunes a las 00:00 UTC.',
+        'La semana cierra el lunes a las 00:00 UTC y empiezas la siguiente en '
+        'tu nueva liga sin hacer nada.',
   );
   String get promotionZone => _t('Promotion zone', 'Zona de ascenso');
   String get demotionZone => _t('Demotion zone', 'Zona de descenso');

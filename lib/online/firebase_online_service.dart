@@ -428,11 +428,15 @@ class FirebaseOnlineService extends OnlineService {
           }
         case AccountProvider.apple:
           if (Platform.isIOS) {
-            return await _linkAppleCredential(user, await _iosAppleCredential());
+            return await _linkAppleCredential(
+              user,
+              await _iosAppleCredential(),
+            );
           }
           // Android has no native Apple sheet. Firebase opens its web handler
           // for the Services ID. Do not use sign_in_with_apple here.
-          final AppleAuthProvider apple = AppleAuthProvider()..addScope('email');
+          final AppleAuthProvider apple = AppleAuthProvider()
+            ..addScope('email');
           try {
             await user.linkWithProvider(apple);
             return LinkOutcome.linked;
@@ -481,7 +485,9 @@ class FirebaseOnlineService extends OnlineService {
     final String hashed = sha256.convert(utf8.encode(rawNonce)).toString();
     final AuthorizationCredentialAppleID apple =
         await SignInWithApple.getAppleIDCredential(
-          scopes: <AppleIDAuthorizationScopes>[AppleIDAuthorizationScopes.email],
+          scopes: <AppleIDAuthorizationScopes>[
+            AppleIDAuthorizationScopes.email,
+          ],
           nonce: hashed,
         );
     final String? token = apple.identityToken;
@@ -491,10 +497,8 @@ class FirebaseOnlineService extends OnlineService {
         message: 'Apple did not return an identity token.',
       );
     }
-    return OAuthProvider('apple.com').credential(
-      idToken: token,
-      rawNonce: rawNonce,
-    );
+    return OAuthProvider('apple.com')
+        .credential(idToken: token, rawNonce: rawNonce);
   }
 
   String _appleNonce([int length = 32]) {
@@ -557,6 +561,33 @@ class FirebaseOnlineService extends OnlineService {
       debugPrint('sign-out failed: $error');
     }
     await _refreshAccount(_auth.currentUser);
+  }
+
+  @override
+  Future<void> setPushToken(String? token, {required String language}) async {
+    try {
+      if (!await _ready()) {
+        return;
+      }
+      await _call('setPushToken', <String, Object?>{
+        'token': token,
+        'language': language,
+      });
+    } on Object catch (error) {
+      debugPrint('push token not stored: $error');
+    }
+  }
+
+  @override
+  Future<void> leaveLeagues() async {
+    try {
+      if (!await _ready()) {
+        return;
+      }
+      await _call('leaveLeagues');
+    } on Object catch (error) {
+      debugPrint('leave leagues failed: $error');
+    }
   }
 
   @override

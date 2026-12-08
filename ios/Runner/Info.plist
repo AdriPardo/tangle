@@ -44,8 +44,8 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>GADApplicationIdentifier</key>
-	<!-- AdMob test app id. Replace with the real iOS app id from AdMob before release. -->
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<!-- Real AdMob iOS app id. Unit ids stay on Google's test units in debug/profile. -->
+	<string>ca-app-pub-1413290666024098~8478918836</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>Your choice lets TANGLE show ads that fit you better. The game stays free either way.</string>
 	<key>SKAdNetworkItems</key>
@@ -98,7 +98,13 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<!-- Portrait-only on iPad needs full screen: without this key, App Store
+	     validation asks for every orientation (Split View / Slide Over). -->
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+	<key>FirebaseMessagingAutoInitEnabled</key>
 	<false/>
 </dict>
 </plist>

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangle/progression/player_progress.dart';
-import 'package:tangle/progression/player_save.dart';
 import 'package:tangle/rules/difficulty.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/rules/round.dart';
@@ -12,7 +11,6 @@ import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/ad_policy.dart';
 import 'package:tangle/services/analytics.dart';
 import 'package:tangle/services/audio.dart';
-import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/rewards.dart';
 import 'package:tangle/services/tangle_services.dart';
 
@@ -178,60 +176,6 @@ void main() {
         AnalyticsEvent.rewardClaimed,
       ]),
     );
-  });
-
-  test('catalog prices are data and a disconnected store grants nothing', () {
-    expect(
-      storeCatalog.map((StoreProduct product) => product.priceCents).toList(),
-      <int>[399, 99, 299, 499, 199, 299, 399],
-    );
-    final StoreProduct removeAds = storeProductById('remove_ads')!;
-    expect(removeAds.consumable, isFalse);
-    expect(removeAds.kind, StoreProductKind.removeAds);
-    expect(
-      storeCatalog
-          .where(
-            (StoreProduct product) => product.kind == StoreProductKind.coinPack,
-          )
-          .map((StoreProduct product) => product.priceCents),
-      <int>[99, 299, 499],
-    );
-    expect(
-      storeCatalog
-          .where(
-            (StoreProduct product) => product.kind == StoreProductKind.cosmetic,
-          )
-          .map((StoreProduct product) => product.priceCents),
-      <int>[199, 299, 399],
-    );
-
-    final DebugAnalytics analytics = DebugAnalytics();
-    final StoreGateway store = StoreGateway(analytics: analytics);
-    expect(store.connected, isFalse);
-    expect(store.complete(const PlayerSave.initial(), removeAds), isNull);
-    expect(
-      analytics.events.where(
-        (AnalyticsEvent event) =>
-            event.name == AnalyticsEvent.purchaseCompleted,
-      ),
-      isEmpty,
-    );
-
-    final StoreGateway debugStore = StoreGateway(
-      completesPurchases: true,
-      analytics: analytics,
-    );
-    final PlayerSave bought = debugStore.complete(
-      const PlayerSave.initial(),
-      removeAds,
-    )!;
-    expect(bought.adsRemoved, isTrue);
-    expect(restoreAdsRemoved(bought, owned: false).adsRemoved, isFalse);
-    final PlayerSave coins = applyStorePurchase(
-      bought,
-      storeProductById('coins_small')!,
-    );
-    expect(coins.coins, 120);
   });
 
   test(
@@ -404,20 +348,28 @@ void main() {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     // AdMob is the one ad SDK, and only its gateway imports it.
     expect(pubspec.contains('google_mobile_ads'), isTrue);
+    // The store SDK is allowed in one file, behind the StoreBackend seam.
+    expect(pubspec.contains('in_app_purchase'), isTrue);
     for (final FileSystemEntity entity in Directory(
       'lib',
     ).listSync(recursive: true)) {
       final String path = entity.path.replaceAll(r'\', '/');
-      if (entity is! File ||
-          !path.endsWith('.dart') ||
-          path == 'lib/services/admob_gateway.dart') {
+      if (entity is! File || !path.endsWith('.dart')) {
         continue;
       }
       final String source = entity.readAsStringSync();
-      expect(source.contains('package:google_mobile_ads'), isFalse);
-      expect(source.contains('package:app_tracking_transparency'), isFalse);
+      if (path != 'lib/services/admob_gateway.dart') {
+        expect(source.contains('package:google_mobile_ads'), isFalse);
+        expect(source.contains('package:app_tracking_transparency'), isFalse);
+      }
+      if (path != 'lib/services/purchases.dart') {
+        expect(
+          source.contains('package:in_app_purchase'),
+          isFalse,
+          reason: path,
+        );
+      }
     }
-    expect(pubspec.contains('in_app_purchase'), isFalse);
     // Firebase is the one analytics and online SDK, and only these files
     // import it. Screens talk to the OnlineService seam.
     const Set<String> firebaseFiles = <String>{
@@ -425,6 +377,7 @@ void main() {
       'lib/services/firebase_analytics_sink.dart',
       'lib/services/firebase_bootstrap.dart',
       'lib/online/firebase_online_service.dart',
+      'lib/notifications/firebase_push_platform.dart',
     };
     for (final FileSystemEntity entity in Directory(
       'lib',

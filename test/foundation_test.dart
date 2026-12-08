@@ -13,12 +13,12 @@ void main() {
     expect(ProductInfo.applicationId, 'com.tangleapp.game');
   });
 
-  test('ads are on and real money waits for the store', () {
+  test('ads and real money are on', () {
     expect(ReleaseFlags.ads, isTrue);
     expect(
       ReleaseFlags.realMoney,
-      isFalse,
-      reason: 'Turn realMoney on only with StoreKit, then update this test.',
+      isTrue,
+      reason: 'The shop hides store products until the store prices them.',
     );
   });
 

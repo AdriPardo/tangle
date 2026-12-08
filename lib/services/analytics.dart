@@ -25,9 +25,13 @@ class AnalyticsEvent {
   static const String boosterBought = 'booster_bought';
   static const String cosmeticBought = 'cosmetic_bought';
   static const String analyticsAllowed = 'analytics_allowed';
+  static const String notificationsAllowed = 'notifications_allowed';
+  static const String notificationsDenied = 'notifications_denied';
+  static const String notificationOpened = 'notification_opened';
   // Firebase reserves `ad_impression`, so this one has its own name.
   static const String adImpression = 'ad_shown';
   static const String adRewardCompleted = 'ad_reward_completed';
+  static const String purchaseStarted = 'purchase_started';
   static const String purchaseCompleted = 'purchase_completed';
 
   final String name;

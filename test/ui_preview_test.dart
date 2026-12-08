@@ -16,6 +16,7 @@ import 'package:tangle/rules/belt_object.dart';
 import 'package:tangle/rules/object_color.dart';
 import 'package:tangle/services/ad_gateway.dart';
 import 'package:tangle/services/analytics.dart';
+import 'package:tangle/services/catalog.dart';
 import 'package:tangle/services/firebase_analytics_sink.dart';
 import 'package:tangle/services/permission_flow.dart';
 import 'package:tangle/services/tangle_services.dart';
@@ -24,6 +25,7 @@ import 'package:tangle/shell/tangle_theme.dart';
 import 'package:tangle/shell/tangle_widgets.dart';
 
 import 'online_test.dart' show FakeOnline;
+import 'purchases_test.dart' show FakeStore;
 
 /// Phone-size previews of the main screens, for design review.
 /// Off unless UI_PREVIEW=1.
@@ -36,6 +38,17 @@ void main() {
   final bool on = Platform.environment['UI_PREVIEW'] == '1';
   final String dir = out ?? 'build/ui_preview';
   final String lang = Platform.environment['UI_PREVIEW_LANG'] ?? 'es';
+  // UI_PREVIEW_DEVICE=ipad13 | ipad11 | tablet | tablet_land | phone.
+  final String device = Platform.environment['UI_PREVIEW_DEVICE'] ?? 'phone';
+  final Size logical = switch (device) {
+    'ipad13' => const Size(1032, 1376),
+    'ipad11' => const Size(834, 1194),
+    'ipad_mini' => const Size(744, 1133),
+    'tablet' => const Size(800, 1280),
+    'tablet_land' => const Size(1280, 800),
+    _ => const Size(390, 844),
+  };
+  final String prefix = device == 'phone' ? lang : '${lang}_$device';
 
   Future<void> fonts(WidgetTester tester) async {
     final String root = Platform.environment['FLUTTER_ROOT']!;
@@ -63,9 +76,10 @@ void main() {
     PlayerSave? save,
     Analytics? analytics,
     OnlineService? online,
+    FakeStore? store,
     AdGateway? ads,
   }) async {
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -73,9 +87,13 @@ void main() {
       progress: PlayerProgress(initial: save),
       analytics: analytics,
       online: online,
+      storeBackend: store,
       ads: ads,
       trackSession: false,
     );
+    if (store != null) {
+      await tester.runAsync(services.purchases.start);
+    }
     await tester.pumpWidget(
       RepaintBoundary(
         child: TangleApp(
@@ -103,7 +121,7 @@ void main() {
       () => image.toByteData(format: ui.ImageByteFormat.png),
     );
     image.dispose();
-    final File file = File('$dir/${lang}_$name.png');
+    final File file = File('$dir/${prefix}_$name.png');
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(data!.buffer.asUint8List());
   }
@@ -193,7 +211,7 @@ void main() {
     await fonts(tester);
     AmbientMotion.enabled = true;
     addTearDown(() => AmbientMotion.enabled = false);
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -223,7 +241,7 @@ void main() {
     await fonts(tester);
     AmbientMotion.enabled = true;
     addTearDown(() => AmbientMotion.enabled = false);
-    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.physicalSize = logical * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -421,6 +439,27 @@ void main() {
     await tester.tap(find.text(lang == 'es' ? 'Misiones' : 'Missions'));
     await tester.pumpAndSettle();
     await shot(tester, '08_missions');
+  });
+
+  testWidgets('real-money store', (tester) async {
+    if (!on) return;
+    await fonts(tester);
+    await boot(
+      tester,
+      save: veteran,
+      store: FakeStore(
+        prices: <String, String>{
+          for (final StoreProduct p in storeCatalog)
+            p.storeId:
+                '${(p.referencePriceCents / 100).toStringAsFixed(2).replaceAll('.', ',')} €',
+        },
+      ),
+    );
+    await tester.tap(find.text(lang == 'es' ? 'Tienda' : 'Shop'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -110));
+    await tester.pumpAndSettle();
+    await shot(tester, '22_store_offers');
   });
 
   testWidgets('achievements and looks', (tester) async {

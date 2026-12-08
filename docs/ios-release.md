@@ -11,7 +11,7 @@ The workflow is `.github/workflows/ios-testflight.yml`. It runs on `macos-latest
 | App Store Connect app Apple ID | `6841817894` |
 | Signing | Manual on CI. One Apple Distribution certificate plus the App Store profile `TANGLE App Store`. The Xcode project stays Automatic for a local Mac |
 
-The marketing version stays the version in `pubspec.yaml` (`1.0.2`). The build number is the greater of the latest TestFlight build plus one and the GitHub Actions run number, so a re-run cannot reuse a build that is already on TestFlight.
+The marketing version stays the version in `pubspec.yaml` (`1.0.4`). The build number is the greater of the latest TestFlight build plus one and the GitHub Actions run number, so a re-run cannot reuse a build that is already on TestFlight.
 
 ## Secrets
 
@@ -110,11 +110,11 @@ The listing lives in `fastlane/metadata` (Spanish `es-ES` is the copy to treat a
 | Age rating | `fastlane/metadata/rating.json` answers none to every content question, which is 4+ |
 | Copyright | 2026 Adrián Pardo Moreno |
 | Price | Free, set by hand in App Store Connect. The lane does not send a price or a country list |
-| Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone, 1320×2868 |
+| Screenshots | `fastlane/screenshots/<locale>/`, 6.9-inch iPhone 1320×2868 (`iphone69_*`) and 13-inch iPad 2064×2752 (`ipad13_*`) |
 
 The store name is not the bare word TANGLE. Apple rejected that name because another app already uses it. The name on the home screen stays TANGLE.
 
-The six shots are the menu, a late round on four belts, a new-color splash, achievements, the coin shop with the daily deal, and daily plus weekly missions. None of them show an ad or a real-money purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set.
+The six shots are the menu, a late round on four belts, a new-color splash, achievements, the coin shop with the daily deal, and daily plus weekly missions. None of them show an ad or a real-money purchase. The es-ES set uses the Spanish UI. The en-US set uses the English UI. Apple scales a 6.9-inch set to the smaller iPhone sizes, so there is no separate 6.5-inch set. The app runs on iPad too, so App Store Connect also needs the 13-inch iPad set; it is captured on a 1032×1376 iPad screen, where `TabletFrame` scales the phone layouts up.
 
 Privacy and support are live. Do not use `tangle-app.pages.dev` without the `-5wa` suffix; that host belongs to someone else.
 
@@ -186,5 +186,5 @@ Still yours:
 1. Run **iOS metadata** with the live privacy and support URLs above. The pages are already hosted.
 2. In App Store Connect, set the price to Free and choose the countries. The metadata lane does not send a price or a territory list. Confirm the Paid Applications agreement is active.
 3. When you are ready to submit for review, check the content-rights box (the icon and the tones in this repo are the ones shipped), enter the review contact, paste the notes above, and submit from App Store Connect. Neither workflow submits for you.
-4. Bump `pubspec.yaml` when the version customers see should change (`1.0.2+1` → `1.1.0+1`). The `+` number is not the TestFlight build number; CI replaces the build number. Also set `MARKETING_VERSION` in `ios/fastlane/Fastfile` to the same marketing version.
+4. Bump `pubspec.yaml` when the version customers see should change (`1.0.4+1` → `1.1.0+1`). The `+` number is not the TestFlight build number; CI replaces the build number. Also set `MARKETING_VERSION` in `ios/fastlane/Fastfile` to the same marketing version.
 5. Google Play stays manual.

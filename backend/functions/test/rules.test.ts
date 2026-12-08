@@ -2,9 +2,24 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import { dayKey, isPlausibleLocalDay, weekEnd, weekKey, weekStart } from '../src/rules/calendar';
-import { demotedCount, promotedCount, rewardFor, settleGroup } from '../src/rules/leagues';
+import {
+  carriesOver,
+  demotedCount,
+  fillGroups,
+  GROUP_SIZE,
+  promotedCount,
+  rewardFor,
+  settleGroup,
+} from '../src/rules/leagues';
 import { checkName, defaultName } from '../src/rules/names';
 import { judgeReport, parseReport, ReportError, type RunReport } from '../src/rules/scoring';
+import {
+  isDeadAddress,
+  isInstallationId,
+  leagueResultText,
+  parseAddress,
+  parseLanguage,
+} from '../src/rules/push';
 
 describe('calendar', () => {
   it('uses ISO weeks in UTC', () => {
@@ -138,5 +153,67 @@ describe('names', () => {
     assert.equal(defaultName('abc'), defaultName('abc'));
     assert.match(defaultName('abc'), /^Tangler \d{4}$/);
     assert.equal(checkName(defaultName('abc')).ok, true);
+  });
+});
+
+describe('push', () => {
+  it('tells FIDs from classic tokens', () => {
+    assert.ok(isInstallationId('cKx9-AbCdEfGhIjKlMnOpQ'));
+    assert.ok(!isInstallationId('cKx9-AbCdEfGhIjKlMnOpQ:APA91bHPRgkF3JUikC4ENAHEeMrd41Zxv3hVZjC9KtT8OvPVGJ-hQMRKRrZuJAEcl7B338qju59zJMjw2DELjzEvxwYv7hH5Ynpc1ODQ0aT4U4OFEeBCWmPpY'));
+  });
+
+  it('checks addresses and languages', () => {
+    assert.equal(parseAddress(null), null);
+    assert.equal(parseAddress('cKx9-AbCdEfGhIjKlMnOpQ'), 'cKx9-AbCdEfGhIjKlMnOpQ');
+    assert.throws(() => parseAddress('short'));
+    assert.throws(() => parseAddress('has spaces in it, which no token has'));
+    assert.equal(parseLanguage('es'), 'es');
+    assert.equal(parseLanguage('fr'), 'en');
+  });
+
+  it('writes the Monday league message', () => {
+    const up = leagueResultText({ rank: 2, outcome: 'up', nextDivision: 2, rewardCoins: 300 }, 'es');
+    assert.equal(up.title, '¡Subes a Oro! 🏆');
+    assert.match(up.body, /puesto 2.*300 monedas/);
+    const stay = leagueResultText({ rank: 14, outcome: 'stay', nextDivision: 0, rewardCoins: 0 }, 'en');
+    assert.equal(stay.title, 'You finished #14 in your league');
+    assert.doesNotMatch(stay.body, /coins/);
+  });
+
+  it('drops only addresses that are gone for good', () => {
+    assert.ok(isDeadAddress('messaging/registration-token-not-registered'));
+    assert.ok(!isDeadAddress('messaging/internal-error'));
+    assert.ok(!isDeadAddress(undefined));
+  });
+});
+
+describe('league carry-over', () => {
+  it('keeps players in the leagues week after week', () => {
+    assert.equal(carriesOver({ league: { week: '2026-W49' } }, '2026-W50'), true);
+    assert.equal(carriesOver({ leagueAuto: true }, '2026-W50'), true);
+  });
+
+  it('stops after leaving, for banned players and once seated', () => {
+    assert.equal(carriesOver({ leagueAuto: false }, '2026-W50'), false);
+    assert.equal(carriesOver({ banned: true }, '2026-W50'), false);
+    assert.equal(carriesOver({ league: { week: '2026-W50' } }, '2026-W50'), false);
+    assert.equal(carriesOver(undefined, '2026-W50'), false);
+  });
+
+  it('tops up the open group, then opens full ones', () => {
+    const uids = Array.from({ length: 70 }, (_, i) => `p${i}`);
+    const plan = fillGroups(uids, { groupId: 'g1', size: 25 });
+    assert.deepEqual(
+      plan.map((slot) => [slot.groupId, slot.uids.length, slot.sizeBefore]),
+      [
+        ['g1', 5, 25],
+        [null, GROUP_SIZE, 0],
+        [null, GROUP_SIZE, 0],
+        [null, 5, 0],
+      ],
+    );
+    assert.equal(plan.flatMap((slot) => slot.uids).length, 70);
+    assert.deepEqual(fillGroups(['a'], { groupId: 'g', size: GROUP_SIZE }).map((s) => s.groupId), [null]);
+    assert.deepEqual(fillGroups([], undefined), []);
   });
 });

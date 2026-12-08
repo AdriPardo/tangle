@@ -39,7 +39,9 @@ void main() {
     ];
 
     const List<_Canvas> canvases = <_Canvas>[
-      _Canvas('iphone69', Size(1320, 2868)),
+      // 6.9" iPhone and 13" iPad, the two sizes App Store Connect requires.
+      _Canvas('iphone69', Size(1320, 2868), Size(402, 874), 3),
+      _Canvas('ipad13', Size(2064, 2752), Size(1032, 1376), 2),
     ];
 
     for (final _LocaleShots locale in locales) {
@@ -122,14 +124,16 @@ void main() {
       ];
 
       for (final _Shot shot in shots) {
-        final ui.Image app = await _captureApp(
-          tester,
-          locale.locale,
-          shot.prepare,
-        );
-        expect(find.text(s.store), findsNothing);
-        expect(find.text(s.doubleCoins), findsNothing);
         for (final _Canvas canvas in canvases) {
+          final ui.Image app = await _captureApp(
+            tester,
+            locale.locale,
+            shot.prepare,
+            logical: canvas.appSize,
+            pixelRatio: canvas.appPixelRatio,
+          );
+          expect(find.text(s.store), findsNothing);
+          expect(find.text(s.doubleCoins), findsNothing);
           await _saveFrame(
             tester,
             size: canvas.size,
@@ -139,8 +143,8 @@ void main() {
             path:
                 'fastlane/screenshots/${locale.folder}/${canvas.prefix}_${shot.file}.png',
           );
+          app.dispose();
         }
-        app.dispose();
       }
     }
   }, timeout: const Timeout(Duration(minutes: 6)));
@@ -328,11 +332,12 @@ Future<void> _boot(WidgetTester tester) async {
 Future<ui.Image> _captureApp(
   WidgetTester tester,
   Locale locale,
-  Future<void> Function(WidgetTester tester) prepare,
-) async {
-  const Size logical = Size(402, 874);
-  tester.view.physicalSize = logical * 3;
-  tester.view.devicePixelRatio = 3;
+  Future<void> Function(WidgetTester tester) prepare, {
+  required Size logical,
+  required double pixelRatio,
+}) async {
+  tester.view.physicalSize = logical * pixelRatio;
+  tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -354,7 +359,7 @@ Future<ui.Image> _captureApp(
   final RenderRepaintBoundary boundary = tester
       .renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
   final ui.Image image = (await tester.runAsync(
-    () => boundary.toImage(pixelRatio: 3),
+    () => boundary.toImage(pixelRatio: pixelRatio),
   ))!;
   return image;
 }
@@ -502,10 +507,16 @@ class _Shot {
 }
 
 class _Canvas {
-  const _Canvas(this.prefix, this.size);
+  const _Canvas(this.prefix, this.size, this.appSize, this.appPixelRatio);
 
   final String prefix;
+
+  /// Pixel size of the store image.
   final Size size;
+
+  /// Logical screen size the app is captured at, and its pixel ratio.
+  final Size appSize;
+  final double appPixelRatio;
 }
 
 class _Frame extends StatelessWidget {

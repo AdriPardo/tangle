@@ -1,93 +1,114 @@
-import 'package:tangle/progression/cosmetics.dart';
 import 'package:tangle/progression/player_save.dart';
-import 'package:tangle/services/analytics.dart';
 
-/// What a store product is. There is no subscription kind.
-enum StoreProductKind { removeAds, coinPack, cosmetic }
+/// What a real-money product is. There are no subscriptions.
+enum StoreProductKind { removeAds, coinPack, bundle }
 
-/// A price in the catalog. Amounts are euro cents so they stay data.
+/// A product sold for real money through the App Store or Google Play.
+///
+/// The price the player sees always comes from the store, in their own
+/// currency. [referencePriceCents] is the euro tier to pick in App Store
+/// Connect and Play Console, and what tests check.
 class StoreProduct {
   const StoreProduct({
     required this.id,
-    required this.title,
     required this.kind,
-    required this.priceCents,
+    required this.referencePriceCents,
     required this.consumable,
-    this.coins,
-    this.cosmeticId,
+    this.coins = 0,
+    this.secondChance = 0,
+    this.slowMotion = 0,
+    this.bonusPercent = 0,
+    this.highlight = false,
   });
 
+  /// Short id used in the save and in analytics.
   final String id;
-  final String title;
   final StoreProductKind kind;
-  final int priceCents;
-  final bool consumable;
-  final int? coins;
-  final String? cosmeticId;
+  final int referencePriceCents;
 
-  String get priceLabel {
-    final int euros = priceCents ~/ 100;
-    final String cents = (priceCents % 100).toString().padLeft(2, '0');
-    return '$euros.$cents EUR';
-  }
+  /// Consumables can be bought again. The rest are bought once and restored.
+  final bool consumable;
+  final int coins;
+  final int secondChance;
+  final int slowMotion;
+
+  /// Extra coins compared with the smallest pack, shown as a badge.
+  final int bonusPercent;
+
+  /// Marks the pack the shop recommends.
+  final bool highlight;
+
+  /// Product id in App Store Connect and Play Console. Same on both.
+  String get storeId => '$storeIdPrefix$id';
+
+  static const String storeIdPrefix = 'com.tangleapp.game.';
 }
 
-/// Remove-ads, coin packs, and cosmetic themes. No subscriptions.
+/// Everything sold for real money. Create each [StoreProduct.storeId] in
+/// both stores with the same id (see docs/in-app-purchases.md).
 const List<StoreProduct> storeCatalog = <StoreProduct>[
   StoreProduct(
     id: 'remove_ads',
-    title: 'Remove ads',
     kind: StoreProductKind.removeAds,
-    priceCents: 399,
+    referencePriceCents: 399,
     consumable: false,
+  ),
+  StoreProduct(
+    id: 'starter_pack',
+    kind: StoreProductKind.bundle,
+    referencePriceCents: 199,
+    consumable: false,
+    coins: 1500,
+    secondChance: 3,
+    slowMotion: 3,
+  ),
+  StoreProduct(
+    id: 'booster_crate',
+    kind: StoreProductKind.bundle,
+    referencePriceCents: 299,
+    consumable: true,
+    secondChance: 10,
+    slowMotion: 10,
   ),
   StoreProduct(
     id: 'coins_small',
-    title: 'Small coin pack',
     kind: StoreProductKind.coinPack,
-    priceCents: 99,
+    referencePriceCents: 99,
     consumable: true,
-    coins: 120,
+    coins: 500,
   ),
   StoreProduct(
     id: 'coins_medium',
-    title: 'Medium coin pack',
     kind: StoreProductKind.coinPack,
-    priceCents: 299,
+    referencePriceCents: 299,
     consumable: true,
-    coins: 400,
+    coins: 1800,
+    bonusPercent: 20,
   ),
   StoreProduct(
     id: 'coins_large',
-    title: 'Large coin pack',
     kind: StoreProductKind.coinPack,
-    priceCents: 499,
+    referencePriceCents: 599,
     consumable: true,
-    coins: 800,
+    coins: 4000,
+    bonusPercent: 33,
+    highlight: true,
   ),
   StoreProduct(
-    id: 'theme_noir',
-    title: 'Noir theme',
-    kind: StoreProductKind.cosmetic,
-    priceCents: 199,
-    consumable: false,
-    cosmeticId: CosmeticIds.themeNoir,
+    id: 'coins_huge',
+    kind: StoreProductKind.coinPack,
+    referencePriceCents: 999,
+    consumable: true,
+    coins: 7500,
+    bonusPercent: 50,
   ),
   StoreProduct(
-    id: 'theme_lagoon',
-    title: 'Lagoon theme',
-    kind: StoreProductKind.cosmetic,
-    priceCents: 299,
-    consumable: false,
-    cosmeticId: CosmeticIds.themeLagoon,
-  ),
-  StoreProduct(
-    id: 'theme_solar',
-    title: 'Solar theme',
-    kind: StoreProductKind.cosmetic,
-    priceCents: 399,
-    consumable: false,
-    cosmeticId: CosmeticIds.themeSolar,
+    id: 'coins_mega',
+    kind: StoreProductKind.coinPack,
+    referencePriceCents: 1999,
+    consumable: true,
+    coins: 16000,
+    bonusPercent: 60,
   ),
 ];
 
@@ -100,55 +121,54 @@ StoreProduct? storeProductById(String id) {
   return null;
 }
 
-/// Applies a purchase the store has already confirmed.
-///
-/// Remove-ads sets the local [PlayerSave.adsRemoved] flag. That flag is not
-/// proof of purchase. A later store restore must overwrite it.
-PlayerSave applyStorePurchase(PlayerSave save, StoreProduct product) {
-  return switch (product.kind) {
-    StoreProductKind.removeAds => save.copyWith(adsRemoved: true),
-    StoreProductKind.coinPack => save.copyWith(
-      coins: save.coins + (product.coins ?? 0),
-    ),
-    StoreProductKind.cosmetic => _unlock(save, product.cosmeticId),
-  };
+StoreProduct? storeProductByStoreId(String storeId) {
+  if (!storeId.startsWith(StoreProduct.storeIdPrefix)) {
+    return null;
+  }
+  return storeProductById(storeId.substring(StoreProduct.storeIdPrefix.length));
 }
 
-PlayerSave _unlock(PlayerSave save, String? id) {
-  if (id == null || save.owns(id)) {
+/// How many transaction ids the save remembers.
+const int grantedPurchasesKept = 200;
+
+/// Pays a purchase the store has confirmed into [save].
+///
+/// [transactionId] makes this idempotent: a transaction already granted
+/// leaves the save unchanged. A product that is bought once (remove-ads,
+/// starter pack) is granted once per save, even when it is restored later.
+PlayerSave applyStorePurchase(
+  PlayerSave save,
+  StoreProduct product, {
+  required String transactionId,
+}) {
+  if (transactionId.isNotEmpty &&
+      save.grantedPurchases.contains(transactionId)) {
     return save;
   }
-  return save.copyWith(
-    unlockedCosmetics: <String>[...save.unlockedCosmetics, id],
-  );
-}
-
-/// Store seam. Normal play does not complete purchases.
-class StoreGateway {
-  StoreGateway({this.completesPurchases = false, Analytics? analytics})
-    : analytics = analytics ?? const NoOpAnalytics();
-
-  final bool completesPurchases;
-  final Analytics analytics;
-
-  bool get connected => completesPurchases;
-
-  PlayerSave? complete(PlayerSave save, StoreProduct product) {
-    if (!completesPurchases) {
-      return null;
-    }
-    final PlayerSave next = applyStorePurchase(save, product);
-    analytics.track(
-      AnalyticsEvent(
-        name: AnalyticsEvent.purchaseCompleted,
-        rewardType: product.id,
-      ),
-    );
-    return next;
+  if (!product.consumable && save.ownedProducts.contains(product.id)) {
+    return _remember(save, transactionId);
   }
+  PlayerSave next = save.copyWith(
+    coins: save.coins + product.coins,
+    secondChanceCharges: save.secondChanceCharges + product.secondChance,
+    slowMotionCharges: save.slowMotionCharges + product.slowMotion,
+    adsRemoved: product.kind == StoreProductKind.removeAds
+        ? true
+        : save.adsRemoved,
+  );
+  if (!product.consumable) {
+    next = next.copyWith(
+      ownedProducts: <String>[...next.ownedProducts, product.id],
+    );
+  }
+  return _remember(next, transactionId);
 }
 
-/// Writes the flag a restore flow would send. The store is not called.
-PlayerSave restoreAdsRemoved(PlayerSave save, {required bool owned}) {
-  return save.copyWith(adsRemoved: owned);
+PlayerSave _remember(PlayerSave save, String transactionId) {
+  if (transactionId.isEmpty) {
+    return save;
+  }
+  final List<String> ids = <String>[...save.grantedPurchases, transactionId];
+  final int drop = ids.length - grantedPurchasesKept;
+  return save.copyWith(grantedPurchases: drop > 0 ? ids.sublist(drop) : ids);
 }

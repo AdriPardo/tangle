@@ -4,8 +4,13 @@
 /// between rounds, and the ads privacy entry in settings. Ads only run on
 /// Android and iOS, and only after the consent flow (UMP, then ATT on iOS).
 ///
-/// [realMoney] covers the euro catalog and restoring purchases. The coin
-/// cosmetic shop does not read either flag.
+/// [realMoney] shows the real-money shop (coin packs, bundles, remove-ads)
+/// and "Restore purchases". Products appear only once the App Store or
+/// Google Play returns a price for them, so a build without products set up
+/// in the stores shows nothing. Remove-ads is listed only while [ads] is on.
+///
+/// The products already exist in App Store Connect and Google Play. A build
+/// without store prices still hides the paid section.
 abstract final class ReleaseFlags {
   static bool get ads => _ads;
 
@@ -13,5 +18,5 @@ abstract final class ReleaseFlags {
 
   static bool get realMoney => _realMoney;
 
-  static const bool _realMoney = false;
+  static const bool _realMoney = true;
 }
