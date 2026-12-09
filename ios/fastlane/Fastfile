@@ -483,7 +483,7 @@ platform :ios do
     UI.success("Encrypted p12 is ready. The password and the key were not printed.")
   end
 
-  desc "Upload store listing and screenshots. Does not submit for review."
+  desc "Upload store listing and screenshots. Submits for review only when ios/fastlane/submit_build.txt exists."
   lane :metadata do
     privacy = public_https_url(
       "PRIVACY_POLICY_URL",
@@ -517,6 +517,34 @@ platform :ios do
       # No price_tier and no territory list. Those options call the retired
       # apps pricing API (availableInNewTerritories / prices). Set Free and
       # the countries in App Store Connect.
+      submit_build = submit_build_number
+      if submit_build
+        # The listing was uploaded by an earlier run. This run only picks the
+        # build and sends the version to App Review. Release stays manual.
+        wait_for_build_processing(api_key, submit_build)
+        deliver(
+          api_key: api_key,
+          metadata_path: staged,
+          screenshots_path: File.join(repo_root, "fastlane/screenshots"),
+          languages: ["es-ES", "en-US"],
+          app_version: MARKETING_VERSION,
+          build_number: submit_build,
+          skip_binary_upload: true,
+          skip_metadata: true,
+          skip_screenshots: true,
+          submit_for_review: true,
+          automatic_release: false,
+          force: true,
+          precheck_include_in_app_purchases: false,
+          run_precheck_before_submit: false,
+          ignore_language_directory_validation: true,
+          # fastlane 2.242 reads only the encryption answer (and content
+          # rights) here. The IDFA keys were retired from deliver.
+          submission_information: { export_compliance_uses_encryption: false }
+        )
+        next
+      end
+
       deliver(
         api_key: api_key,
         metadata_path: staged,
@@ -535,6 +563,39 @@ platform :ios do
       )
     end
   end
+end
+
+# Build number to send to App Review, read from ios/fastlane/submit_build.txt.
+# No file (or an empty one) means the lane only uploads the listing.
+def submit_build_number
+  path = File.join(__dir__, "submit_build.txt")
+  return nil unless File.exist?(path)
+
+  value = File.read(path).strip
+  return nil if value.empty?
+  unless value.match?(/\A\d+\z/)
+    UI.user_error!("ios/fastlane/submit_build.txt must hold a build number, got #{value.inspect}.")
+  end
+  value
+end
+
+# Waits until App Store Connect has finished processing the build.
+def wait_for_build_processing(api_key, build_number)
+  UI.message("Waiting for #{MARKETING_VERSION} (#{build_number}) to finish processing.")
+  app = ::Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+  UI.user_error!("App Store Connect has no app #{BUNDLE_ID}.") unless app
+  build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
+    app_id: app.id,
+    platform: ::Spaceship::ConnectAPI::Platform::IOS,
+    app_version: MARKETING_VERSION,
+    build_version: build_number,
+    poll_interval: 15,
+    timeout_duration: 30 * 60,
+    return_when_build_appears: false,
+    return_spaceship_testflight_build: false,
+    select_latest: false
+  )
+  UI.success("Build #{build.app_version} (#{build.version}) is processed.")
 end
 
 # deliver fetches the review detail to clear attachments, even when none

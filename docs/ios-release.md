@@ -147,7 +147,7 @@ STORE_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart
 
 ## Upload metadata
 
-Workflow: `.github/workflows/ios-metadata.yml`. It runs only when you start it (Actions → **iOS metadata** → **Run workflow**). It calls `fastlane metadata`, which runs deliver with `skip_binary_upload`, `submit_for_review: false`, and `automatic_release: false`.
+Workflow: `.github/workflows/ios-metadata.yml`. It runs only when you start it (Actions → **iOS metadata** → **Run workflow**). It calls `fastlane metadata`, which runs deliver with `skip_binary_upload`, `submit_for_review: false`, and `automatic_release: false`. If `ios/fastlane/submit_build.txt` exists and holds a build number, the lane instead waits for that build to finish processing, selects it, and sends the version to App Review (`submit_for_review: true`, release stays manual). Delete the file after a submission so later runs do not resubmit.
 
 Inputs:
 
